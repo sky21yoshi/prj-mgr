@@ -1,6 +1,6 @@
-# 動作マニュアル
+# 環境構築マニュアル
 
-`prj-mgr`（プロジェクト管理システム）の起動方法・初期利用手順・動作確認・テスト/Lint 実行手順をまとめます。
+`prj-mgr`（プロジェクト管理システム）の環境構築、起動・停止、ログ確認、テスト／Lint 実行手順をまとめます。
 
 ---
 
@@ -14,7 +14,7 @@
 
 ---
 
-## 2. システムの起動方法
+## 2. システムの起動・停止方法
 
 ### 2.1 パターン A：Docker Compose で一括起動（推奨）
 
@@ -33,10 +33,10 @@ docker compose up --build -d
 #### 停止・初期化
 
 ```bash
-# コンテナの停止・削除（DB データはボリュームに保持されます）
+# コンテナの停止・削除（DB データおよびログボリュームは保持されます）
 docker compose down
 
-# DB ボリューム（postgres_data）も含めて完全に初期化する場合
+# DB データおよびログボリュームも含めて完全に初期化する場合
 docker compose down -v
 ```
 
@@ -59,7 +59,9 @@ mvn -f frontend/pom.xml spring-boot:run
 
 ---
 
-### 2.3 構成サービスとデフォルトポート
+## 3. 構成・環境変数・ログ永続化
+
+### 3.1 構成サービスとデフォルトポート
 
 | サービス名 | コンテナ名 | 役割 | デフォルトポート |
 | :--- | :--- | :--- | :---: |
@@ -67,9 +69,9 @@ mvn -f frontend/pom.xml spring-boot:run
 | `backend` | `prj-mgr-backend` | REST API サーバー（Spring Boot） | `8080` |
 | `frontend` | `prj-mgr-frontend` | Web UI サーバー（Spring Boot + Thymeleaf） | `8081` |
 
-### 2.4 環境変数による設定変更
+### 3.2 環境変数による設定変更
 
-`compose.yaml` および各 `application.yml` は以下の環境変数（デフォルト値あり）を参照します。
+[compose.yaml](../compose.yaml) および各 `application.yml` は以下の環境変数（デフォルト値あり）を参照します。
 
 | 環境変数 | デフォルト値 | 説明 |
 | :--- | :--- | :--- |
@@ -80,12 +82,12 @@ mvn -f frontend/pom.xml spring-boot:run
 | `BACKEND_PORT` | `8080` | ホスト側のバックエンド公開ポート |
 | `FRONTEND_PORT` | `8081` | ホスト側のフロントエンド公開ポート |
 | `BACKEND_API_BASE_URL` | `http://localhost:8080` | フロントエンドからバックエンドへの接続先 URL |
-| `JWT_SECRET` | `prj-mgr-default-dev-secret-key-please-change-in-prod` | JWT 署名用シークレットキー |
+| `JWT_SECRET` | `prj-mgr-default-dev-secret-key-please-change-in-prod` | JWT 署名用シークレットキー（本番では必ず変更） |
 | `JWT_EXPIRATION_SECONDS` | `86400` | JWT トークンの有効期限（秒） |
 | `APP_LOG_LEVEL` | `DEBUG` | アプリのログレベル（本番は `INFO` 推奨） |
 | `LOG_FILE` | `./logs/backend.log` 等 | ログファイル出力先（Docker では `/var/log/prj-mgr/*.log`） |
 
-### 2.5 ログ出力先（永続化）
+### 3.3 ログ出力先（永続化）
 
 Docker Compose 起動時、各サービスのログ（デバッグログ含む）は Docker 名前付きボリュームに永続化されます。
 
@@ -98,51 +100,30 @@ Docker Compose 起動時、各サービスのログ（デバッグログ含む�
 ログファイルを確認する場合は以下を実行します。
 
 ```bash
+# コンテナ起動中のリアルタイム確認
 docker compose exec backend tail -f /var/log/prj-mgr/backend.log
 docker compose exec frontend tail -f /var/log/prj-mgr/frontend.log
 docker compose exec db sh -c "tail -f /var/log/postgresql/postgresql-*.log"
-```
 
-※ `docker compose down -v` を実行すると、DB データ（`postgres_data`）とあわせて各ログボリュームも削除されます。
+# コンテナ停止中のボリューム参照例
+docker run --rm -v prj-mgr_backend_logs:/logs alpine cat /logs/backend.log
+```
 
 ---
 
-## 3. 起動後の利用・動作確認手順
+## 4. 環境構築後の疎通・動作確認
 
-### 3.1 画面からの利用開始（Web UI）
-
-1. ブラウザで `http://localhost:8081/` にアクセスします。
-2. ダッシュボード右上の「**バックエンド API**」バッジが **`UP`** になっていることを確認します。
-3. 「**新規ユーザー登録**」（`http://localhost:8081/register`）からユーザーアカウントを作成します（登録後、自動的にログイン状態になります）。
-4. ナビゲーションメニューから以下の機能を利用できます。
-   - **プロジェクト**（`/projects`）: プロジェクトの作成・編集、バージョンやメンバーの管理
-   - **チケット**（`/issues`）: チケットの起票、絞り込み検索、コメント・関連チケット・ウォッチャー管理
-   - **工数管理**（`/time-entries`）: 作業時間の記録・期間絞り込み・合計時間確認
-
-### 3.2 バックエンド API の単体確認
+### 4.1 バックエンド API・Actuator の確認
 
 ```bash
 curl http://localhost:8080/api/health
 ```
 
-以下のような JSON が返却されます。
+- バックエンド Actuator: `http://localhost:8080/actuator/health`
+- フロントエンド Actuator: `http://localhost:8081/actuator/health`
+- フロントエンド画面: `http://localhost:8081/`（ダッシュボード上のバックエンド API 状態が `UP` であること）
 
-```json
-{
-  "status": "UP",
-  "service": "prj-mgr-backend",
-  "timestamp": "2026-12-02T13:00:00+09:00"
-}
-```
-
-### 3.3 Spring Boot Actuator の確認
-
-- バックエンド: `http://localhost:8080/actuator/health`
-- フロントエンド: `http://localhost:8081/actuator/health`
-
-### 3.4 データベース（PostgreSQL）の確認
-
-Docker コンテナ内の PostgreSQL に接続し、テーブルと初期データを確認できます。
+### 4.2 データベース（PostgreSQL）の確認
 
 ```bash
 # テーブル一覧の確認
@@ -154,11 +135,7 @@ docker compose exec db psql -U prjmgr -d prjmgr -c "SELECT id, name, description
 
 ---
 
-## 4. テスト・Lint の実行
-
-開発時やコミット前の確認は、以下の Maven コマンドで行います。
-
-### テスト・Checkstyle・Spotless の実行
+## 5. テスト・Lint の実行
 
 ```bash
 # バックエンド
@@ -170,18 +147,15 @@ mvn -f frontend/pom.xml test checkstyle:check spotless:check
 
 ※ クリーンビルドを行いたい場合は `clean` を追加してください（Windows 等で IDE が `target/` をロックしている場合は `clean` を外して実行してください）。
 
-### フォーマット自動整形（Spotless）
-
-Spotless のフォーマットチェックでエラーが出た場合は、以下で自動整形できます。
-
 ```bash
+# Spotless フォーマット自動整形
 mvn -f backend/pom.xml spotless:apply
 mvn -f frontend/pom.xml spotless:apply
 ```
 
 ---
 
-## 5. トラブルシューティング
+## 6. トラブルシューティング
 
 - **フロントエンド画面でバックエンド接続状態が `DOWN` になる**
   - バックエンドがまだ起動中、または起動に失敗している可能性があります。`docker compose logs backend` でログを確認してください。
