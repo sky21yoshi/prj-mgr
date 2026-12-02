@@ -29,11 +29,28 @@ public class TimeEntryController {
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
 
+  /**
+   * コンストラクタ。
+   *
+   * @param apiClient バックエンド API クライアント
+   * @param sessionAuthHelper セッション認証ヘルパー
+   */
   public TimeEntryController(BackendApiClient apiClient, SessionAuthHelper sessionAuthHelper) {
     this.apiClient = apiClient;
     this.sessionAuthHelper = sessionAuthHelper;
   }
 
+  /**
+   * 作業時間記録の一覧および集計結果を表示します。
+   *
+   * @param projectId 絞り込み対象のプロジェクト ID（任意）
+   * @param from 集計開始日（任意）
+   * @param to 集計終了日（任意）
+   * @param page ページ番号（0 始まり）
+   * @param session HTTP セッション
+   * @param model 画面テンプレートへ渡すモデル
+   * @return 工数一覧画面テンプレート名
+   */
   @GetMapping
   public String list(
       @RequestParam(required = false) Long projectId,
@@ -51,10 +68,24 @@ public class TimeEntryController {
     model.addAttribute("projectId", projectId);
     model.addAttribute("from", from);
     model.addAttribute("to", to);
+    // 新規工数登録フォームの作業日初期値として本日日付を渡す
     model.addAttribute("today", LocalDate.now());
     return "time-entries/list";
   }
 
+  /**
+   * 新しい作業時間記録を登録します。
+   *
+   * @param projectId プロジェクト ID
+   * @param issueId 紐づけるチケット ID（任意）
+   * @param activityName 作業分類名
+   * @param spentOn 作業日
+   * @param hours 作業時間（h）
+   * @param comments 作業コメント（任意）
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return 工数一覧画面へのリダイレクト先
+   */
   @PostMapping
   public String create(
       @RequestParam Long projectId,
@@ -77,6 +108,14 @@ public class TimeEntryController {
     return "redirect:/time-entries";
   }
 
+  /**
+   * 指定された作業時間記録を削除します。
+   *
+   * @param id 作業時間記録 ID
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return 工数一覧画面へのリダイレクト先
+   */
   @PostMapping("/{id}/delete")
   public String delete(
       @PathVariable Long id, HttpSession session, RedirectAttributes redirectAttributes) {

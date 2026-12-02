@@ -57,8 +57,17 @@ public class ProjectService {
     this.authorizationService = authorizationService;
   }
 
+  /**
+   * ユーザーが閲覧可能なプロジェクト一覧を取得します。
+   *
+   * <p>システム管理者は全プロジェクト、一般ユーザーは公開プロジェクトおよび自身が所属するプロジェクトのみを取得します。
+   *
+   * @param userId 閲覧実行ユーザーのID
+   * @return 閲覧可能なプロジェクト一覧
+   */
   @Transactional(readOnly = true)
   public List<ProjectResponse> findAllProjects(Long userId) {
+    // システム管理者は公開設定やメンバーシップを問わず全プロジェクトを参照できる
     if (authorizationService.isSystemAdmin(userId)) {
       return projectRepository.findAll().stream().map(ProjectResponse::from).toList();
     }
@@ -69,6 +78,13 @@ public class ProjectService {
         .toList();
   }
 
+  /**
+   * 指定されたIDのプロジェクト詳細を取得します。
+   *
+   * @param id プロジェクトID
+   * @param userId 閲覧実行ユーザーのID
+   * @return プロジェクト情報
+   */
   @Transactional(readOnly = true)
   public ProjectResponse findProject(Long id, Long userId) {
     Project project = getProjectEntity(id);
@@ -76,6 +92,13 @@ public class ProjectService {
     return ProjectResponse.from(project);
   }
 
+  /**
+   * 新規プロジェクトを作成し、作成者をプロジェクト管理者メンバーとして自動登録します。
+   *
+   * @param request プロジェクト作成リクエスト
+   * @param creatorUserId 作成者のユーザーID
+   * @return 作成されたプロジェクト情報
+   */
   @Transactional
   public ProjectResponse createProject(ProjectRequest request, Long creatorUserId) {
     if (projectRepository.existsByIdentifier(request.identifier())) {
@@ -90,6 +113,7 @@ public class ProjectService {
     applyProjectFields(project, request);
     Project saved = projectRepository.save(project);
 
+    // 作成者が直後からプロジェクトを管理できるよう、管理者ロールでメンバー登録する
     Role adminRole = getOrCreateProjectAdminRole();
     ProjectMember member = new ProjectMember();
     member.setProject(saved);
@@ -105,14 +129,24 @@ public class ProjectService {
     return ProjectResponse.from(saved);
   }
 
+  /**
+   * プロジェクト情報を更新します。対象プロジェクトの {@code PROJECT_MANAGE} 権限が必要です。
+   *
+   * @param id プロジェクトID
+   * @param request プロジェクト更新リクエスト
+   * @param operatorUserId 操作実行ユーザーのID
+   * @return 更新されたプロジェクト情報
+   */
   @Transactional
   public ProjectResponse updateProject(Long id, ProjectRequest request, Long operatorUserId) {
     Project project = getProjectEntity(id);
     authorizationService.requireProjectPermission(id, operatorUserId, "PROJECT_MANAGE");
+    // 識別子を変更する場合は他のプロジェクトと重複していないか確認する
     if (!project.getIdentifier().equals(request.identifier())
         && projectRepository.existsByIdentifier(request.identifier())) {
       throw new ConflictException("プロジェクト識別子は既に使用されています: " + request.identifier());
     }
+    // 循環参照を防ぐため、自身を親プロジェクトに指定できないようにする
     if (request.parentId() != null && request.parentId().equals(id)) {
       throw new IllegalArgumentException("自分自身を親プロジェクトに設定できません");
     }
@@ -122,6 +156,12 @@ public class ProjectService {
     return updated;
   }
 
+  /**
+   * プロジェクトを削除します。対象プロジェクトの {@code PROJECT_MANAGE} 権限が必要です。
+   *
+   * @param id プロジェクトID
+   * @param operatorUserId 操作実行ユーザーのID
+   */
   @Transactional
   public void deleteProject(Long id, Long operatorUserId) {
     Project project = getProjectEntity(id);
@@ -130,6 +170,13 @@ public class ProjectService {
     log.info("プロジェクトを削除しました: projectId={}, operatorUserId={}", id, operatorUserId);
   }
 
+  /**
+   * 指定プロジェクトのメンバー一覧を取得します。
+   *
+   * @param projectId プロジェクトID
+   * @param userId 閲覧実行ユーザーのID
+   * @return プロジェクトメンバー一覧
+   */
   @Transactional(readOnly = true)
   public List<ProjectMemberResponse> findMembers(Long projectId, Long userId) {
     Project project = getProjectEntity(projectId);
@@ -139,6 +186,16 @@ public class ProjectService {
         .toList();
   }
 
+  /**
+   * プロジェクトメンバーの登録またはロール更新（Upsert）を行います。
+   *
+   * <p>対象プロジェクトの {@code PROJECT_MANAGE} 権限が必要です。
+   *
+   * @param projectId プロジェクトID
+   * @param request メンバー登録・更新リクエスト
+   * @param operatorUserId 操作実行ユーザーのID
+   * @return 登録または更新されたメンバー情報
+   */
   @Transactional
   public ProjectMemberResponse upsertMember(
       Long projectId, ProjectMemberRequest request, Long operatorUserId) {
@@ -149,10 +206,12 @@ public class ProjectService {
             .findById(request.userId())
             .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + request.userId()));
     Set<Role> roles = new HashSet<>(roleRepository.findAllById(request.roleIds()));
+    // 取得件数とリクエストID件数を比較し、存在しないロールIDが含まれていないか検証する
     if (roles.size() != request.roleIds().size()) {
       throw new ResourceNotFoundException("指定されたロールの一部が見つかりません");
     }
 
+    // 既存メンバーがいればロールを差し替え、未登録なら新規メンバーとして作成する
     ProjectMember member =
         projectMemberRepository
             .findByProjectIdAndUserId(projectId, request.userId())
@@ -167,6 +226,13 @@ public class ProjectService {
     return ProjectMemberResponse.from(projectMemberRepository.save(member));
   }
 
+  /**
+   * プロジェクトから指定メンバーを削除します。対象プロジェクトの {@code PROJECT_MANAGE} 権限が必要です。
+   *
+   * @param projectId プロジェクトID
+   * @param userId 削除対象ユーザーのID
+   * @param operatorUserId 操作実行ユーザーのID
+   */
   @Transactional
   public void removeMember(Long projectId, Long userId, Long operatorUserId) {
     getProjectEntity(projectId);
@@ -178,6 +244,13 @@ public class ProjectService {
     projectMemberRepository.delete(member);
   }
 
+  /**
+   * 指定プロジェクトのバージョン一覧を期日順で取得します。
+   *
+   * @param projectId プロジェクトID
+   * @param userId 閲覧実行ユーザーのID
+   * @return バージョン一覧
+   */
   @Transactional(readOnly = true)
   public List<VersionResponse> findVersions(Long projectId, Long userId) {
     Project project = getProjectEntity(projectId);
@@ -187,6 +260,14 @@ public class ProjectService {
         .toList();
   }
 
+  /**
+   * プロジェクトに新規バージョンを作成します。対象プロジェクトの {@code PROJECT_MANAGE} 権限が必要です。
+   *
+   * @param projectId プロジェクトID
+   * @param request バージョン作成リクエスト
+   * @param operatorUserId 操作実行ユーザーのID
+   * @return 作成されたバージョン情報
+   */
   @Transactional
   public VersionResponse createVersion(
       Long projectId, VersionRequest request, Long operatorUserId) {
@@ -200,16 +281,27 @@ public class ProjectService {
     version.setName(request.name());
     version.setDescription(request.description());
     version.setDueDate(request.dueDate());
+    // ステータス未指定時はデフォルト値として "OPEN" を設定する
     version.setStatus(
         request.status() != null && !request.status().isBlank() ? request.status() : "OPEN");
     return VersionResponse.from(versionRepository.save(version));
   }
 
+  /**
+   * 既存のバージョン情報を更新します。対象プロジェクトの {@code PROJECT_MANAGE} 権限が必要です。
+   *
+   * @param projectId プロジェクトID
+   * @param versionId バージョンID
+   * @param request バージョン更新リクエスト
+   * @param operatorUserId 操作実行ユーザーのID
+   * @return 更新されたバージョン情報
+   */
   @Transactional
   public VersionResponse updateVersion(
       Long projectId, Long versionId, VersionRequest request, Long operatorUserId) {
     getProjectEntity(projectId);
     authorizationService.requireProjectPermission(projectId, operatorUserId, "PROJECT_MANAGE");
+    // 別プロジェクトに属するバージョンIDが指定された場合も NotFound として扱う
     Version version =
         versionRepository
             .findById(versionId)
@@ -228,6 +320,11 @@ public class ProjectService {
     return VersionResponse.from(versionRepository.save(version));
   }
 
+  /**
+   * 「管理者」ロールを取得し、存在しない場合は全権限を付与して新規作成します。
+   *
+   * @return 管理者ロールエンティティ
+   */
   private Role getOrCreateProjectAdminRole() {
     return roleRepository
         .findByName("管理者")
@@ -242,12 +339,24 @@ public class ProjectService {
             });
   }
 
+  /**
+   * プロジェクトIDからエンティティを取得します。存在しない場合は例外を送出します。
+   *
+   * @param id プロジェクトID
+   * @return プロジェクトエンティティ
+   */
   private Project getProjectEntity(Long id) {
     return projectRepository
         .findById(id)
         .orElseThrow(() -> new ResourceNotFoundException("プロジェクトが見つかりません: " + id));
   }
 
+  /**
+   * リクエスト内容をプロジェクトエンティティへ反映します。
+   *
+   * @param project 反映先のプロジェクトエンティティ
+   * @param request リクエストDTO
+   */
   private void applyProjectFields(Project project, ProjectRequest request) {
     if (request.parentId() != null) {
       project.setParent(getProjectEntity(request.parentId()));

@@ -48,6 +48,18 @@ public class TimeEntryService {
     this.authorizationService = authorizationService;
   }
 
+  /**
+   * 検索条件に一致する工数記録をページング取得します。
+   *
+   * @param projectId プロジェクトID（任意）
+   * @param issueId チケットID（任意）
+   * @param userId 作業ユーザーID（任意）
+   * @param from 集計開始日（任意）
+   * @param to 集計終了日（任意）
+   * @param currentUserId 閲覧実行ユーザーのID
+   * @param pageable ページング情報
+   * @return 工数記録ページ
+   */
   @Transactional(readOnly = true)
   public Page<TimeEntryResponse> searchTimeEntries(
       Long projectId,
@@ -61,6 +73,17 @@ public class TimeEntryService {
     return timeEntryRepository.findAll(spec, pageable).map(TimeEntryResponse::from);
   }
 
+  /**
+   * 検索条件に一致する工数記録の合計時間と件数を集計します。
+   *
+   * @param projectId プロジェクトID（任意）
+   * @param issueId チケットID（任意）
+   * @param userId 作業ユーザーID（任意）
+   * @param from 集計開始日（任意）
+   * @param to 集計終了日（任意）
+   * @param currentUserId 集計実行ユーザーのID
+   * @return 合計工数サマリー
+   */
   @Transactional(readOnly = true)
   public TimeSummaryResponse summarizeTimeEntries(
       Long projectId, Long issueId, Long userId, LocalDate from, LocalDate to, Long currentUserId) {
@@ -71,6 +94,13 @@ public class TimeEntryService {
     return new TimeSummaryResponse(total, entries.size());
   }
 
+  /**
+   * 新規工数記録を登録します。対象プロジェクトの {@code TIME_LOG} 権限が必要です。
+   *
+   * @param request 工数登録リクエスト
+   * @param userId 登録ユーザーのID
+   * @return 登録された工数記録
+   */
   @Transactional
   public TimeEntryResponse createTimeEntry(TimeEntryRequest request, Long userId) {
     authorizationService.requireProjectPermission(request.projectId(), userId, "TIME_LOG");
@@ -91,12 +121,23 @@ public class TimeEntryService {
     return TimeEntryResponse.from(saved);
   }
 
+  /**
+   * 既存の工数記録を更新します。
+   *
+   * <p>記録者本人であれば編集可能で、他者の記録を更新する場合は {@code PROJECT_MANAGE} 権限が必要です。
+   *
+   * @param id 工数記録ID
+   * @param request 工数更新リクエスト
+   * @param operatorUserId 操作実行ユーザーのID
+   * @return 更新された工数記録
+   */
   @Transactional
   public TimeEntryResponse updateTimeEntry(Long id, TimeEntryRequest request, Long operatorUserId) {
     TimeEntry entry =
         timeEntryRepository
             .findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("工数記録が見つかりません: " + id));
+    // 本人以外の工数を変更する場合はプロジェクト管理権限を要求する
     if (!entry.getUser().getId().equals(operatorUserId)) {
       authorizationService.requireProjectPermission(
           entry.getProject().getId(), operatorUserId, "PROJECT_MANAGE");
@@ -105,12 +146,21 @@ public class TimeEntryService {
     return TimeEntryResponse.from(timeEntryRepository.save(entry));
   }
 
+  /**
+   * 工数記録を削除します。
+   *
+   * <p>記録者本人であれば削除可能で、他者の記録を削除する場合は {@code PROJECT_MANAGE} 権限が必要です。
+   *
+   * @param id 工数記録ID
+   * @param operatorUserId 操作実行ユーザーのID
+   */
   @Transactional
   public void deleteTimeEntry(Long id, Long operatorUserId) {
     TimeEntry entry =
         timeEntryRepository
             .findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("工数記録が見つかりません: " + id));
+    // 本人以外の工数を削除する場合はプロジェクト管理権限を要求する
     if (!entry.getUser().getId().equals(operatorUserId)) {
       authorizationService.requireProjectPermission(
           entry.getProject().getId(), operatorUserId, "PROJECT_MANAGE");
@@ -119,6 +169,12 @@ public class TimeEntryService {
     log.info("工数記録を削除しました: timeEntryId={}, operatorUserId={}", id, operatorUserId);
   }
 
+  /**
+   * リクエスト内容を工数記録エンティティへ反映します。
+   *
+   * @param entry 反映先の工数記録エンティティ
+   * @param request リクエストDTO
+   */
   private void applyFields(TimeEntry entry, TimeEntryRequest request) {
     Project project =
         projectRepository
@@ -141,11 +197,25 @@ public class TimeEntryService {
     entry.setComments(request.comments());
   }
 
+  /**
+   * 閲覧権限および任意指定のフィルタ条件から動的な JPA {@link Specification} を組み立てます。
+   *
+   * @param projectId プロジェクトID（任意）
+   * @param issueId チケットID（任意）
+   * @param userId 作業ユーザーID（任意）
+   * @param from 集計開始日（任意）
+   * @param to 集計終了日（任意）
+   * @param currentUserId 閲覧実行ユーザーのID
+   * @return 組み立てられた検索条件 Specification
+   */
   private Specification<TimeEntry> buildSpec(
       Long projectId, Long issueId, Long userId, LocalDate from, LocalDate to, Long currentUserId) {
+    // 初期状態は常に真となる述語から開始し、指定された条件を AND で連結する
     Specification<TimeEntry> spec = (root, query, cb) -> cb.conjunction();
     if (!authorizationService.isSystemAdmin(currentUserId)) {
       List<Long> memberProjectIds = authorizationService.findMemberProjectIds(currentUserId);
+      // 非管理者は公開プロジェクトまたは自身がメンバーとして所属するプロジェクトのみ閲覧可能とする
+      // 所属プロジェクトが空の場合は空リストに対する IN 句を避けるため公開フラグのみで絞り込む
       spec =
           spec.and(
               (root, query, cb) ->

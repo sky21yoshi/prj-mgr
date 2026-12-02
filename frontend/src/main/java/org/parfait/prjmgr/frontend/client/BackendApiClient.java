@@ -44,12 +44,20 @@ public class BackendApiClient {
   private final RestClient restClient;
   private final ObjectMapper objectMapper;
 
+  /**
+   * コンストラクタ。
+   *
+   * @param objectMapper エラーレスポンス解析用の JSON マッパー
+   * @param backendBaseUrl バックエンド API のベース URL
+   */
   public BackendApiClient(
       ObjectMapper objectMapper,
       @Value("${backend.api.base-url:http://localhost:8080}") String backendBaseUrl) {
     this.restClient =
         RestClient.builder()
             .baseUrl(backendBaseUrl)
+            // RestClientLoggingInterceptor がレスポンスボディをログ出力用に先読みしても
+            // 後続の JSON デシリアライズでストリームを再読込できるよう BufferingClientHttpRequestFactory を使用する
             .requestFactory(
                 new BufferingClientHttpRequestFactory(new SimpleClientHttpRequestFactory()))
             .requestInterceptor(new RestClientLoggingInterceptor())
@@ -57,7 +65,11 @@ public class BackendApiClient {
     this.objectMapper = objectMapper;
   }
 
-  /** バックエンドの死活状態を取得します。 */
+  /**
+   * バックエンドの死活状態を取得します。
+   *
+   * @return ステータス文字列（取得失敗時は {@code "DOWN"}、フィールド欠損時は {@code "UNKNOWN"}）
+   */
   public String checkHealth() {
     try {
       Map<String, Object> response =
@@ -71,10 +83,17 @@ public class BackendApiClient {
       }
       return "UNKNOWN";
     } catch (Exception ex) {
+      // トップページの表示自体は継続させるため、ヘルスチェック失敗時は例外を送出せず DOWN 扱いにする
       return "DOWN";
     }
   }
 
+  /**
+   * ユーザー名とパスワードでバックエンドへログインします。
+   *
+   * @param request ログインリクエスト
+   * @return 発行された JWT とユーザー情報を含む認証レスポンス
+   */
   public AuthResponse login(LoginRequest request) {
     return execute(
         () ->
@@ -87,6 +106,12 @@ public class BackendApiClient {
                 .body(AuthResponse.class));
   }
 
+  /**
+   * 新規ユーザーを登録します。
+   *
+   * @param request ユーザー登録リクエスト
+   * @return 発行された JWT とユーザー情報を含む認証レスポンス
+   */
   public AuthResponse register(RegisterRequest request) {
     return execute(
         () ->
@@ -99,6 +124,12 @@ public class BackendApiClient {
                 .body(AuthResponse.class));
   }
 
+  /**
+   * 認証中ユーザー自身の情報を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @return ユーザー情報
+   */
   public UserDto getMe(String token) {
     return execute(
         () ->
@@ -110,6 +141,12 @@ public class BackendApiClient {
                 .body(UserDto.class));
   }
 
+  /**
+   * 登録済みユーザー一覧を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @return ユーザー一覧
+   */
   public List<UserDto> listUsers(String token) {
     return execute(
         () ->
@@ -121,6 +158,12 @@ public class BackendApiClient {
                 .body(new ParameterizedTypeReference<List<UserDto>>() {}));
   }
 
+  /**
+   * 画面選択項目用のマスタデータ（トラッカー・ステータス・優先度・ロール）を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @return マスタデータ一覧
+   */
   public MasterResponse getMasters(String token) {
     return execute(
         () ->
@@ -132,6 +175,12 @@ public class BackendApiClient {
                 .body(MasterResponse.class));
   }
 
+  /**
+   * 参照可能なプロジェクト一覧を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @return プロジェクト一覧
+   */
   public List<ProjectDto> listProjects(String token) {
     return execute(
         () ->
@@ -143,6 +192,13 @@ public class BackendApiClient {
                 .body(new ParameterizedTypeReference<List<ProjectDto>>() {}));
   }
 
+  /**
+   * 指定 ID のプロジェクト詳細を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param id プロジェクト ID
+   * @return プロジェクト詳細
+   */
   public ProjectDto getProject(String token, Long id) {
     return execute(
         () ->
@@ -154,6 +210,13 @@ public class BackendApiClient {
                 .body(ProjectDto.class));
   }
 
+  /**
+   * 新しいプロジェクトを作成します。
+   *
+   * @param token JWT アクセストークン
+   * @param request プロジェクト作成リクエスト
+   * @return 作成されたプロジェクト情報
+   */
   public ProjectDto createProject(String token, ProjectRequest request) {
     return execute(
         () ->
@@ -167,6 +230,14 @@ public class BackendApiClient {
                 .body(ProjectDto.class));
   }
 
+  /**
+   * 指定 ID のプロジェクトを更新します。
+   *
+   * @param token JWT アクセストークン
+   * @param id プロジェクト ID
+   * @param request プロジェクト更新リクエスト
+   * @return 更新後のプロジェクト情報
+   */
   public ProjectDto updateProject(String token, Long id, ProjectRequest request) {
     return execute(
         () ->
@@ -180,6 +251,12 @@ public class BackendApiClient {
                 .body(ProjectDto.class));
   }
 
+  /**
+   * 指定 ID のプロジェクトを削除します。
+   *
+   * @param token JWT アクセストークン
+   * @param id プロジェクト ID
+   */
   public void deleteProject(String token, Long id) {
     executeVoid(
         () ->
@@ -191,6 +268,13 @@ public class BackendApiClient {
                 .toBodilessEntity());
   }
 
+  /**
+   * 指定プロジェクトに所属するメンバー一覧を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @return プロジェクトメンバー一覧
+   */
   public List<ProjectMemberDto> listProjectMembers(String token, Long projectId) {
     return execute(
         () ->
@@ -202,6 +286,14 @@ public class BackendApiClient {
                 .body(new ParameterizedTypeReference<List<ProjectMemberDto>>() {}));
   }
 
+  /**
+   * プロジェクトメンバーの登録またはロール更新を行います。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param request メンバーおよびロール設定リクエスト
+   * @return 更新後のプロジェクトメンバー情報
+   */
   public ProjectMemberDto upsertProjectMember(
       String token, Long projectId, ProjectMemberRequest request) {
     return execute(
@@ -216,6 +308,13 @@ public class BackendApiClient {
                 .body(ProjectMemberDto.class));
   }
 
+  /**
+   * 指定プロジェクトからメンバーを削除します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param userId 削除対象ユーザー ID
+   */
   public void removeProjectMember(String token, Long projectId, Long userId) {
     executeVoid(
         () ->
@@ -227,6 +326,13 @@ public class BackendApiClient {
                 .toBodilessEntity());
   }
 
+  /**
+   * 指定プロジェクトのバージョン一覧を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @return バージョン一覧
+   */
   public List<VersionDto> listVersions(String token, Long projectId) {
     return execute(
         () ->
@@ -238,6 +344,14 @@ public class BackendApiClient {
                 .body(new ParameterizedTypeReference<List<VersionDto>>() {}));
   }
 
+  /**
+   * 指定プロジェクトに新しいバージョンを作成します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param request バージョン作成リクエスト
+   * @return 作成されたバージョン情報
+   */
   public VersionDto createVersion(String token, Long projectId, VersionRequest request) {
     return execute(
         () ->
@@ -251,6 +365,19 @@ public class BackendApiClient {
                 .body(VersionDto.class));
   }
 
+  /**
+   * 指定条件でチケットをページング検索します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID（任意）
+   * @param statusId ステータス ID（任意）
+   * @param trackerId トラッカー ID（任意）
+   * @param priorityId 優先度 ID（任意）
+   * @param keyword 検索キーワード（任意）
+   * @param page ページ番号（0 始まり）
+   * @param size 1 ページあたりの件数
+   * @return チケット検索結果ページ
+   */
   public PageDto<IssueDto> searchIssues(
       String token,
       Long projectId,
@@ -283,6 +410,13 @@ public class BackendApiClient {
                 .body(new ParameterizedTypeReference<PageDto<IssueDto>>() {}));
   }
 
+  /**
+   * 指定 ID のチケット詳細を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param id チケット ID
+   * @return チケット詳細
+   */
   public IssueDto getIssue(String token, Long id) {
     return execute(
         () ->
@@ -294,6 +428,13 @@ public class BackendApiClient {
                 .body(IssueDto.class));
   }
 
+  /**
+   * 新しいチケットを作成します。
+   *
+   * @param token JWT アクセストークン
+   * @param request チケット作成リクエスト
+   * @return 作成されたチケット情報
+   */
   public IssueDto createIssue(String token, IssueRequest request) {
     return execute(
         () ->
@@ -307,6 +448,14 @@ public class BackendApiClient {
                 .body(IssueDto.class));
   }
 
+  /**
+   * 指定 ID のチケットを更新します。
+   *
+   * @param token JWT アクセストークン
+   * @param id チケット ID
+   * @param request チケット更新リクエスト
+   * @return 更新後のチケット情報
+   */
   public IssueDto updateIssue(String token, Long id, IssueRequest request) {
     return execute(
         () ->
@@ -320,6 +469,12 @@ public class BackendApiClient {
                 .body(IssueDto.class));
   }
 
+  /**
+   * 指定 ID のチケットを削除します。
+   *
+   * @param token JWT アクセストークン
+   * @param id チケット ID
+   */
   public void deleteIssue(String token, Long id) {
     executeVoid(
         () ->
@@ -331,6 +486,13 @@ public class BackendApiClient {
                 .toBodilessEntity());
   }
 
+  /**
+   * 指定チケットの更新履歴（コメント・変更差分）一覧を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param issueId チケット ID
+   * @return 更新履歴一覧
+   */
   public List<IssueJournalDto> listJournals(String token, Long issueId) {
     return execute(
         () ->
@@ -342,6 +504,14 @@ public class BackendApiClient {
                 .body(new ParameterizedTypeReference<List<IssueJournalDto>>() {}));
   }
 
+  /**
+   * 指定チケットにコメントを追加します。
+   *
+   * @param token JWT アクセストークン
+   * @param issueId チケット ID
+   * @param notes コメント本文
+   * @return 登録された更新履歴情報
+   */
   public IssueJournalDto addComment(String token, Long issueId, String notes) {
     return execute(
         () ->
@@ -355,6 +525,13 @@ public class BackendApiClient {
                 .body(IssueJournalDto.class));
   }
 
+  /**
+   * 指定チケットに紐づく関連チケット一覧を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param issueId チケット ID
+   * @return 関連チケット一覧
+   */
   public List<IssueRelationDto> listRelations(String token, Long issueId) {
     return execute(
         () ->
@@ -366,6 +543,15 @@ public class BackendApiClient {
                 .body(new ParameterizedTypeReference<List<IssueRelationDto>>() {}));
   }
 
+  /**
+   * 指定チケットへ関連チケットを追加します。
+   *
+   * @param token JWT アクセストークン
+   * @param issueId 関連元チケット ID
+   * @param issueToId 関連先チケット ID
+   * @param relationType 関連種別
+   * @return 登録された関連チケット情報
+   */
   public IssueRelationDto addRelation(
       String token, Long issueId, Long issueToId, String relationType) {
     return execute(
@@ -380,6 +566,13 @@ public class BackendApiClient {
                 .body(IssueRelationDto.class));
   }
 
+  /**
+   * 指定チケットから関連チケットを削除します。
+   *
+   * @param token JWT アクセストークン
+   * @param issueId チケット ID
+   * @param relationId 関連 ID
+   */
   public void deleteRelation(String token, Long issueId, Long relationId) {
     executeVoid(
         () ->
@@ -391,6 +584,13 @@ public class BackendApiClient {
                 .toBodilessEntity());
   }
 
+  /**
+   * 指定チケットのウォッチャー一覧を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param issueId チケット ID
+   * @return ウォッチャー一覧
+   */
   public List<IssueWatcherDto> listWatchers(String token, Long issueId) {
     return execute(
         () ->
@@ -402,6 +602,14 @@ public class BackendApiClient {
                 .body(new ParameterizedTypeReference<List<IssueWatcherDto>>() {}));
   }
 
+  /**
+   * 指定チケットにウォッチャーを追加します。
+   *
+   * @param token JWT アクセストークン
+   * @param issueId チケット ID
+   * @param userId 追加対象ユーザー ID
+   * @return 追加されたウォッチャー情報
+   */
   public IssueWatcherDto addWatcher(String token, Long issueId, Long userId) {
     return execute(
         () ->
@@ -413,6 +621,13 @@ public class BackendApiClient {
                 .body(IssueWatcherDto.class));
   }
 
+  /**
+   * 指定チケットからウォッチャーを削除します。
+   *
+   * @param token JWT アクセストークン
+   * @param issueId チケット ID
+   * @param userId 削除対象ユーザー ID
+   */
   public void removeWatcher(String token, Long issueId, Long userId) {
     executeVoid(
         () ->
@@ -424,6 +639,17 @@ public class BackendApiClient {
                 .toBodilessEntity());
   }
 
+  /**
+   * 指定条件で作業時間記録をページング検索します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID（任意）
+   * @param from 検索開始日（任意）
+   * @param to 検索終了日（任意）
+   * @param page ページ番号（0 始まり）
+   * @param size 1 ページあたりの件数
+   * @return 作業時間記録検索結果ページ
+   */
   public PageDto<TimeEntryDto> searchTimeEntries(
       String token, Long projectId, LocalDate from, LocalDate to, int page, int size) {
     UriComponentsBuilder builder =
@@ -445,6 +671,15 @@ public class BackendApiClient {
                 .body(new ParameterizedTypeReference<PageDto<TimeEntryDto>>() {}));
   }
 
+  /**
+   * 指定条件の作業時間合計および件数を集計します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID（任意）
+   * @param from 集計開始日（任意）
+   * @param to 集計終了日（任意）
+   * @return 作業時間集計結果
+   */
   public TimeSummaryDto summarizeTimeEntries(
       String token, Long projectId, LocalDate from, LocalDate to) {
     UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/api/time-entries/summary");
@@ -462,6 +697,13 @@ public class BackendApiClient {
                 .body(TimeSummaryDto.class));
   }
 
+  /**
+   * 新しい作業時間記録を作成します。
+   *
+   * @param token JWT アクセストークン
+   * @param request 作業時間記録リクエスト
+   * @return 作成された作業時間記録
+   */
   public TimeEntryDto createTimeEntry(String token, TimeEntryRequest request) {
     return execute(
         () ->
@@ -475,6 +717,12 @@ public class BackendApiClient {
                 .body(TimeEntryDto.class));
   }
 
+  /**
+   * 指定 ID の作業時間記録を削除します。
+   *
+   * @param token JWT アクセストークン
+   * @param id 作業時間記録 ID
+   */
   public void deleteTimeEntry(String token, Long id) {
     executeVoid(
         () ->
@@ -486,10 +734,12 @@ public class BackendApiClient {
                 .toBodilessEntity());
   }
 
+  /** Bearer 認証ヘッダ値を生成します。 */
   private String bearer(String token) {
     return "Bearer " + token;
   }
 
+  /** 戻り値のある API 呼び出しを実行し、HTTP エラーを {@link BackendApiException} へ変換します。 */
   private <T> T execute(ApiCall<T> call) {
     try {
       return call.run();
@@ -498,6 +748,7 @@ public class BackendApiClient {
     }
   }
 
+  /** 戻り値のない API 呼び出しを実行し、HTTP エラーを {@link BackendApiException} へ変換します。 */
   private void executeVoid(Runnable call) {
     try {
       call.run();
@@ -506,6 +757,12 @@ public class BackendApiClient {
     }
   }
 
+  /**
+   * RestClient の HTTP エラーレスポンスを解析し、画面表示用の {@link BackendApiException} へ変換します。
+   *
+   * @param ex RestClient が送出した HTTP エラー例外
+   * @return 変換後の {@link BackendApiException}
+   */
   private BackendApiException toBackendApiException(RestClientResponseException ex) {
     String message = "バックエンド API でエラーが発生しました (" + ex.getStatusCode().value() + ")";
     try {
@@ -525,6 +782,7 @@ public class BackendApiClient {
     return new BackendApiException(ex.getStatusCode().value(), message);
   }
 
+  /** 例外を変換しつつ実行する API 呼び出し用関数型インタフェース。 */
   @FunctionalInterface
   private interface ApiCall<T> {
     T run();

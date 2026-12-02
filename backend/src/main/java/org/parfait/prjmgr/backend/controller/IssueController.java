@@ -38,6 +38,20 @@ public class IssueController {
     this.issueService = issueService;
   }
 
+  /**
+   * 指定された検索条件に一致するチケット一覧をページネーション付きで取得します。
+   *
+   * @param projectId プロジェクトID（任意）
+   * @param statusId ステータスID（任意）
+   * @param trackerId トラッカーID（任意）
+   * @param priorityId 優先度ID（任意）
+   * @param assigneeId 担当者ユーザーID（任意）
+   * @param versionId バージョンID（任意）
+   * @param keyword 検索キーワード（任意）
+   * @param pageable ページネーション情報
+   * @param principal 認証済みユーザー情報
+   * @return チケット一覧ページのレスポンス
+   */
   @GetMapping
   public ResponseEntity<Page<IssueResponse>> listIssues(
       @RequestParam(required = false) Long projectId,
@@ -62,12 +76,26 @@ public class IssueController {
             pageable));
   }
 
+  /**
+   * 指定されたIDのチケット詳細を取得します。
+   *
+   * @param id チケットID
+   * @param principal 認証済みユーザー情報
+   * @return チケット詳細情報のレスポンス
+   */
   @GetMapping("/{id}")
   public ResponseEntity<IssueResponse> getIssue(
       @PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.ok(issueService.findIssue(id, principal.getId()));
   }
 
+  /**
+   * 新規チケットを作成します。
+   *
+   * @param request チケット作成リクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 作成されたチケット情報のレスポンス
+   */
   @PostMapping
   public ResponseEntity<IssueResponse> createIssue(
       @Valid @RequestBody IssueRequest request, @AuthenticationPrincipal UserPrincipal principal) {
@@ -75,6 +103,14 @@ public class IssueController {
         .body(issueService.createIssue(request, principal.getId()));
   }
 
+  /**
+   * 指定されたチケットを更新します。
+   *
+   * @param id チケットID
+   * @param request チケット更新リクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 更新されたチケット情報のレスポンス
+   */
   @PutMapping("/{id}")
   public ResponseEntity<IssueResponse> updateIssue(
       @PathVariable Long id,
@@ -83,6 +119,13 @@ public class IssueController {
     return ResponseEntity.ok(issueService.updateIssue(id, request, principal.getId()));
   }
 
+  /**
+   * 指定されたチケットを削除します。
+   *
+   * @param id チケットID
+   * @param principal 認証済みユーザー情報
+   * @return 空のレスポンス（204 No Content）
+   */
   @DeleteMapping("/{id}")
   public ResponseEntity<Void> deleteIssue(
       @PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {
@@ -90,12 +133,27 @@ public class IssueController {
     return ResponseEntity.noContent().build();
   }
 
+  /**
+   * 指定されたチケットの変更履歴およびコメント一覧を取得します。
+   *
+   * @param id チケットID
+   * @param principal 認証済みユーザー情報
+   * @return 履歴・コメント一覧のレスポンス
+   */
   @GetMapping("/{id}/journals")
   public ResponseEntity<List<IssueJournalResponse>> listJournals(
       @PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.ok(issueService.findJournals(id, principal.getId()));
   }
 
+  /**
+   * 指定されたチケットにコメントを追加します。
+   *
+   * @param id チケットID
+   * @param request コメント追加リクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 追加されたコメント情報のレスポンス
+   */
   @PostMapping("/{id}/journals")
   public ResponseEntity<IssueJournalResponse> addComment(
       @PathVariable Long id,
@@ -105,12 +163,27 @@ public class IssueController {
         .body(issueService.addComment(id, request, principal.getId()));
   }
 
+  /**
+   * 指定されたチケットの関連チケット一覧を取得します。
+   *
+   * @param id チケットID
+   * @param principal 認証済みユーザー情報
+   * @return 関連チケット一覧のレスポンス
+   */
   @GetMapping("/{id}/relations")
   public ResponseEntity<List<IssueRelationResponse>> listRelations(
       @PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.ok(issueService.findRelations(id, principal.getId()));
   }
 
+  /**
+   * 指定されたチケットに関連チケットを追加します。
+   *
+   * @param id チケットID
+   * @param request チケット関連付けリクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 登録された関連情報のレスポンス
+   */
   @PostMapping("/{id}/relations")
   public ResponseEntity<IssueRelationResponse> addRelation(
       @PathVariable Long id,
@@ -120,6 +193,14 @@ public class IssueController {
         .body(issueService.addRelation(id, request, principal.getId()));
   }
 
+  /**
+   * 指定されたチケット関連を削除します。
+   *
+   * @param id チケットID
+   * @param relationId 関連ID
+   * @param principal 認証済みユーザー情報
+   * @return 空のレスポンス（204 No Content）
+   */
   @DeleteMapping("/{id}/relations/{relationId}")
   public ResponseEntity<Void> deleteRelation(
       @PathVariable Long id,
@@ -129,12 +210,27 @@ public class IssueController {
     return ResponseEntity.noContent().build();
   }
 
+  /**
+   * 指定されたチケットのウォッチャー一覧を取得します。
+   *
+   * @param id チケットID
+   * @param principal 認証済みユーザー情報
+   * @return ウォッチャー一覧のレスポンス
+   */
   @GetMapping("/{id}/watchers")
   public ResponseEntity<List<IssueWatcherResponse>> listWatchers(
       @PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.ok(issueService.findWatchers(id, principal.getId()));
   }
 
+  /**
+   * 指定されたチケットにウォッチャーを追加します。
+   *
+   * @param id チケットID
+   * @param userId 追加するユーザーID
+   * @param principal 認証済みユーザー情報
+   * @return 登録されたウォッチャー情報のレスポンス
+   */
   @PostMapping("/{id}/watchers/{userId}")
   public ResponseEntity<IssueWatcherResponse> addWatcher(
       @PathVariable Long id,
@@ -144,6 +240,14 @@ public class IssueController {
         .body(issueService.addWatcher(id, userId, principal.getId()));
   }
 
+  /**
+   * 指定されたチケットからウォッチャーを削除します。
+   *
+   * @param id チケットID
+   * @param userId 削除するユーザーID
+   * @param principal 認証済みユーザー情報
+   * @return 空のレスポンス（204 No Content）
+   */
   @DeleteMapping("/{id}/watchers/{userId}")
   public ResponseEntity<Void> removeWatcher(
       @PathVariable Long id,

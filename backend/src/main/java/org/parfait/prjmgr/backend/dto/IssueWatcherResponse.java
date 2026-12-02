@@ -7,6 +7,7 @@ import org.parfait.prjmgr.backend.entity.IssueWatcher;
 public record IssueWatcherResponse(
     Long issueId, Long userId, String username, String displayName, OffsetDateTime createdAt) {
 
+  /** {@link IssueWatcher} エンティティからレスポンス DTO を生成します。 */
   public static IssueWatcherResponse from(IssueWatcher watcher) {
     return new IssueWatcherResponse(
         watcher.getIssue().getId(),

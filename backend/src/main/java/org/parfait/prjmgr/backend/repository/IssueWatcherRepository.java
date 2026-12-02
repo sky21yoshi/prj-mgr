@@ -8,5 +8,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 /** {@link IssueWatcher} エンティティ用リポジトリ。 */
 public interface IssueWatcherRepository extends JpaRepository<IssueWatcher, IssueWatcherId> {
 
+  /** 指定チケット ID に紐づくウォッチャー一覧を取得します。 */
   List<IssueWatcher> findByIdIssueId(Long issueId);
 }

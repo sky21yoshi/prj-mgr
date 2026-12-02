@@ -33,18 +33,38 @@ public class ProjectController {
     this.projectService = projectService;
   }
 
+  /**
+   * 認証済みユーザーが閲覧可能なプロジェクト一覧を取得します。
+   *
+   * @param principal 認証済みユーザー情報
+   * @return プロジェクト一覧のレスポンス
+   */
   @GetMapping
   public ResponseEntity<List<ProjectResponse>> listProjects(
       @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.ok(projectService.findAllProjects(principal.getId()));
   }
 
+  /**
+   * 指定されたIDのプロジェクト詳細を取得します。
+   *
+   * @param id プロジェクトID
+   * @param principal 認証済みユーザー情報
+   * @return プロジェクト詳細情報のレスポンス
+   */
   @GetMapping("/{id}")
   public ResponseEntity<ProjectResponse> getProject(
       @PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.ok(projectService.findProject(id, principal.getId()));
   }
 
+  /**
+   * 新規プロジェクトを作成します。
+   *
+   * @param request プロジェクト作成リクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 作成されたプロジェクト情報のレスポンス
+   */
   @PostMapping
   public ResponseEntity<ProjectResponse> createProject(
       @Valid @RequestBody ProjectRequest request,
@@ -53,6 +73,14 @@ public class ProjectController {
         .body(projectService.createProject(request, principal.getId()));
   }
 
+  /**
+   * 指定されたプロジェクトを更新します。
+   *
+   * @param id プロジェクトID
+   * @param request プロジェクト更新リクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 更新されたプロジェクト情報のレスポンス
+   */
   @PutMapping("/{id}")
   public ResponseEntity<ProjectResponse> updateProject(
       @PathVariable Long id,
@@ -61,6 +89,13 @@ public class ProjectController {
     return ResponseEntity.ok(projectService.updateProject(id, request, principal.getId()));
   }
 
+  /**
+   * 指定されたプロジェクトを削除します。
+   *
+   * @param id プロジェクトID
+   * @param principal 認証済みユーザー情報
+   * @return 空のレスポンス（204 No Content）
+   */
   @DeleteMapping("/{id}")
   public ResponseEntity<Void> deleteProject(
       @PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {
@@ -68,12 +103,27 @@ public class ProjectController {
     return ResponseEntity.noContent().build();
   }
 
+  /**
+   * 指定されたプロジェクトのメンバー一覧を取得します。
+   *
+   * @param projectId プロジェクトID
+   * @param principal 認証済みユーザー情報
+   * @return プロジェクトメンバー一覧のレスポンス
+   */
   @GetMapping("/{projectId}/members")
   public ResponseEntity<List<ProjectMemberResponse>> listMembers(
       @PathVariable Long projectId, @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.ok(projectService.findMembers(projectId, principal.getId()));
   }
 
+  /**
+   * 指定されたプロジェクトにメンバーを追加またはロールを更新します。
+   *
+   * @param projectId プロジェクトID
+   * @param request プロジェクトメンバー登録・更新リクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 登録または更新されたメンバー情報のレスポンス
+   */
   @PutMapping("/{projectId}/members")
   public ResponseEntity<ProjectMemberResponse> upsertMember(
       @PathVariable Long projectId,
@@ -82,6 +132,14 @@ public class ProjectController {
     return ResponseEntity.ok(projectService.upsertMember(projectId, request, principal.getId()));
   }
 
+  /**
+   * 指定されたプロジェクトからメンバーを削除します。
+   *
+   * @param projectId プロジェクトID
+   * @param userId 削除するユーザーID
+   * @param principal 認証済みユーザー情報
+   * @return 空のレスポンス（204 No Content）
+   */
   @DeleteMapping("/{projectId}/members/{userId}")
   public ResponseEntity<Void> removeMember(
       @PathVariable Long projectId,
@@ -91,12 +149,27 @@ public class ProjectController {
     return ResponseEntity.noContent().build();
   }
 
+  /**
+   * 指定されたプロジェクトのバージョン一覧を取得します。
+   *
+   * @param projectId プロジェクトID
+   * @param principal 認証済みユーザー情報
+   * @return バージョン一覧のレスポンス
+   */
   @GetMapping("/{projectId}/versions")
   public ResponseEntity<List<VersionResponse>> listVersions(
       @PathVariable Long projectId, @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.ok(projectService.findVersions(projectId, principal.getId()));
   }
 
+  /**
+   * 指定されたプロジェクトに新規バージョンを作成します。
+   *
+   * @param projectId プロジェクトID
+   * @param request バージョン作成リクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 作成されたバージョン情報のレスポンス
+   */
   @PostMapping("/{projectId}/versions")
   public ResponseEntity<VersionResponse> createVersion(
       @PathVariable Long projectId,
@@ -106,6 +179,15 @@ public class ProjectController {
         .body(projectService.createVersion(projectId, request, principal.getId()));
   }
 
+  /**
+   * 指定されたバージョンを更新します。
+   *
+   * @param projectId プロジェクトID
+   * @param versionId バージョンID
+   * @param request バージョン更新リクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 更新されたバージョン情報のレスポンス
+   */
   @PutMapping("/{projectId}/versions/{versionId}")
   public ResponseEntity<VersionResponse> updateVersion(
       @PathVariable Long projectId,

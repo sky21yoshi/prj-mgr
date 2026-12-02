@@ -28,21 +28,44 @@ public class UserController {
     this.userService = userService;
   }
 
+  /**
+   * 全ユーザー一覧を取得します。
+   *
+   * @return ユーザー一覧のレスポンス
+   */
   @GetMapping("/users")
   public ResponseEntity<List<UserResponse>> listUsers() {
     return ResponseEntity.ok(userService.findAllUsers());
   }
 
+  /**
+   * 指定されたIDのユーザー情報を取得します。
+   *
+   * @param id ユーザーID
+   * @return ユーザー情報のレスポンス
+   */
   @GetMapping("/users/{id}")
   public ResponseEntity<UserResponse> getUser(@PathVariable Long id) {
     return ResponseEntity.ok(userService.findUser(id));
   }
 
+  /**
+   * 全グループ一覧を取得します。
+   *
+   * @return グループ一覧のレスポンス
+   */
   @GetMapping("/groups")
   public ResponseEntity<List<UserGroup>> listGroups() {
     return ResponseEntity.ok(userService.findAllGroups());
   }
 
+  /**
+   * 新規グループを作成します。
+   *
+   * @param request グループ作成リクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 作成されたグループ情報のレスポンス
+   */
   @PostMapping("/groups")
   public ResponseEntity<UserGroup> createGroup(
       @Valid @RequestBody GroupCreateRequest request,
@@ -51,6 +74,14 @@ public class UserController {
         .body(userService.createGroup(request.name(), request.description(), principal.getId()));
   }
 
+  /**
+   * 指定されたグループにユーザーを追加します。
+   *
+   * @param groupId グループID
+   * @param userId 追加するユーザーID
+   * @param principal 認証済みユーザー情報
+   * @return 空のレスポンス（204 No Content）
+   */
   @PostMapping("/groups/{groupId}/members/{userId}")
   public ResponseEntity<Void> addGroupMember(
       @PathVariable Long groupId,

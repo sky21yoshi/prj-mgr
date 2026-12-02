@@ -24,7 +24,12 @@ public class AuthorizationService {
     this.projectMemberRepository = projectMemberRepository;
   }
 
-  /** システム管理者であることを検証します。 */
+  /**
+   * 対象ユーザーがシステム管理者であることを検証します。
+   *
+   * @param userId 検証対象のユーザーID
+   * @throws AccessDeniedException システム管理者でない場合
+   */
   @Transactional(readOnly = true)
   public void requireSystemAdmin(Long userId) {
     if (!isSystemAdmin(userId)) {
@@ -32,9 +37,18 @@ public class AuthorizationService {
     }
   }
 
-  /** プロジェクトの閲覧権限（公開プロジェクト、メンバー、またはシステム管理者）を検証します。 */
+  /**
+   * プロジェクトの閲覧権限を検証します。
+   *
+   * <p>公開プロジェクト、システム管理者、またはプロジェクトメンバーのいずれかに該当する場合に閲覧を許可します。
+   *
+   * @param project 対象プロジェクト
+   * @param userId 検証対象のユーザーID
+   * @throws AccessDeniedException 閲覧権限がない場合
+   */
   @Transactional(readOnly = true)
   public void requireProjectView(Project project, Long userId) {
+    // 公開プロジェクトおよびシステム管理者はメンバーシップ不要で閲覧可能
     if (project.isPublicProject() || isSystemAdmin(userId)) {
       return;
     }
@@ -43,9 +57,19 @@ public class AuthorizationService {
     }
   }
 
-  /** 指定プロジェクトで特定のロール権限（またはシステム管理者権限）を持つことを検証します。 */
+  /**
+   * 指定プロジェクトで特定のロール権限を持つことを検証します。
+   *
+   * <p>システム管理者はすべてのプロジェクト権限チェックをバイパスします。
+   *
+   * @param projectId 対象プロジェクトID
+   * @param userId 検証対象のユーザーID
+   * @param permission 必要な権限識別子
+   * @throws AccessDeniedException プロジェクトメンバーでない、または必要な権限を持たない場合
+   */
   @Transactional(readOnly = true)
   public void requireProjectPermission(Long projectId, Long userId, String permission) {
+    // システム管理者は全プロジェクトに対して全権限を持つためバイパスする
     if (isSystemAdmin(userId)) {
       return;
     }
@@ -53,6 +77,7 @@ public class AuthorizationService {
         projectMemberRepository
             .findByProjectIdAndUserId(projectId, userId)
             .orElseThrow(() -> new AccessDeniedException("このプロジェクトのメンバーではありません"));
+    // メンバーに割り当てられたいずれかのロールが対象権限を含んでいれば許可する
     boolean hasPermission =
         member.getRoles().stream().anyMatch(role -> role.getPermissions().contains(permission));
     if (!hasPermission) {
@@ -60,7 +85,12 @@ public class AuthorizationService {
     }
   }
 
-  /** 指定ユーザーがシステム管理者であるかを返します。 */
+  /**
+   * 指定ユーザーがシステム管理者であるかを返します。
+   *
+   * @param userId 判定対象のユーザーID
+   * @return システム管理者であれば {@code true}
+   */
   @Transactional(readOnly = true)
   public boolean isSystemAdmin(Long userId) {
     User user =
@@ -70,7 +100,12 @@ public class AuthorizationService {
     return user.isAdmin();
   }
 
-  /** 指定ユーザーが所属しているプロジェクト ID 一覧を返します。 */
+  /**
+   * 指定ユーザーがメンバーとして所属しているプロジェクトID一覧を返します。
+   *
+   * @param userId 対象ユーザーID
+   * @return 所属プロジェクトIDのリスト
+   */
   @Transactional(readOnly = true)
   public List<Long> findMemberProjectIds(Long userId) {
     return projectMemberRepository.findByUserId(userId).stream()

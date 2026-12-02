@@ -7,6 +7,11 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class BackendApplication {
 
+  /**
+   * Spring Boot アプリケーションを起動します。
+   *
+   * @param args コマンドライン引数
+   */
   public static void main(String[] args) {
     SpringApplication.run(BackendApplication.class, args);
   }

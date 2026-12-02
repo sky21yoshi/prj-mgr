@@ -25,17 +25,40 @@ public class AuthController {
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
 
+  /**
+   * コンストラクタ。
+   *
+   * @param apiClient バックエンド API クライアント
+   * @param sessionAuthHelper セッション認証ヘルパー
+   */
   public AuthController(BackendApiClient apiClient, SessionAuthHelper sessionAuthHelper) {
     this.apiClient = apiClient;
     this.sessionAuthHelper = sessionAuthHelper;
   }
 
+  /**
+   * ログイン画面を表示します。
+   *
+   * @param session HTTP セッション
+   * @param model 画面テンプレートへ渡すモデル
+   * @return ログイン画面テンプレート名
+   */
   @GetMapping("/login")
   public String loginForm(HttpSession session, Model model) {
     model.addAttribute("currentUser", sessionAuthHelper.getCurrentUser(session));
     return "auth/login";
   }
 
+  /**
+   * バックエンドへログイン認証を要求し、成功時はセッションへ認証情報を保存してトップページへ遷移します。
+   *
+   * @param username ユーザー名
+   * @param password パスワード
+   * @param session HTTP セッション
+   * @param model 画面テンプレートへ渡すモデル
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return 遷移先ビューまたはリダイレクト先
+   */
   @PostMapping("/login")
   public String login(
       @RequestParam String username,
@@ -45,23 +68,45 @@ public class AuthController {
       RedirectAttributes redirectAttributes) {
     try {
       AuthResponse auth = apiClient.login(new LoginRequest(username, password));
+      // 発行された JWT とユーザー情報をサーバー側 HttpSession に保持する
       sessionAuthHelper.saveAuth(session, auth);
       log.info("ログイン成功: username={}", username);
       redirectAttributes.addFlashAttribute("successMessage", "ログインしました。");
       return "redirect:/";
     } catch (BackendApiException ex) {
       model.addAttribute("errorMessage", ex.getMessage());
+      // パスワードは保持せず、ユーザー名のみ再表示用に引き継ぐ
       model.addAttribute("username", username);
       return "auth/login";
     }
   }
 
+  /**
+   * 新規ユーザー登録画面を表示します。
+   *
+   * @param session HTTP セッション
+   * @param model 画面テンプレートへ渡すモデル
+   * @return 新規登録画面テンプレート名
+   */
   @GetMapping("/register")
   public String registerForm(HttpSession session, Model model) {
     model.addAttribute("currentUser", sessionAuthHelper.getCurrentUser(session));
     return "auth/register";
   }
 
+  /**
+   * 新規ユーザー登録を行い、自動ログイン状態でトップページへ遷移します。
+   *
+   * @param username ユーザー名
+   * @param email メールアドレス
+   * @param password パスワード
+   * @param displayName 表示名
+   * @param language 表示言語（既定値: {@code ja}）
+   * @param session HTTP セッション
+   * @param model 画面テンプレートへ渡すモデル
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return 遷移先ビューまたはリダイレクト先
+   */
   @PostMapping("/register")
   public String register(
       @RequestParam String username,
@@ -88,9 +133,17 @@ public class AuthController {
     }
   }
 
+  /**
+   * セッション内の認証情報を破棄してログアウトし、ログイン画面へリダイレクトします。
+   *
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return ログイン画面へのリダイレクト先
+   */
   @PostMapping("/logout")
   public String logout(HttpSession session, RedirectAttributes redirectAttributes) {
     var user = sessionAuthHelper.getCurrentUser(session);
+    // バックエンドはステートレス JWT のため、フロントエンドのセッション破棄のみでログアウトが完結する
     sessionAuthHelper.clear(session);
     if (user != null) {
       log.info("ログアウト: username={}", user.username());

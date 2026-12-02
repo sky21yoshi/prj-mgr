@@ -31,6 +31,7 @@ public class UserGroup {
   @Column(name = "updated_at", nullable = false)
   private OffsetDateTime updatedAt;
 
+  /** 登録時に作成日時・更新日時を設定します。 */
   @PrePersist
   protected void onCreate() {
     OffsetDateTime now = OffsetDateTime.now();
@@ -38,6 +39,7 @@ public class UserGroup {
     this.updatedAt = now;
   }
 
+  /** 更新時に更新日時を更新します。 */
   @PreUpdate
   protected void onUpdate() {
     this.updatedAt = OffsetDateTime.now();

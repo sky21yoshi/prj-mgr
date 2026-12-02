@@ -27,16 +27,34 @@ public class AuthController {
     this.authService = authService;
   }
 
+  /**
+   * 新規ユーザーを登録し、認証トークンを返却します。
+   *
+   * @param request ユーザー登録リクエスト
+   * @return 発行された認証情報を含むレスポンス
+   */
   @PostMapping("/register")
   public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
   }
 
+  /**
+   * ユーザー認証を行い、認証トークンを返却します。
+   *
+   * @param request ログインリクエスト
+   * @return 発行された認証情報を含むレスポンス
+   */
   @PostMapping("/login")
   public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
     return ResponseEntity.ok(authService.login(request));
   }
 
+  /**
+   * ログイン中ユーザーの情報を取得します。
+   *
+   * @param principal 認証済みユーザー情報
+   * @return ログインユーザー情報のレスポンス
+   */
   @GetMapping("/me")
   public ResponseEntity<UserResponse> me(@AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.ok(authService.getUserById(principal.getId()));

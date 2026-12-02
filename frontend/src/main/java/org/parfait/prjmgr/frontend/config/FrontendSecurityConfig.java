@@ -20,6 +20,8 @@ public class FrontendSecurityConfig {
    */
   @Bean
   public SecurityFilterChain frontendSecurityFilterChain(HttpSecurity http) throws Exception {
+    // Spring Security は CSRF 保護とセキュリティヘッダ付与にのみ利用し、
+    // 画面ごとの認証チェックは HttpSession と SessionAuthHelper による独自管理に委譲する
     http.authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
         .formLogin(form -> form.disable())
         .httpBasic(basic -> basic.disable())

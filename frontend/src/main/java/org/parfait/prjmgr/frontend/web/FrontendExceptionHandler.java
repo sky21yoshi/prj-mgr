@@ -12,21 +12,43 @@ public class FrontendExceptionHandler {
 
   private final SessionAuthHelper sessionAuthHelper;
 
+  /**
+   * コンストラクタ。
+   *
+   * @param sessionAuthHelper セッション認証ヘルパー
+   */
   public FrontendExceptionHandler(SessionAuthHelper sessionAuthHelper) {
     this.sessionAuthHelper = sessionAuthHelper;
   }
 
+  /**
+   * セッション未認証エラー発生時にセッション情報をクリアし、ログイン画面へリダイレクトします。
+   *
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return ログイン画面へのリダイレクト先
+   */
   @ExceptionHandler(UnauthorizedSessionException.class)
   public String handleUnauthorized(HttpSession session, RedirectAttributes redirectAttributes) {
+    // 残存している不完全なセッション属性を確実に破棄してからログインを促す
     sessionAuthHelper.clear(session);
     redirectAttributes.addFlashAttribute("errorMessage", "ログインしてください。");
     return "redirect:/login";
   }
 
+  /**
+   * バックエンド API からエラー応答が返された場合の共通ハンドリングを行います。
+   *
+   * @param ex バックエンド API 例外
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return エラー種別に応じたリダイレクト先
+   */
   @ExceptionHandler(BackendApiException.class)
   public String handleBackendError(
       BackendApiException ex, HttpSession session, RedirectAttributes redirectAttributes) {
     if (ex.getStatusCode() == 401) {
+      // JWT の有効期限切れや署名無効などで 401 が返った場合はセッションを破棄し、再ログインを促す
       sessionAuthHelper.clear(session);
       redirectAttributes.addFlashAttribute("errorMessage", "セッションが切れました。再度ログインしてください。");
       return "redirect:/login";

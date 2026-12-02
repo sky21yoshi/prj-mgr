@@ -85,7 +85,20 @@ public class IssueService {
     this.authorizationService = authorizationService;
   }
 
-  /** 条件を指定してチケット一覧をページング検索します。 */
+  /**
+   * 閲覧権限および任意指定の検索条件でチケット一覧をページング検索します。
+   *
+   * @param projectId プロジェクトID（任意）
+   * @param statusId ステータスID（任意）
+   * @param trackerId トラッカーID（任意）
+   * @param priorityId 優先度ID（任意）
+   * @param assigneeId 担当者ID（任意）
+   * @param versionId バージョンID（任意）
+   * @param keyword 件名・説明の部分一致キーワード（任意）
+   * @param userId 検索実行ユーザーのID
+   * @param pageable ページング情報
+   * @return 条件に一致するチケットページ
+   */
   @Transactional(readOnly = true)
   public Page<IssueResponse> searchIssues(
       Long projectId,
@@ -97,9 +110,12 @@ public class IssueService {
       String keyword,
       Long userId,
       Pageable pageable) {
+    // 初期述語を常に真とし、条件ごとに AND 結合して動的 Specification を組み立てる
     Specification<Issue> spec = (root, query, cb) -> cb.conjunction();
     if (!authorizationService.isSystemAdmin(userId)) {
       List<Long> memberProjectIds = authorizationService.findMemberProjectIds(userId);
+      // 非管理者は公開プロジェクトまたは所属プロジェクトのチケットのみ参照可能
+      // 所属プロジェクトが 0 件の場合は空の IN 句による SQL エラーを防ぐため公開判定のみ行う
       spec =
           spec.and(
               (root, query, cb) ->
@@ -128,6 +144,7 @@ public class IssueService {
       spec = spec.and((root, query, cb) -> cb.equal(root.get("version").get("id"), versionId));
     }
     if (keyword != null && !keyword.isBlank()) {
+      // 件名または説明に対して大文字小文字を区別せず部分一致検索する
       String pattern = "%" + keyword.toLowerCase() + "%";
       spec =
           spec.and(
@@ -139,6 +156,13 @@ public class IssueService {
     return issueRepository.findAll(spec, pageable).map(IssueResponse::from);
   }
 
+  /**
+   * 指定されたIDのチケット詳細を取得します。
+   *
+   * @param id チケットID
+   * @param userId 閲覧実行ユーザーのID
+   * @return チケット情報
+   */
   @Transactional(readOnly = true)
   public IssueResponse findIssue(Long id, Long userId) {
     Issue issue = getIssueEntity(id);
@@ -146,6 +170,13 @@ public class IssueService {
     return IssueResponse.from(issue);
   }
 
+  /**
+   * 新規チケットを作成します。対象プロジェクトの {@code ISSUE_CREATE} 権限が必要です。
+   *
+   * @param request チケット作成リクエスト
+   * @param authorUserId 作成者のユーザーID
+   * @return 作成されたチケット情報
+   */
   @Transactional
   public IssueResponse createIssue(IssueRequest request, Long authorUserId) {
     authorizationService.requireProjectPermission(
@@ -163,20 +194,31 @@ public class IssueService {
     return IssueResponse.from(saved);
   }
 
+  /**
+   * 既存チケットを更新し、変更差分およびコメントを履歴（ジャーナル）に記録します。
+   *
+   * @param id チケットID
+   * @param request チケット更新リクエスト
+   * @param editorUserId 編集実行ユーザーのID
+   * @return 更新されたチケット情報
+   */
   @Transactional
   public IssueResponse updateIssue(Long id, IssueRequest request, Long editorUserId) {
     Issue issue = getIssueEntity(id);
     authorizationService.requireProjectPermission(
         issue.getProject().getId(), editorUserId, "ISSUE_EDIT");
+    // プロジェクトを移動する場合は移動先プロジェクトに対しても編集権限を検証する
     if (!issue.getProject().getId().equals(request.projectId())) {
       authorizationService.requireProjectPermission(
           request.projectId(), editorUserId, "ISSUE_EDIT");
     }
     User editor = getUserEntity(editorUserId);
+    // 親子関係の循環を防ぐため、自分自身を親チケットには設定不可とする
     if (request.parentId() != null && request.parentId().equals(id)) {
       throw new IllegalArgumentException("自分自身を親チケットに設定できません");
     }
 
+    // 変更差分を抽出するため更新前の主要フィールド値を退避する
     String oldSubject = issue.getSubject();
     Long oldStatusId = issue.getStatus().getId();
     Long oldAssigneeId = issue.getAssignee() != null ? issue.getAssignee().getId() : null;
@@ -185,6 +227,7 @@ public class IssueService {
     applyIssueFields(issue, request);
     Issue saved = issueRepository.save(issue);
 
+    // 更新前後の値を比較して変更があった項目のみ差分リストに追加する
     List<Map<String, Object>> details = new ArrayList<>();
     recordDiff(details, "subject", oldSubject, saved.getSubject());
     recordDiff(details, "statusId", oldStatusId, saved.getStatus().getId());
@@ -195,6 +238,7 @@ public class IssueService {
         saved.getAssignee() != null ? saved.getAssignee().getId() : null);
     recordDiff(details, "doneRatio", oldDoneRatio, saved.getDoneRatio());
 
+    // コメントまたはフィールド変更差分のいずれかが存在する場合のみ履歴レコードを作成する
     boolean hasNotes = request.notes() != null && !request.notes().isBlank();
     if (hasNotes || !details.isEmpty()) {
       IssueJournal journal = new IssueJournal();
@@ -213,6 +257,12 @@ public class IssueService {
     return IssueResponse.from(saved);
   }
 
+  /**
+   * チケットを削除します。対象プロジェクトの {@code ISSUE_DELETE} 権限が必要です。
+   *
+   * @param id チケットID
+   * @param operatorUserId 操作実行ユーザーのID
+   */
   @Transactional
   public void deleteIssue(Long id, Long operatorUserId) {
     Issue issue = getIssueEntity(id);
@@ -222,6 +272,13 @@ public class IssueService {
     log.info("チケットを削除しました: issueId={}, operatorUserId={}", id, operatorUserId);
   }
 
+  /**
+   * 指定チケットの更新履歴・コメント一覧を作成日時昇順で取得します。
+   *
+   * @param issueId チケットID
+   * @param userId 閲覧実行ユーザーのID
+   * @return 履歴一覧
+   */
   @Transactional(readOnly = true)
   public List<IssueJournalResponse> findJournals(Long issueId, Long userId) {
     Issue issue = getIssueEntity(issueId);
@@ -231,6 +288,14 @@ public class IssueService {
         .toList();
   }
 
+  /**
+   * チケットにコメントを追加します。対象プロジェクトの {@code ISSUE_EDIT} 権限が必要です。
+   *
+   * @param issueId チケットID
+   * @param request コメント登録リクエスト
+   * @param userId 投稿ユーザーのID
+   * @return 作成された履歴情報
+   */
   @Transactional
   public IssueJournalResponse addComment(Long issueId, IssueJournalRequest request, Long userId) {
     Issue issue = getIssueEntity(issueId);
@@ -243,6 +308,13 @@ public class IssueService {
     return IssueJournalResponse.from(issueJournalRepository.save(journal));
   }
 
+  /**
+   * 指定チケットに関連付けられたチケット関係一覧（発・着双方）を取得します。
+   *
+   * @param issueId チケットID
+   * @param userId 閲覧実行ユーザーのID
+   * @return 関連チケット一覧
+   */
   @Transactional(readOnly = true)
   public List<IssueRelationResponse> findRelations(Long issueId, Long userId) {
     Issue issue = getIssueEntity(issueId);
@@ -252,6 +324,14 @@ public class IssueService {
         .toList();
   }
 
+  /**
+   * チケット間の関連を追加します。対象プロジェクトの {@code ISSUE_EDIT} 権限が必要です。
+   *
+   * @param issueId 関連元チケットID
+   * @param request 関連登録リクエスト
+   * @param operatorUserId 操作実行ユーザーのID
+   * @return 作成された関連情報
+   */
   @Transactional
   public IssueRelationResponse addRelation(
       Long issueId, IssueRelationRequest request, Long operatorUserId) {
@@ -273,11 +353,19 @@ public class IssueService {
     return IssueRelationResponse.from(issueRelationRepository.save(relation));
   }
 
+  /**
+   * チケット間の関連を削除します。対象プロジェクトの {@code ISSUE_EDIT} 権限が必要です。
+   *
+   * @param issueId 対象チケットID
+   * @param relationId 関連ID
+   * @param operatorUserId 操作実行ユーザーのID
+   */
   @Transactional
   public void deleteRelation(Long issueId, Long relationId, Long operatorUserId) {
     Issue from = getIssueEntity(issueId);
     authorizationService.requireProjectPermission(
         from.getProject().getId(), operatorUserId, "ISSUE_EDIT");
+    // 関連元・関連先のいずれかに issueId が含まれている場合のみ該当チケットの関連として削除を許可する
     IssueRelation relation =
         issueRelationRepository
             .findById(relationId)
@@ -289,6 +377,13 @@ public class IssueService {
     issueRelationRepository.delete(relation);
   }
 
+  /**
+   * 指定チケットのウォッチャー一覧を取得します。
+   *
+   * @param issueId チケットID
+   * @param userId 閲覧実行ユーザーのID
+   * @return ウォッチャー一覧
+   */
   @Transactional(readOnly = true)
   public List<IssueWatcherResponse> findWatchers(Long issueId, Long userId) {
     Issue issue = getIssueEntity(issueId);
@@ -298,6 +393,16 @@ public class IssueService {
         .toList();
   }
 
+  /**
+   * チケットにウォッチャーを追加します。対象プロジェクトの {@code ISSUE_EDIT} 権限が必要です。
+   *
+   * <p>既にウォッチャー登録済みの場合は既存レコードを返却し、冪等に処理します。
+   *
+   * @param issueId チケットID
+   * @param userId ウォッチャーとして追加するユーザーのID
+   * @param operatorUserId 操作実行ユーザーのID
+   * @return ウォッチャー情報
+   */
   @Transactional
   public IssueWatcherResponse addWatcher(Long issueId, Long userId, Long operatorUserId) {
     Issue issue = getIssueEntity(issueId);
@@ -305,6 +410,7 @@ public class IssueService {
         issue.getProject().getId(), operatorUserId, "ISSUE_EDIT");
     User user = getUserEntity(userId);
     IssueWatcherId id = new IssueWatcherId(issueId, userId);
+    // 重複登録を避けるため既存レコードがあればそのまま返却する
     IssueWatcher watcher =
         issueWatcherRepository
             .findById(id)
@@ -319,6 +425,13 @@ public class IssueService {
     return IssueWatcherResponse.from(watcher);
   }
 
+  /**
+   * チケットからウォッチャーを解除します。対象プロジェクトの {@code ISSUE_EDIT} 権限が必要です。
+   *
+   * @param issueId チケットID
+   * @param userId 解除対象ユーザーのID
+   * @param operatorUserId 操作実行ユーザーのID
+   */
   @Transactional
   public void removeWatcher(Long issueId, Long userId, Long operatorUserId) {
     Issue issue = getIssueEntity(issueId);
@@ -332,6 +445,12 @@ public class IssueService {
     issueWatcherRepository.delete(watcher);
   }
 
+  /**
+   * リクエストの各種ID・属性を解決してチケットエンティティへ設定します。
+   *
+   * @param issue 反映先のチケットエンティティ
+   * @param request リクエストDTO
+   */
   private void applyIssueFields(Issue issue, IssueRequest request) {
     Project project =
         projectRepository
@@ -371,9 +490,18 @@ public class IssueService {
     }
   }
 
+  /**
+   * 変更前後の値を比較し、差異がある場合に差分エントリを履歴詳細リストへ追加します。
+   *
+   * @param details 差分を追加するリスト
+   * @param field フィールド名
+   * @param oldVal 変更前の値
+   * @param newVal 変更後の値
+   */
   private void recordDiff(
       List<Map<String, Object>> details, String field, Object oldVal, Object newVal) {
     if (!Objects.equals(oldVal, newVal)) {
+      // JSON シリアライズ時の null 扱いを避けるため、未設定値は空文字に正規化して記録する
       details.add(
           Map.of(
               "field",
@@ -385,18 +513,36 @@ public class IssueService {
     }
   }
 
+  /**
+   * チケットIDからエンティティを取得します。存在しない場合は例外を送出します。
+   *
+   * @param id チケットID
+   * @return チケットエンティティ
+   */
   private Issue getIssueEntity(Long id) {
     return issueRepository
         .findById(id)
         .orElseThrow(() -> new ResourceNotFoundException("チケットが見つかりません: " + id));
   }
 
+  /**
+   * バージョンIDからエンティティを取得します。存在しない場合は例外を送出します。
+   *
+   * @param id バージョンID
+   * @return バージョンエンティティ
+   */
   private Version getVersionEntity(Long id) {
     return versionRepository
         .findById(id)
         .orElseThrow(() -> new ResourceNotFoundException("バージョンが見つかりません: " + id));
   }
 
+  /**
+   * ユーザーIDからエンティティを取得します。存在しない場合は例外を送出します。
+   *
+   * @param id ユーザーID
+   * @return ユーザーエンティティ
+   */
   private User getUserEntity(Long id) {
     return userRepository
         .findById(id)

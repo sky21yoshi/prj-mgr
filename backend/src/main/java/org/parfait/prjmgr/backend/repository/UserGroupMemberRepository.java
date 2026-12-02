@@ -9,5 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface UserGroupMemberRepository
     extends JpaRepository<UserGroupMember, UserGroupMemberId> {
 
+  /** 指定グループ ID に所属するグループメンバー一覧を取得します。 */
   List<UserGroupMember> findByIdGroupId(Long groupId);
 }

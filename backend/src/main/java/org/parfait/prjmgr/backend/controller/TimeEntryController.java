@@ -34,6 +34,18 @@ public class TimeEntryController {
     this.timeEntryService = timeEntryService;
   }
 
+  /**
+   * 指定された条件で作業時間（工数）記録一覧をページネーション付きで取得します。
+   *
+   * @param projectId プロジェクトID（任意）
+   * @param issueId チケットID（任意）
+   * @param userId ユーザーID（任意）
+   * @param from 検索対象期間の開始日（任意）
+   * @param to 検索対象期間の終了日（任意）
+   * @param pageable ページネーション情報
+   * @param principal 認証済みユーザー情報
+   * @return 作業時間記録ページのレスポンス
+   */
   @GetMapping
   public ResponseEntity<Page<TimeEntryResponse>> listTimeEntries(
       @RequestParam(required = false) Long projectId,
@@ -48,6 +60,17 @@ public class TimeEntryController {
             projectId, issueId, userId, from, to, principal.getId(), pageable));
   }
 
+  /**
+   * 指定された条件で作業時間（工数）の集計結果を取得します。
+   *
+   * @param projectId プロジェクトID（任意）
+   * @param issueId チケットID（任意）
+   * @param userId ユーザーID（任意）
+   * @param from 集計対象期間の開始日（任意）
+   * @param to 集計対象期間の終了日（任意）
+   * @param principal 認証済みユーザー情報
+   * @return 作業時間集計結果のレスポンス
+   */
   @GetMapping("/summary")
   public ResponseEntity<TimeSummaryResponse> summarizeTimeEntries(
       @RequestParam(required = false) Long projectId,
@@ -61,6 +84,13 @@ public class TimeEntryController {
             projectId, issueId, userId, from, to, principal.getId()));
   }
 
+  /**
+   * 新規作業時間（工数）記録を登録します。
+   *
+   * @param request 作業時間登録リクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 登録された作業時間記録のレスポンス
+   */
   @PostMapping
   public ResponseEntity<TimeEntryResponse> createTimeEntry(
       @Valid @RequestBody TimeEntryRequest request,
@@ -69,6 +99,14 @@ public class TimeEntryController {
         .body(timeEntryService.createTimeEntry(request, principal.getId()));
   }
 
+  /**
+   * 指定された作業時間（工数）記録を更新します。
+   *
+   * @param id 作業時間記録ID
+   * @param request 作業時間更新リクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 更新された作業時間記録のレスポンス
+   */
   @PutMapping("/{id}")
   public ResponseEntity<TimeEntryResponse> updateTimeEntry(
       @PathVariable Long id,
@@ -77,6 +115,13 @@ public class TimeEntryController {
     return ResponseEntity.ok(timeEntryService.updateTimeEntry(id, request, principal.getId()));
   }
 
+  /**
+   * 指定された作業時間（工数）記録を削除します。
+   *
+   * @param id 作業時間記録ID
+   * @param principal 認証済みユーザー情報
+   * @return 空のレスポンス（204 No Content）
+   */
   @DeleteMapping("/{id}")
   public ResponseEntity<Void> deleteTimeEntry(
       @PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {

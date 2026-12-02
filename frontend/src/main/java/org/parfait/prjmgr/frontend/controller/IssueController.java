@@ -35,11 +35,30 @@ public class IssueController {
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
 
+  /**
+   * コンストラクタ。
+   *
+   * @param apiClient バックエンド API クライアント
+   * @param sessionAuthHelper セッション認証ヘルパー
+   */
   public IssueController(BackendApiClient apiClient, SessionAuthHelper sessionAuthHelper) {
     this.apiClient = apiClient;
     this.sessionAuthHelper = sessionAuthHelper;
   }
 
+  /**
+   * 検索条件およびページングに応じてチケット一覧画面を表示します。
+   *
+   * @param projectId プロジェクト ID（任意）
+   * @param statusId ステータス ID（任意）
+   * @param trackerId トラッカー ID（任意）
+   * @param priorityId 優先度 ID（任意）
+   * @param keyword 検索キーワード（任意）
+   * @param page ページ番号（0 始まり）
+   * @param session HTTP セッション
+   * @param model 画面テンプレートへ渡すモデル
+   * @return チケット一覧画面テンプレート名
+   */
   @GetMapping
   public String list(
       @RequestParam(required = false) Long projectId,
@@ -67,6 +86,14 @@ public class IssueController {
     return "issues/list";
   }
 
+  /**
+   * チケット新規起票フォームを表示します。
+   *
+   * @param projectId 初期選択するプロジェクト ID（任意）
+   * @param session HTTP セッション
+   * @param model 画面テンプレートへ渡すモデル
+   * @return チケットフォーム画面テンプレート名
+   */
   @GetMapping("/new")
   public String createForm(
       @RequestParam(required = false) Long projectId, HttpSession session, Model model) {
@@ -77,6 +104,26 @@ public class IssueController {
     return "issues/form";
   }
 
+  /**
+   * 新しいチケットを作成し、作成したチケットの詳細画面へリダイレクトします。
+   *
+   * @param projectId プロジェクト ID
+   * @param trackerId トラッカー ID
+   * @param statusId ステータス ID
+   * @param priorityId 優先度 ID
+   * @param parentId 親チケット ID（任意）
+   * @param versionId 対象バージョン ID（任意）
+   * @param subject 題名
+   * @param description 説明（任意）
+   * @param assigneeId 担当者ユーザー ID（任意）
+   * @param startDate 開始日（任意）
+   * @param dueDate 期日（任意）
+   * @param estimatedHours 予定工数（任意）
+   * @param doneRatio 進捗率（既定値: 0）
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return リダイレクト先
+   */
   @PostMapping
   public String create(
       @RequestParam Long projectId,
@@ -125,6 +172,14 @@ public class IssueController {
     }
   }
 
+  /**
+   * チケット詳細画面（更新履歴・関連チケット・ウォッチャー一覧を含む）を表示します。
+   *
+   * @param id チケット ID
+   * @param session HTTP セッション
+   * @param model 画面テンプレートへ渡すモデル
+   * @return チケット詳細画面テンプレート名
+   */
   @GetMapping("/{id}")
   public String detail(@PathVariable Long id, HttpSession session, Model model) {
     String token = sessionAuthHelper.requireToken(session);
@@ -138,11 +193,18 @@ public class IssueController {
     return "issues/detail";
   }
 
-  /** 親チケット入力補助用に、指定 ID のチケット題名・プロジェクト名を JSON で返却します。 */
+  /**
+   * 親チケット入力補助用に、指定 ID のチケット題名・プロジェクト名を JSON で返却します。
+   *
+   * @param id 参照対象のチケット ID
+   * @param session HTTP セッション
+   * @return チケット概要 JSON またはエラーレスポンス
+   */
   @GetMapping("/{id}/summary")
   @ResponseBody
   public ResponseEntity<Map<String, Object>> getIssueSummary(
       @PathVariable Long id, HttpSession session) {
+    // 非同期フェッチ用の JSON エンドポイントのため、未認証時はリダイレクトではなく 401 JSON を返す
     String token = sessionAuthHelper.getTokenOrNull(session);
     if (token == null) {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "ログインが必要です"));
@@ -159,6 +221,14 @@ public class IssueController {
     }
   }
 
+  /**
+   * チケット編集フォームを表示します。
+   *
+   * @param id チケット ID
+   * @param session HTTP セッション
+   * @param model 画面テンプレートへ渡すモデル
+   * @return チケットフォーム画面テンプレート名
+   */
   @GetMapping("/{id}/edit")
   public String editForm(@PathVariable Long id, HttpSession session, Model model) {
     String token = sessionAuthHelper.requireToken(session);
@@ -170,6 +240,28 @@ public class IssueController {
     return "issues/form";
   }
 
+  /**
+   * 指定されたチケットの内容を更新します。
+   *
+   * @param id チケット ID
+   * @param projectId プロジェクト ID
+   * @param trackerId トラッカー ID
+   * @param statusId ステータス ID
+   * @param priorityId 優先度 ID
+   * @param parentId 親チケット ID（任意）
+   * @param versionId 対象バージョン ID（任意）
+   * @param subject 題名
+   * @param description 説明（任意）
+   * @param assigneeId 担当者ユーザー ID（任意）
+   * @param startDate 開始日（任意）
+   * @param dueDate 期日（任意）
+   * @param estimatedHours 予定工数（任意）
+   * @param doneRatio 進捗率（既定値: 0）
+   * @param notes 更新時コメント（任意）
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return リダイレクト先
+   */
   @PostMapping("/{id}")
   public String update(
       @PathVariable Long id,
@@ -219,6 +311,14 @@ public class IssueController {
     }
   }
 
+  /**
+   * 指定されたチケットを削除し、チケット一覧画面へリダイレクトします。
+   *
+   * @param id チケット ID
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return チケット一覧画面へのリダイレクト先
+   */
   @PostMapping("/{id}/delete")
   public String delete(
       @PathVariable Long id, HttpSession session, RedirectAttributes redirectAttributes) {
@@ -228,6 +328,15 @@ public class IssueController {
     return "redirect:/issues";
   }
 
+  /**
+   * チケットにコメントを投稿します。
+   *
+   * @param id チケット ID
+   * @param notes コメント本文
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return チケット詳細画面へのリダイレクト先
+   */
   @PostMapping("/{id}/journals")
   public String addComment(
       @PathVariable Long id,
@@ -244,6 +353,16 @@ public class IssueController {
     return "redirect:/issues/" + id;
   }
 
+  /**
+   * 指定チケットに関連チケットを追加します。
+   *
+   * @param id チケット ID
+   * @param issueToId 関連先チケット ID
+   * @param relationType 関連種別（既定値: {@code relates}）
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return チケット詳細画面へのリダイレクト先
+   */
   @PostMapping("/{id}/relations")
   public String addRelation(
       @PathVariable Long id,
@@ -261,6 +380,15 @@ public class IssueController {
     return "redirect:/issues/" + id;
   }
 
+  /**
+   * 指定チケットから関連チケットの紐づけを削除します。
+   *
+   * @param id チケット ID
+   * @param relationId 関連 ID
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return チケット詳細画面へのリダイレクト先
+   */
   @PostMapping("/{id}/relations/{relationId}/delete")
   public String deleteRelation(
       @PathVariable Long id,
@@ -273,6 +401,15 @@ public class IssueController {
     return "redirect:/issues/" + id;
   }
 
+  /**
+   * 指定チケットにウォッチャーを追加します。
+   *
+   * @param id チケット ID
+   * @param userId 追加対象ユーザー ID
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return チケット詳細画面へのリダイレクト先
+   */
   @PostMapping("/{id}/watchers")
   public String addWatcher(
       @PathVariable Long id,
@@ -289,6 +426,15 @@ public class IssueController {
     return "redirect:/issues/" + id;
   }
 
+  /**
+   * 指定チケットからウォッチャーを削除します。
+   *
+   * @param id チケット ID
+   * @param userId 削除対象ユーザー ID
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return チケット詳細画面へのリダイレクト先
+   */
   @PostMapping("/{id}/watchers/{userId}/delete")
   public String removeWatcher(
       @PathVariable Long id,
@@ -301,6 +447,14 @@ public class IssueController {
     return "redirect:/issues/" + id;
   }
 
+  /**
+   * チケット作成／編集フォームで共通利用する選択肢データをモデルへ設定します。
+   *
+   * @param token JWT アクセストークン
+   * @param session HTTP セッション
+   * @param model 画面テンプレートへ渡すモデル
+   * @param projectId バージョン一覧を取得する対象プロジェクト ID（未指定時は取得しない）
+   */
   private void populateFormModel(String token, HttpSession session, Model model, Long projectId) {
     model.addAttribute("currentUser", sessionAuthHelper.getCurrentUser(session));
     model.addAttribute("projects", apiClient.listProjects(token));

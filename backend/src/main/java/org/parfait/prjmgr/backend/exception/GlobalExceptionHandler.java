@@ -14,31 +14,69 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+  /**
+   * リソース未検出例外を HTTP 404 レスポンスへ変換します。
+   *
+   * @param ex 発生した例外
+   * @return 404 エラーレスポンス
+   */
   @ExceptionHandler(ResourceNotFoundException.class)
   public ResponseEntity<ErrorResponse> handleNotFound(ResourceNotFoundException ex) {
     return build(HttpStatus.NOT_FOUND, ex.getMessage(), List.of());
   }
 
+  /**
+   * リソース競合例外を HTTP 409 レスポンスへ変換します。
+   *
+   * @param ex 発生した例外
+   * @return 409 エラーレスポンス
+   */
   @ExceptionHandler(ConflictException.class)
   public ResponseEntity<ErrorResponse> handleConflict(ConflictException ex) {
     return build(HttpStatus.CONFLICT, ex.getMessage(), List.of());
   }
 
+  /**
+   * 不正引数例外を HTTP 400 レスポンスへ変換します。
+   *
+   * @param ex 発生した例外
+   * @return 400 エラーレスポンス
+   */
   @ExceptionHandler(IllegalArgumentException.class)
   public ResponseEntity<ErrorResponse> handleBadRequest(IllegalArgumentException ex) {
     return build(HttpStatus.BAD_REQUEST, ex.getMessage(), List.of());
   }
 
+  /**
+   * 認証情報不一致例外を HTTP 401 レスポンスへ変換します。
+   *
+   * @param ex 発生した例外
+   * @return 401 エラーレスポンス
+   */
   @ExceptionHandler(BadCredentialsException.class)
   public ResponseEntity<ErrorResponse> handleBadCredentials(BadCredentialsException ex) {
+    // ユーザーの存在有無を推測されないよう、ユーザー名・パスワードどちらの誤りでも同一メッセージを返す
     return build(HttpStatus.UNAUTHORIZED, "ユーザー名またはパスワードが正しくありません", List.of());
   }
 
+  /**
+   * アクセス拒否例外を HTTP 403 レスポンスへ変換します。
+   *
+   * @param ex 発生した例外
+   * @return 403 エラーレスポンス
+   */
   @ExceptionHandler(AccessDeniedException.class)
   public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
+    // 認証済みユーザーの権限不足（@PreAuthorize 等）を 403 として返却する（未認証の 401 は SecurityConfig 側で処理）
     return build(HttpStatus.FORBIDDEN, "アクセス権限がありません", List.of());
   }
 
+  /**
+   * リクエストボディのバリデーション例外を HTTP 400 レスポンスへ変換します。
+   *
+   * @param ex 発生した例外
+   * @return フィールドごとのエラー詳細を含む 400 エラーレスポンス
+   */
   @ExceptionHandler(MethodArgumentNotValidException.class)
   public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
     List<String> details =
@@ -48,6 +86,14 @@ public class GlobalExceptionHandler {
     return build(HttpStatus.BAD_REQUEST, "入力内容に誤りがあります", details);
   }
 
+  /**
+   * 指定されたステータスとメッセージから共通エラーレスポンスを構築します。
+   *
+   * @param status HTTP ステータス
+   * @param message エラーメッセージ
+   * @param details 詳細メッセージ一覧
+   * @return 構築された {@link ResponseEntity}
+   */
   private ResponseEntity<ErrorResponse> build(
       HttpStatus status, String message, List<String> details) {
     ErrorResponse body =

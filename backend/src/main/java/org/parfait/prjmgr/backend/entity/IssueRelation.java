@@ -39,6 +39,7 @@ public class IssueRelation {
   @Column(name = "created_at", nullable = false, updatable = false)
   private OffsetDateTime createdAt;
 
+  /** 登録時に作成日時を設定します。 */
   @PrePersist
   protected void onCreate() {
     this.createdAt = OffsetDateTime.now();

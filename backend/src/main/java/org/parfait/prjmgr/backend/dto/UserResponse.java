@@ -14,6 +14,7 @@ public record UserResponse(
     boolean active,
     OffsetDateTime createdAt) {
 
+  /** {@link User} エンティティからレスポンス DTO を生成します。 */
   public static UserResponse from(User user) {
     return new UserResponse(
         user.getId(),

@@ -20,6 +20,12 @@ public class HomeController {
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
 
+  /**
+   * コンストラクタ。
+   *
+   * @param apiClient バックエンド API クライアント
+   * @param sessionAuthHelper セッション認証ヘルパー
+   */
   public HomeController(BackendApiClient apiClient, SessionAuthHelper sessionAuthHelper) {
     this.apiClient = apiClient;
     this.sessionAuthHelper = sessionAuthHelper;
@@ -34,6 +40,7 @@ public class HomeController {
    */
   @GetMapping("/")
   public String index(HttpSession session, Model model) {
+    // 未ログイン状態でもバックエンド稼働状況をトップ画面へ表示するためヘルスチェックを実行する
     String backendStatus = apiClient.checkHealth();
     UserDto currentUser = sessionAuthHelper.getCurrentUser(session);
     String token = sessionAuthHelper.getTokenOrNull(session);
@@ -51,6 +58,7 @@ public class HomeController {
         model.addAttribute("recentIssues", recentIssues.content());
       } catch (BackendApiException ex) {
         if (ex.getStatusCode() == 401) {
+          // トークン期限切れ等で 401 が返った場合はセッションを破棄し、トップページを未ログイン表示へフォールバックする
           sessionAuthHelper.clear(session);
           model.addAttribute("currentUser", null);
         } else {

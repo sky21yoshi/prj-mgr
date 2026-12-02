@@ -15,9 +15,19 @@ public class RestClientLoggingInterceptor implements ClientHttpRequestIntercepto
   private static final Logger log = LoggerFactory.getLogger(RestClientLoggingInterceptor.class);
   private static final int MAX_PAYLOAD_LENGTH = 2000;
 
+  /**
+   * バックエンドへの HTTP リクエスト／レスポンスの所要時間およびペイロードをデバッグログに記録します。
+   *
+   * @param request 送信する HTTP リクエスト
+   * @param body リクエストボディのバイト列
+   * @param execution 次のインターセプタまたは実際の HTTP 実行処理
+   * @return 受信した HTTP レスポンス
+   * @throws IOException 通信またはレスポンスボディ読み取り時に I/O エラーが発生した場合
+   */
   @Override
   public ClientHttpResponse intercept(
       HttpRequest request, byte[] body, ClientHttpRequestExecution execution) throws IOException {
+    // デバッグログ無効時はボディ読み取りのオーバーヘッドを避けるため即座に後続処理へ委譲する
     if (!log.isDebugEnabled()) {
       return execution.execute(request, body);
     }
@@ -27,6 +37,8 @@ public class RestClientLoggingInterceptor implements ClientHttpRequestIntercepto
     ClientHttpResponse response = execution.execute(request, body);
     long elapsedMs = System.currentTimeMillis() - startMs;
 
+    // BufferingClientHttpRequestFactory によりレスポンスストリームがキャッシュされるため、
+    // ここで全バイトを読み取っても呼び出し元のデシリアライズ処理に影響しない
     byte[] resBytes = response.getBody().readAllBytes();
     String resBody = formatPayload(resBytes, request.getURI().getPath());
 
@@ -42,14 +54,23 @@ public class RestClientLoggingInterceptor implements ClientHttpRequestIntercepto
     return response;
   }
 
+  /**
+   * ログ出力用にペイロード文字列を整形し、認証系エンドポイントの内容はマスクします。
+   *
+   * @param bytes ペイロードのバイト列
+   * @param path リクエストパス
+   * @return ログ出力用の整形済み文字列
+   */
   private String formatPayload(byte[] bytes, String path) {
     if (bytes == null || bytes.length == 0) {
       return "<empty>";
     }
+    // ログイン・登録 API にはパスワードや発行された JWT が含まれるため、機密情報漏洩防止のためマスクする
     if (path != null && path.startsWith("/api/auth/")) {
       return "<masked>";
     }
     String text = new String(bytes, StandardCharsets.UTF_8).replaceAll("\\s+", " ").trim();
+    // 大容量レスポンスによるログ肥大化を防ぐため一定文字数で打ち切る
     if (text.length() > MAX_PAYLOAD_LENGTH) {
       return text.substring(0, MAX_PAYLOAD_LENGTH) + "...(truncated)";
     }

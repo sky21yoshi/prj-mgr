@@ -49,6 +49,7 @@ public class AuthService {
    */
   @Transactional
   public AuthResponse register(RegisterRequest request) {
+    // ユーザー名とメールアドレスの重複を事前に検証する
     if (userRepository.existsByUsername(request.username())) {
       throw new ConflictException("ユーザー名は既に使用されています: " + request.username());
     }
@@ -61,6 +62,7 @@ public class AuthService {
     user.setEmail(request.email());
     user.setPasswordHash(passwordEncoder.encode(request.password()));
     user.setDisplayName(request.displayName());
+    // 言語指定が未設定または空白の場合はデフォルトの日本語 ("ja") を設定する
     user.setLanguage(
         request.language() != null && !request.language().isBlank() ? request.language() : "ja");
     User saved = userRepository.save(user);

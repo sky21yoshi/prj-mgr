@@ -33,6 +33,7 @@ public record IssueResponse(
     OffsetDateTime createdAt,
     OffsetDateTime updatedAt) {
 
+  /** {@link Issue} エンティティからレスポンス DTO を生成します。 */
   public static IssueResponse from(Issue issue) {
     return new IssueResponse(
         issue.getId(),

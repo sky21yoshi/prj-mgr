@@ -15,6 +15,7 @@ public record ProjectResponse(
     OffsetDateTime createdAt,
     OffsetDateTime updatedAt) {
 
+  /** {@link Project} エンティティからレスポンス DTO を生成します。 */
   public static ProjectResponse from(Project project) {
     return new ProjectResponse(
         project.getId(),

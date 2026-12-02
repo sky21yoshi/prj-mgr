@@ -15,6 +15,7 @@ public record ProjectMemberResponse(
     List<String> roleNames,
     OffsetDateTime createdAt) {
 
+  /** {@link ProjectMember} エンティティからレスポンス DTO を生成します。 */
   public static ProjectMemberResponse from(ProjectMember member) {
     List<String> roles = member.getRoles().stream().map(Role::getName).sorted().toList();
     return new ProjectMemberResponse(

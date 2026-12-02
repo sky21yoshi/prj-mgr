@@ -18,6 +18,11 @@ public class MasterController {
     this.masterService = masterService;
   }
 
+  /**
+   * システムで使用する各種マスタデータ一覧を取得します。
+   *
+   * @return 全マスタデータを含むレスポンス
+   */
   @GetMapping
   public ResponseEntity<MasterResponse> getMasters() {
     return ResponseEntity.ok(masterService.getAllMasters());

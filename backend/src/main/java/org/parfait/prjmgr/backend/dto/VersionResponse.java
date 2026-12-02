@@ -15,6 +15,7 @@ public record VersionResponse(
     OffsetDateTime createdAt,
     OffsetDateTime updatedAt) {
 
+  /** {@link Version} エンティティからレスポンス DTO を生成します。 */
   public static VersionResponse from(Version version) {
     return new VersionResponse(
         version.getId(),

@@ -11,9 +11,11 @@ public final class ApiDtos {
 
   private ApiDtos() {}
 
+  /** バックエンド API のエラーレスポンス。 */
   public record ErrorResponse(
       int status, String error, String message, List<String> details, OffsetDateTime timestamp) {}
 
+  /** ユーザー情報 DTO。 */
   public record UserDto(
       Long id,
       String username,
@@ -24,28 +26,37 @@ public final class ApiDtos {
       boolean active,
       OffsetDateTime createdAt) {}
 
+  /** ログイン・ユーザー登録時の認証レスポンス DTO。 */
   public record AuthResponse(String accessToken, String tokenType, UserDto user) {}
 
+  /** ログインリクエスト DTO。 */
   public record LoginRequest(String username, String password) {}
 
+  /** 新規ユーザー登録リクエスト DTO。 */
   public record RegisterRequest(
       String username, String email, String password, String displayName, String language) {}
 
+  /** マスタデータ一覧レスポンス DTO。 */
   public record MasterResponse(
       List<TrackerDto> trackers,
       List<IssueStatusDto> statuses,
       List<PriorityDto> priorities,
       List<RoleDto> roles) {}
 
+  /** トラッカーマスタ DTO。 */
   public record TrackerDto(Long id, String name, String description, int displayOrder) {}
 
+  /** チケットステータスマスタ DTO。 */
   public record IssueStatusDto(Long id, String name, boolean closed, int displayOrder) {}
 
+  /** 優先度マスタ DTO。 */
   public record PriorityDto(Long id, String name, boolean defaultPriority, int displayOrder) {}
 
+  /** プロジェクトロールマスタ DTO。 */
   public record RoleDto(
       Long id, String name, String description, List<String> permissions, int displayOrder) {}
 
+  /** プロジェクト情報 DTO。 */
   public record ProjectDto(
       Long id,
       Long parentId,
@@ -57,6 +68,7 @@ public final class ApiDtos {
       OffsetDateTime createdAt,
       OffsetDateTime updatedAt) {}
 
+  /** プロジェクト作成・更新リクエスト DTO。 */
   public record ProjectRequest(
       Long parentId,
       String identifier,
@@ -65,6 +77,7 @@ public final class ApiDtos {
       String status,
       Boolean publicProject) {}
 
+  /** プロジェクトメンバー情報 DTO。 */
   public record ProjectMemberDto(
       Long id,
       Long projectId,
@@ -74,8 +87,10 @@ public final class ApiDtos {
       List<String> roleNames,
       OffsetDateTime createdAt) {}
 
+  /** プロジェクトメンバー追加・更新リクエスト DTO。 */
   public record ProjectMemberRequest(Long userId, List<Long> roleIds) {}
 
+  /** バージョン情報 DTO。 */
   public record VersionDto(
       Long id,
       Long projectId,
@@ -86,8 +101,10 @@ public final class ApiDtos {
       OffsetDateTime createdAt,
       OffsetDateTime updatedAt) {}
 
+  /** バージョン作成リクエスト DTO。 */
   public record VersionRequest(String name, String description, LocalDate dueDate, String status) {}
 
+  /** チケット情報 DTO。 */
   public record IssueDto(
       Long id,
       Long projectId,
@@ -115,6 +132,7 @@ public final class ApiDtos {
       OffsetDateTime createdAt,
       OffsetDateTime updatedAt) {}
 
+  /** チケット作成・更新リクエスト DTO。 */
   public record IssueRequest(
       Long projectId,
       Long trackerId,
@@ -131,9 +149,15 @@ public final class ApiDtos {
       Short doneRatio,
       String notes) {}
 
+  /**
+   * ページネーション付き検索結果 DTO。
+   *
+   * @param <T> 一覧要素の型
+   */
   public record PageDto<T>(
       List<T> content, int number, int size, long totalElements, int totalPages) {}
 
+  /** チケット更新履歴（コメント・変更差分） DTO。 */
   public record IssueJournalDto(
       Long id,
       Long issueId,
@@ -143,12 +167,15 @@ public final class ApiDtos {
       List<Map<String, Object>> details,
       OffsetDateTime createdAt) {}
 
+  /** 関連チケット情報 DTO。 */
   public record IssueRelationDto(
       Long id, Long issueFromId, Long issueToId, String relationType, OffsetDateTime createdAt) {}
 
+  /** チケットウォッチャー情報 DTO。 */
   public record IssueWatcherDto(
       Long issueId, Long userId, String username, String displayName, OffsetDateTime createdAt) {}
 
+  /** 作業時間記録 DTO。 */
   public record TimeEntryDto(
       Long id,
       Long projectId,
@@ -164,6 +191,7 @@ public final class ApiDtos {
       OffsetDateTime createdAt,
       OffsetDateTime updatedAt) {}
 
+  /** 作業時間記録作成リクエスト DTO。 */
   public record TimeEntryRequest(
       Long projectId,
       Long issueId,
@@ -172,5 +200,6 @@ public final class ApiDtos {
       BigDecimal hours,
       String comments) {}
 
+  /** 作業時間集計結果 DTO。 */
   public record TimeSummaryDto(BigDecimal totalHours, long entryCount) {}
 }

@@ -15,6 +15,7 @@ public record IssueJournalResponse(
     List<Map<String, Object>> details,
     OffsetDateTime createdAt) {
 
+  /** {@link IssueJournal} エンティティからレスポンス DTO を生成します。 */
   public static IssueJournalResponse from(IssueJournal journal) {
     return new IssueJournalResponse(
         journal.getId(),

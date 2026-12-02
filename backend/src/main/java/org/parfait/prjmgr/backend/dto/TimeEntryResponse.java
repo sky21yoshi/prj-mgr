@@ -21,6 +21,7 @@ public record TimeEntryResponse(
     OffsetDateTime createdAt,
     OffsetDateTime updatedAt) {
 
+  /** {@link TimeEntry} エンティティからレスポンス DTO を生成します。 */
   public static TimeEntryResponse from(TimeEntry entry) {
     return new TimeEntryResponse(
         entry.getId(),

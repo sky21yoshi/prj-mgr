@@ -22,12 +22,27 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
   private final JwtTokenProvider tokenProvider;
   private final CustomUserDetailsService userDetailsService;
 
+  /**
+   * トークンプロバイダとユーザー情報サービスを受け取ってフィルタを生成します。
+   *
+   * @param tokenProvider JWT トークンプロバイダ
+   * @param userDetailsService ユーザー詳細読み込みサービス
+   */
   public JwtAuthenticationFilter(
       JwtTokenProvider tokenProvider, CustomUserDetailsService userDetailsService) {
     this.tokenProvider = tokenProvider;
     this.userDetailsService = userDetailsService;
   }
 
+  /**
+   * Authorization ヘッダの Bearer トークンを検証し、有効な場合は認証情報を {@link SecurityContextHolder} へ設定します。
+   *
+   * @param request HTTP リクエスト
+   * @param response HTTP レスポンス
+   * @param filterChain フィルタチェーン
+   * @throws ServletException サーブレット処理エラー時
+   * @throws IOException 入出力エラー時
+   */
   @Override
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -36,8 +51,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     if (authHeader != null && authHeader.startsWith(BEARER_PREFIX)) {
       String token = authHeader.substring(BEARER_PREFIX.length()).trim();
       String username = tokenProvider.validateAndGetUsername(token);
+      // すでに他のフィルタやテスト機構等で認証情報が設定済みの場合は再読み込みをスキップする
       if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
         UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+        // トークン発行後に無効化（active=false）されたアカウントでのアクセスを拒否するため有効状態を確認する
         if (userDetails.isEnabled()) {
           UsernamePasswordAuthenticationToken authentication =
               new UsernamePasswordAuthenticationToken(
@@ -47,6 +64,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
       }
     }
+    // トークン未指定・検証失敗時もここでは遮断せず、後続の認可フィルタ（AuthenticationEntryPoint）に判定を委ねる
     filterChain.doFilter(request, response);
   }
 }

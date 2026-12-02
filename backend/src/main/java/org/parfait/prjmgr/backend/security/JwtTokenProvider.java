@@ -26,6 +26,13 @@ public class JwtTokenProvider {
   private final byte[] secretBytes;
   private final long expirationSeconds;
 
+  /**
+   * JWT の生成・検証に必要な設定を受け取ってプロバイダを初期化します。
+   *
+   * @param objectMapper JSON シリアライズ・デシリアライズ用マッパー
+   * @param secret HMAC-SHA256 署名用の秘密鍵文字列
+   * @param expirationSeconds トークンの有効期間（秒）
+   */
   public JwtTokenProvider(
       ObjectMapper objectMapper,
       @Value("${app.jwt.secret:prj-mgr-default-dev-secret-key-please-change-in-prod}")
@@ -38,6 +45,8 @@ public class JwtTokenProvider {
 
   /**
    * 指定ユーザーの JWT トークンを生成します。
+   *
+   * <p>外部 JWT ライブラリに依存せず、標準の {@link Mac}（HS256）と Base64URL（パディングなし）で組み立てます。
    *
    * @param principal 認証済みユーザー情報
    * @return JWT 文字列
@@ -73,16 +82,18 @@ public class JwtTokenProvider {
    * トークンの署名および有効期限を検証し、サブジェクト（ユーザー名）を返します。
    *
    * @param token JWT 文字列
-   * @return 有効な場合はユーザー名、無効な場合は {@code null}
+   * @return 有効な場合はユーザー名、形式不正・署名不一致・期限切れの場合は {@code null}
    */
   public String validateAndGetUsername(String token) {
     try {
+      // JWT は「header.payload.signature」の3部構成であることを確認する
       String[] parts = token.split("\\.");
       if (parts.length != 3) {
         return null;
       }
       String signingInput = parts[0] + "." + parts[1];
       String expectedSignature = sign(signingInput);
+      // タイミング攻撃を防ぐため、署名の照合には定数時間比較（MessageDigest.isEqual）を用いる
       if (!MessageDigest.isEqual(
           expectedSignature.getBytes(StandardCharsets.UTF_8),
           parts[2].getBytes(StandardCharsets.UTF_8))) {
@@ -95,16 +106,26 @@ public class JwtTokenProvider {
       if (!(expObj instanceof Number expNum)) {
         return null;
       }
+      // 現在時刻（UNIX エポック秒）が有効期限を過ぎていれば無効とみなす
       if (Instant.now().getEpochSecond() > expNum.longValue()) {
         return null;
       }
       Object sub = claims.get("sub");
       return sub != null ? sub.toString() : null;
     } catch (Exception ex) {
+      // デコード失敗や JSON パースエラー時も詳細は返さず無効トークンとして扱う
       return null;
     }
   }
 
+  /**
+   * 署名対象文字列（{@code header.payload}）に対して HMAC-SHA256 署名を生成します。
+   *
+   * @param input 署名対象文字列
+   * @return Base64URL エンコードされた署名文字列
+   * @throws NoSuchAlgorithmException アルゴリズム未対応時
+   * @throws InvalidKeyException 秘密鍵が不正な場合
+   */
   private String sign(String input) throws NoSuchAlgorithmException, InvalidKeyException {
     Mac mac = Mac.getInstance(HMAC_ALGORITHM);
     mac.init(new SecretKeySpec(secretBytes, HMAC_ALGORITHM));
