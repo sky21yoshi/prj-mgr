@@ -30,6 +30,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.BufferingClientHttpRequestFactory;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -45,7 +47,13 @@ public class BackendApiClient {
   public BackendApiClient(
       ObjectMapper objectMapper,
       @Value("${backend.api.base-url:http://localhost:8080}") String backendBaseUrl) {
-    this.restClient = RestClient.builder().baseUrl(backendBaseUrl).build();
+    this.restClient =
+        RestClient.builder()
+            .baseUrl(backendBaseUrl)
+            .requestFactory(
+                new BufferingClientHttpRequestFactory(new SimpleClientHttpRequestFactory()))
+            .requestInterceptor(new RestClientLoggingInterceptor())
+            .build();
     this.objectMapper = objectMapper;
   }
 

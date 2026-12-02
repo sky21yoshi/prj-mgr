@@ -1,5 +1,6 @@
 uxxspc6RfoXNIQ8+74k795OMgl2UBCq9YE9bCAZSPgs=
 src\main\java\org\parfait\prjmgr\backend\BackendApplication.java 2026-12-02T01:52:22.560046900Z
+src\main\java\org\parfait\prjmgr\backend\config\HttpLoggingFilter.java 2026-12-02T04:52:12.936340600Z
 src\main\java\org\parfait\prjmgr\backend\controller\AuthController.java 2026-12-02T02:42:08.980348Z
 src\main\java\org\parfait\prjmgr\backend\controller\HealthController.java 2026-12-02T01:52:22.611991Z
 src\main\java\org\parfait\prjmgr\backend\controller\IssueController.java 2026-12-02T02:42:09.238980600Z
@@ -76,4 +77,4 @@ src\main\java\org\parfait\prjmgr\backend\service\ProjectService.java 2026-12-02T
 src\main\java\org\parfait\prjmgr\backend\service\TimeEntryService.java 2026-12-02T02:42:41.900941100Z
 src\main\java\org\parfait\prjmgr\backend\service\UserService.java 2026-12-02T02:42:14.676365200Z
 src\test\java\org\parfait\prjmgr\backend\BackendApiIntegrationTest.java 2026-12-02T02:42:14.784363700Z
-src\test\java\org\parfait\prjmgr\backend\controller\HealthControllerTest.java 2026-12-02T02:42:14.841440100Z
+src\test\java\org\parfait\prjmgr\backend\controller\HealthControllerTest.java 2026-12-02T02:47:40.296510500Z

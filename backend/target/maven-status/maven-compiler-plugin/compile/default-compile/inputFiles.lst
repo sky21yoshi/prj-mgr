@@ -1,4 +1,5 @@
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\BackendApplication.java
+C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\config\HttpLoggingFilter.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\controller\AuthController.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\controller\HealthController.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\controller\IssueController.java

@@ -16,3 +16,8 @@ management:
     web:
       exposure:
         include: health,info
+
+logging:
+  level:
+    org.parfait.prjmgr: ${APP_LOG_LEVEL:DEBUG}
+    org.springframework.web.client: ${APP_LOG_LEVEL:DEBUG}

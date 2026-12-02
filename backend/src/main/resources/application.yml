@@ -27,3 +27,8 @@ app:
   jwt:
     secret: ${JWT_SECRET:prj-mgr-default-dev-secret-key-please-change-in-prod}
     expiration-seconds: ${JWT_EXPIRATION_SECONDS:86400}
+
+logging:
+  level:
+    org.parfait.prjmgr: ${APP_LOG_LEVEL:DEBUG}
+    org.springframework.web.servlet: ${APP_LOG_LEVEL:DEBUG}
