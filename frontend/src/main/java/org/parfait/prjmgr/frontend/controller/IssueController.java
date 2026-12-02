@@ -3,6 +3,7 @@ package org.parfait.prjmgr.frontend.controller;
 import jakarta.servlet.http.HttpSession;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Map;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
@@ -12,6 +13,8 @@ import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +22,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /** チケット・履歴・関連・ウォッチャー管理画面を担当するコントローラ。 */
@@ -132,6 +136,27 @@ public class IssueController {
     model.addAttribute("watchers", apiClient.listWatchers(token, id));
     model.addAttribute("users", apiClient.listUsers(token));
     return "issues/detail";
+  }
+
+  /** 親チケット入力補助用に、指定 ID のチケット題名・プロジェクト名を JSON で返却します。 */
+  @GetMapping("/{id}/summary")
+  @ResponseBody
+  public ResponseEntity<Map<String, Object>> getIssueSummary(
+      @PathVariable Long id, HttpSession session) {
+    String token = sessionAuthHelper.getTokenOrNull(session);
+    if (token == null) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "ログインが必要です"));
+    }
+    try {
+      IssueDto issue = apiClient.getIssue(token, id);
+      return ResponseEntity.ok(
+          Map.of(
+              "id", issue.id(),
+              "subject", issue.subject(),
+              "projectName", issue.projectName()));
+    } catch (BackendApiException ex) {
+      return ResponseEntity.status(ex.getStatusCode()).body(Map.of("message", ex.getMessage()));
+    }
   }
 
   @GetMapping("/{id}/edit")

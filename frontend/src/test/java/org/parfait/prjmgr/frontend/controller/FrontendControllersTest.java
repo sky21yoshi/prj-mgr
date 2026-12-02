@@ -1,10 +1,12 @@
 package org.parfait.prjmgr.frontend.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -14,7 +16,9 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
+import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.AuthResponse;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
@@ -83,5 +87,99 @@ class FrontendControllersTest {
             model()
                 .attribute(
                     "currentUser", session.getAttribute(SessionAuthHelper.SESSION_USER_KEY)));
+  }
+
+  @Test
+  void issueSummaryReturnsSubjectAndCreateAcceptsParentId() throws Exception {
+    MockHttpSession session = new MockHttpSession();
+    session.setAttribute(SessionAuthHelper.SESSION_TOKEN_KEY, "dummy-jwt-token");
+    session.setAttribute(
+        SessionAuthHelper.SESSION_USER_KEY,
+        new UserDto(
+            1L, "alice", "alice@example.com", "Alice", "ja", false, true, OffsetDateTime.now()));
+
+    IssueDto parentIssue =
+        new IssueDto(
+            10L,
+            1L,
+            "Alpha Project",
+            1L,
+            "Feature",
+            1L,
+            "新規",
+            false,
+            2L,
+            "通常",
+            null,
+            null,
+            null,
+            "親チケット題名",
+            "説明",
+            1L,
+            "Alice",
+            null,
+            null,
+            null,
+            null,
+            null,
+            (short) 0,
+            OffsetDateTime.now(),
+            OffsetDateTime.now());
+
+    when(apiClient.getIssue("dummy-jwt-token", 10L)).thenReturn(parentIssue);
+    when(apiClient.getIssue("dummy-jwt-token", 999L))
+        .thenThrow(new BackendApiException(404, "チケットが見つかりません"));
+
+    mockMvc
+        .perform(get("/issues/10/summary").session(session))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(10))
+        .andExpect(jsonPath("$.subject").value("親チケット題名"))
+        .andExpect(jsonPath("$.projectName").value("Alpha Project"));
+
+    mockMvc.perform(get("/issues/999/summary").session(session)).andExpect(status().isNotFound());
+
+    IssueDto childIssue =
+        new IssueDto(
+            11L,
+            1L,
+            "Alpha Project",
+            1L,
+            "Feature",
+            1L,
+            "新規",
+            false,
+            2L,
+            "通常",
+            10L,
+            null,
+            null,
+            "子チケット",
+            null,
+            1L,
+            "Alice",
+            null,
+            null,
+            null,
+            null,
+            null,
+            (short) 0,
+            OffsetDateTime.now(),
+            OffsetDateTime.now());
+    when(apiClient.createIssue(eq("dummy-jwt-token"), any())).thenReturn(childIssue);
+
+    mockMvc
+        .perform(
+            post("/issues")
+                .with(csrf())
+                .session(session)
+                .param("projectId", "1")
+                .param("trackerId", "1")
+                .param("statusId", "1")
+                .param("priorityId", "2")
+                .param("parentId", "10")
+                .param("subject", "子チケット"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/issues/11"));
   }
 }

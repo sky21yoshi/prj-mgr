@@ -16,6 +16,9 @@
           <p class="muted" style="margin:0;">
             プロジェクト: <a th:href="@{/projects/{id}(id=${issue.projectId})}" th:text="${issue.projectName}">Project</a>
             / 作成者: <span th:text="${issue.authorName}">Author</span>
+            <th:block th:if="${issue.parentId != null}">
+              / 親チケット: <a th:href="@{/issues/{id}(id=${issue.parentId})}" th:text="'#' + ${issue.parentId}">#1</a>
+            </th:block>
           </p>
         </div>
         <div style="display:flex; gap:0.5rem;">

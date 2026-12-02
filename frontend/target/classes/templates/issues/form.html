@@ -97,6 +97,13 @@
                    class="form-control"
                    th:value="${issue != null} ? ${issue.doneRatio} : 0">
           </div>
+          <div class="form-group">
+            <label for="parentId">親チケット番号（任意）</label>
+            <input id="parentId" name="parentId" type="number" min="1" class="form-control"
+                   placeholder="例: 1"
+                   th:value="${issue != null && issue.parentId != null} ? ${issue.parentId} : ''">
+            <div id="parentSubjectPreview" class="muted" style="margin-top:0.25rem; min-height:1.2em;"></div>
+          </div>
         </div>
 
         <div class="form-group" th:if="${isEdit}">
@@ -108,5 +115,61 @@
       </form>
     </section>
   </main>
+
+  <script>
+    (function () {
+      const parentInput = document.getElementById('parentId');
+      const preview = document.getElementById('parentSubjectPreview');
+      if (!parentInput || !preview) {
+        return;
+      }
+
+      let timerId = null;
+
+      async function lookupParentSubject(rawValue) {
+        const trimmed = (rawValue || '').trim();
+        if (!trimmed) {
+          preview.textContent = '';
+          return;
+        }
+        const issueId = Number(trimmed);
+        if (!Number.isInteger(issueId) || issueId < 1) {
+          preview.textContent = '1以上のチケット番号を入力してください';
+          return;
+        }
+
+        preview.textContent = '確認中...';
+        try {
+          const response = await fetch('/issues/' + encodeURIComponent(issueId) + '/summary', {
+            headers: { 'Accept': 'application/json' }
+          });
+          if (!response.ok) {
+            preview.textContent = '該当するチケットが見つかりません';
+            return;
+          }
+          const data = await response.json();
+          if (parentInput.value.trim() !== trimmed) {
+            return;
+          }
+          preview.textContent = '#' + data.id + ' ' + data.subject + '（' + data.projectName + '）';
+        } catch (e) {
+          preview.textContent = 'チケット情報の取得に失敗しました';
+        }
+      }
+
+      parentInput.addEventListener('input', function () {
+        if (timerId !== null) {
+          clearTimeout(timerId);
+        }
+        timerId = setTimeout(function () {
+          lookupParentSubject(parentInput.value);
+        }, 250);
+      });
+
+      if (parentInput.value && parentInput.value.trim() !== '') {
+        lookupParentSubject(parentInput.value);
+      }
+    })();
+  </script>
 </body>
 </html>
