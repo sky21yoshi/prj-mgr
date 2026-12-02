@@ -2,6 +2,7 @@ package org.parfait.prjmgr.frontend.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
@@ -66,6 +67,7 @@ class FrontendControllersTest {
     mockMvc
         .perform(
             post("/login")
+                .with(csrf())
                 .session(session)
                 .param("username", "alice")
                 .param("password", "password123"))

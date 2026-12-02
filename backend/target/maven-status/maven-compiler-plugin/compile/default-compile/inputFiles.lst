@@ -69,6 +69,7 @@ C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\security\JwtAu
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\security\JwtTokenProvider.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\security\SecurityConfig.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\security\UserPrincipal.java
+C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\service\AuthorizationService.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\service\AuthService.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\service\IssueService.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\service\MasterService.java

@@ -47,15 +47,25 @@ public class IssueController {
       @RequestParam(required = false) Long assigneeId,
       @RequestParam(required = false) Long versionId,
       @RequestParam(required = false) String keyword,
-      @PageableDefault(size = 20) Pageable pageable) {
+      @PageableDefault(size = 20) Pageable pageable,
+      @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.ok(
         issueService.searchIssues(
-            projectId, statusId, trackerId, priorityId, assigneeId, versionId, keyword, pageable));
+            projectId,
+            statusId,
+            trackerId,
+            priorityId,
+            assigneeId,
+            versionId,
+            keyword,
+            principal.getId(),
+            pageable));
   }
 
   @GetMapping("/{id}")
-  public ResponseEntity<IssueResponse> getIssue(@PathVariable Long id) {
-    return ResponseEntity.ok(issueService.findIssue(id));
+  public ResponseEntity<IssueResponse> getIssue(
+      @PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.ok(issueService.findIssue(id, principal.getId()));
   }
 
   @PostMapping
@@ -74,14 +84,16 @@ public class IssueController {
   }
 
   @DeleteMapping("/{id}")
-  public ResponseEntity<Void> deleteIssue(@PathVariable Long id) {
-    issueService.deleteIssue(id);
+  public ResponseEntity<Void> deleteIssue(
+      @PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {
+    issueService.deleteIssue(id, principal.getId());
     return ResponseEntity.noContent().build();
   }
 
   @GetMapping("/{id}/journals")
-  public ResponseEntity<List<IssueJournalResponse>> listJournals(@PathVariable Long id) {
-    return ResponseEntity.ok(issueService.findJournals(id));
+  public ResponseEntity<List<IssueJournalResponse>> listJournals(
+      @PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.ok(issueService.findJournals(id, principal.getId()));
   }
 
   @PostMapping("/{id}/journals")
@@ -94,36 +106,50 @@ public class IssueController {
   }
 
   @GetMapping("/{id}/relations")
-  public ResponseEntity<List<IssueRelationResponse>> listRelations(@PathVariable Long id) {
-    return ResponseEntity.ok(issueService.findRelations(id));
+  public ResponseEntity<List<IssueRelationResponse>> listRelations(
+      @PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.ok(issueService.findRelations(id, principal.getId()));
   }
 
   @PostMapping("/{id}/relations")
   public ResponseEntity<IssueRelationResponse> addRelation(
-      @PathVariable Long id, @Valid @RequestBody IssueRelationRequest request) {
-    return ResponseEntity.status(HttpStatus.CREATED).body(issueService.addRelation(id, request));
+      @PathVariable Long id,
+      @Valid @RequestBody IssueRelationRequest request,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(issueService.addRelation(id, request, principal.getId()));
   }
 
   @DeleteMapping("/{id}/relations/{relationId}")
-  public ResponseEntity<Void> deleteRelation(@PathVariable Long id, @PathVariable Long relationId) {
-    issueService.deleteRelation(id, relationId);
+  public ResponseEntity<Void> deleteRelation(
+      @PathVariable Long id,
+      @PathVariable Long relationId,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    issueService.deleteRelation(id, relationId, principal.getId());
     return ResponseEntity.noContent().build();
   }
 
   @GetMapping("/{id}/watchers")
-  public ResponseEntity<List<IssueWatcherResponse>> listWatchers(@PathVariable Long id) {
-    return ResponseEntity.ok(issueService.findWatchers(id));
+  public ResponseEntity<List<IssueWatcherResponse>> listWatchers(
+      @PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.ok(issueService.findWatchers(id, principal.getId()));
   }
 
   @PostMapping("/{id}/watchers/{userId}")
   public ResponseEntity<IssueWatcherResponse> addWatcher(
-      @PathVariable Long id, @PathVariable Long userId) {
-    return ResponseEntity.status(HttpStatus.CREATED).body(issueService.addWatcher(id, userId));
+      @PathVariable Long id,
+      @PathVariable Long userId,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(issueService.addWatcher(id, userId, principal.getId()));
   }
 
   @DeleteMapping("/{id}/watchers/{userId}")
-  public ResponseEntity<Void> removeWatcher(@PathVariable Long id, @PathVariable Long userId) {
-    issueService.removeWatcher(id, userId);
+  public ResponseEntity<Void> removeWatcher(
+      @PathVariable Long id,
+      @PathVariable Long userId,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    issueService.removeWatcher(id, userId, principal.getId());
     return ResponseEntity.noContent().build();
   }
 }

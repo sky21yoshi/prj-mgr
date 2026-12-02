@@ -41,9 +41,11 @@ public class TimeEntryController {
       @RequestParam(required = false) Long userId,
       @RequestParam(required = false) LocalDate from,
       @RequestParam(required = false) LocalDate to,
-      @PageableDefault(size = 20) Pageable pageable) {
+      @PageableDefault(size = 20) Pageable pageable,
+      @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.ok(
-        timeEntryService.searchTimeEntries(projectId, issueId, userId, from, to, pageable));
+        timeEntryService.searchTimeEntries(
+            projectId, issueId, userId, from, to, principal.getId(), pageable));
   }
 
   @GetMapping("/summary")
@@ -52,9 +54,11 @@ public class TimeEntryController {
       @RequestParam(required = false) Long issueId,
       @RequestParam(required = false) Long userId,
       @RequestParam(required = false) LocalDate from,
-      @RequestParam(required = false) LocalDate to) {
+      @RequestParam(required = false) LocalDate to,
+      @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.ok(
-        timeEntryService.summarizeTimeEntries(projectId, issueId, userId, from, to));
+        timeEntryService.summarizeTimeEntries(
+            projectId, issueId, userId, from, to, principal.getId()));
   }
 
   @PostMapping
@@ -67,13 +71,16 @@ public class TimeEntryController {
 
   @PutMapping("/{id}")
   public ResponseEntity<TimeEntryResponse> updateTimeEntry(
-      @PathVariable Long id, @Valid @RequestBody TimeEntryRequest request) {
-    return ResponseEntity.ok(timeEntryService.updateTimeEntry(id, request));
+      @PathVariable Long id,
+      @Valid @RequestBody TimeEntryRequest request,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.ok(timeEntryService.updateTimeEntry(id, request, principal.getId()));
   }
 
   @DeleteMapping("/{id}")
-  public ResponseEntity<Void> deleteTimeEntry(@PathVariable Long id) {
-    timeEntryService.deleteTimeEntry(id);
+  public ResponseEntity<Void> deleteTimeEntry(
+      @PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {
+    timeEntryService.deleteTimeEntry(id, principal.getId());
     return ResponseEntity.noContent().build();
   }
 }

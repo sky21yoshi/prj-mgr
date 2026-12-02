@@ -21,14 +21,17 @@ public class UserService {
   private final UserRepository userRepository;
   private final UserGroupRepository userGroupRepository;
   private final UserGroupMemberRepository userGroupMemberRepository;
+  private final AuthorizationService authorizationService;
 
   public UserService(
       UserRepository userRepository,
       UserGroupRepository userGroupRepository,
-      UserGroupMemberRepository userGroupMemberRepository) {
+      UserGroupMemberRepository userGroupMemberRepository,
+      AuthorizationService authorizationService) {
     this.userRepository = userRepository;
     this.userGroupRepository = userGroupRepository;
     this.userGroupMemberRepository = userGroupMemberRepository;
+    this.authorizationService = authorizationService;
   }
 
   @Transactional(readOnly = true)
@@ -51,7 +54,8 @@ public class UserService {
   }
 
   @Transactional
-  public UserGroup createGroup(String name, String description) {
+  public UserGroup createGroup(String name, String description, Long operatorUserId) {
+    authorizationService.requireSystemAdmin(operatorUserId);
     if (userGroupRepository.existsByName(name)) {
       throw new ConflictException("グループ名は既に存在します: " + name);
     }
@@ -62,7 +66,8 @@ public class UserService {
   }
 
   @Transactional
-  public void addUserToGroup(Long groupId, Long userId) {
+  public void addUserToGroup(Long groupId, Long userId, Long operatorUserId) {
+    authorizationService.requireSystemAdmin(operatorUserId);
     UserGroup group =
         userGroupRepository
             .findById(groupId)

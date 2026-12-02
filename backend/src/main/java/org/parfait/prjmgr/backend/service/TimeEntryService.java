@@ -29,29 +29,38 @@ public class TimeEntryService {
   private final ProjectRepository projectRepository;
   private final IssueRepository issueRepository;
   private final UserRepository userRepository;
+  private final AuthorizationService authorizationService;
 
   public TimeEntryService(
       TimeEntryRepository timeEntryRepository,
       ProjectRepository projectRepository,
       IssueRepository issueRepository,
-      UserRepository userRepository) {
+      UserRepository userRepository,
+      AuthorizationService authorizationService) {
     this.timeEntryRepository = timeEntryRepository;
     this.projectRepository = projectRepository;
     this.issueRepository = issueRepository;
     this.userRepository = userRepository;
+    this.authorizationService = authorizationService;
   }
 
   @Transactional(readOnly = true)
   public Page<TimeEntryResponse> searchTimeEntries(
-      Long projectId, Long issueId, Long userId, LocalDate from, LocalDate to, Pageable pageable) {
-    Specification<TimeEntry> spec = buildSpec(projectId, issueId, userId, from, to);
+      Long projectId,
+      Long issueId,
+      Long userId,
+      LocalDate from,
+      LocalDate to,
+      Long currentUserId,
+      Pageable pageable) {
+    Specification<TimeEntry> spec = buildSpec(projectId, issueId, userId, from, to, currentUserId);
     return timeEntryRepository.findAll(spec, pageable).map(TimeEntryResponse::from);
   }
 
   @Transactional(readOnly = true)
   public TimeSummaryResponse summarizeTimeEntries(
-      Long projectId, Long issueId, Long userId, LocalDate from, LocalDate to) {
-    Specification<TimeEntry> spec = buildSpec(projectId, issueId, userId, from, to);
+      Long projectId, Long issueId, Long userId, LocalDate from, LocalDate to, Long currentUserId) {
+    Specification<TimeEntry> spec = buildSpec(projectId, issueId, userId, from, to, currentUserId);
     List<TimeEntry> entries = timeEntryRepository.findAll(spec);
     BigDecimal total =
         entries.stream().map(TimeEntry::getHours).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -60,6 +69,7 @@ public class TimeEntryService {
 
   @Transactional
   public TimeEntryResponse createTimeEntry(TimeEntryRequest request, Long userId) {
+    authorizationService.requireProjectPermission(request.projectId(), userId, "TIME_LOG");
     TimeEntry entry = new TimeEntry();
     User user =
         userRepository
@@ -71,21 +81,29 @@ public class TimeEntryService {
   }
 
   @Transactional
-  public TimeEntryResponse updateTimeEntry(Long id, TimeEntryRequest request) {
+  public TimeEntryResponse updateTimeEntry(Long id, TimeEntryRequest request, Long operatorUserId) {
     TimeEntry entry =
         timeEntryRepository
             .findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("工数記録が見つかりません: " + id));
+    if (!entry.getUser().getId().equals(operatorUserId)) {
+      authorizationService.requireProjectPermission(
+          entry.getProject().getId(), operatorUserId, "PROJECT_MANAGE");
+    }
     applyFields(entry, request);
     return TimeEntryResponse.from(timeEntryRepository.save(entry));
   }
 
   @Transactional
-  public void deleteTimeEntry(Long id) {
+  public void deleteTimeEntry(Long id, Long operatorUserId) {
     TimeEntry entry =
         timeEntryRepository
             .findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("工数記録が見つかりません: " + id));
+    if (!entry.getUser().getId().equals(operatorUserId)) {
+      authorizationService.requireProjectPermission(
+          entry.getProject().getId(), operatorUserId, "PROJECT_MANAGE");
+    }
     timeEntryRepository.delete(entry);
   }
 
@@ -112,8 +130,19 @@ public class TimeEntryService {
   }
 
   private Specification<TimeEntry> buildSpec(
-      Long projectId, Long issueId, Long userId, LocalDate from, LocalDate to) {
+      Long projectId, Long issueId, Long userId, LocalDate from, LocalDate to, Long currentUserId) {
     Specification<TimeEntry> spec = (root, query, cb) -> cb.conjunction();
+    if (!authorizationService.isSystemAdmin(currentUserId)) {
+      List<Long> memberProjectIds = authorizationService.findMemberProjectIds(currentUserId);
+      spec =
+          spec.and(
+              (root, query, cb) ->
+                  memberProjectIds.isEmpty()
+                      ? cb.isTrue(root.get("project").get("publicProject"))
+                      : cb.or(
+                          cb.isTrue(root.get("project").get("publicProject")),
+                          root.get("project").get("id").in(memberProjectIds)));
+    }
     if (projectId != null) {
       spec = spec.and((root, query, cb) -> cb.equal(root.get("project").get("id"), projectId));
     }

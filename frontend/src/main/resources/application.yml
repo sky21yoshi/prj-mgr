@@ -1,5 +1,10 @@
 server:
   port: ${FRONTEND_PORT:8081}
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
 
 spring:
   application:

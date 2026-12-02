@@ -43,7 +43,8 @@ public class HttpLoggingFilter extends OncePerRequestFilter {
       String query = request.getQueryString() != null ? "?" + request.getQueryString() : "";
       String reqBody =
           extractPayload(requestWrapper.getContentAsByteArray(), request.getRequestURI());
-      String resBody = extractPayload(responseWrapper.getContentAsByteArray(), "");
+      String resBody =
+          extractPayload(responseWrapper.getContentAsByteArray(), request.getRequestURI());
 
       log.debug(
           "[API IN] {} {}{} -> status={} ({}ms) reqBody={} resBody={}",

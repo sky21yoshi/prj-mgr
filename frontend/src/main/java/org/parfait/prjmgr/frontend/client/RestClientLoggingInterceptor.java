@@ -28,7 +28,7 @@ public class RestClientLoggingInterceptor implements ClientHttpRequestIntercepto
     long elapsedMs = System.currentTimeMillis() - startMs;
 
     byte[] resBytes = response.getBody().readAllBytes();
-    String resBody = formatPayload(resBytes, "");
+    String resBody = formatPayload(resBytes, request.getURI().getPath());
 
     log.debug(
         "[API OUT] {} {} -> status={} ({}ms) reqBody={} resBody={}",

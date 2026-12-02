@@ -54,6 +54,7 @@ public class IssueService {
   private final IssueJournalRepository issueJournalRepository;
   private final IssueRelationRepository issueRelationRepository;
   private final IssueWatcherRepository issueWatcherRepository;
+  private final AuthorizationService authorizationService;
 
   public IssueService(
       IssueRepository issueRepository,
@@ -65,7 +66,8 @@ public class IssueService {
       UserRepository userRepository,
       IssueJournalRepository issueJournalRepository,
       IssueRelationRepository issueRelationRepository,
-      IssueWatcherRepository issueWatcherRepository) {
+      IssueWatcherRepository issueWatcherRepository,
+      AuthorizationService authorizationService) {
     this.issueRepository = issueRepository;
     this.projectRepository = projectRepository;
     this.trackerRepository = trackerRepository;
@@ -76,6 +78,7 @@ public class IssueService {
     this.issueJournalRepository = issueJournalRepository;
     this.issueRelationRepository = issueRelationRepository;
     this.issueWatcherRepository = issueWatcherRepository;
+    this.authorizationService = authorizationService;
   }
 
   /** 条件を指定してチケット一覧をページング検索します。 */
@@ -88,8 +91,20 @@ public class IssueService {
       Long assigneeId,
       Long versionId,
       String keyword,
+      Long userId,
       Pageable pageable) {
     Specification<Issue> spec = (root, query, cb) -> cb.conjunction();
+    if (!authorizationService.isSystemAdmin(userId)) {
+      List<Long> memberProjectIds = authorizationService.findMemberProjectIds(userId);
+      spec =
+          spec.and(
+              (root, query, cb) ->
+                  memberProjectIds.isEmpty()
+                      ? cb.isTrue(root.get("project").get("publicProject"))
+                      : cb.or(
+                          cb.isTrue(root.get("project").get("publicProject")),
+                          root.get("project").get("id").in(memberProjectIds)));
+    }
     if (projectId != null) {
       spec = spec.and((root, query, cb) -> cb.equal(root.get("project").get("id"), projectId));
     }
@@ -121,12 +136,16 @@ public class IssueService {
   }
 
   @Transactional(readOnly = true)
-  public IssueResponse findIssue(Long id) {
-    return IssueResponse.from(getIssueEntity(id));
+  public IssueResponse findIssue(Long id, Long userId) {
+    Issue issue = getIssueEntity(id);
+    authorizationService.requireProjectView(issue.getProject(), userId);
+    return IssueResponse.from(issue);
   }
 
   @Transactional
   public IssueResponse createIssue(IssueRequest request, Long authorUserId) {
+    authorizationService.requireProjectPermission(
+        request.projectId(), authorUserId, "ISSUE_CREATE");
     User author = getUserEntity(authorUserId);
     Issue issue = new Issue();
     issue.setAuthor(author);
@@ -137,6 +156,12 @@ public class IssueService {
   @Transactional
   public IssueResponse updateIssue(Long id, IssueRequest request, Long editorUserId) {
     Issue issue = getIssueEntity(id);
+    authorizationService.requireProjectPermission(
+        issue.getProject().getId(), editorUserId, "ISSUE_EDIT");
+    if (!issue.getProject().getId().equals(request.projectId())) {
+      authorizationService.requireProjectPermission(
+          request.projectId(), editorUserId, "ISSUE_EDIT");
+    }
     User editor = getUserEntity(editorUserId);
     if (request.parentId() != null && request.parentId().equals(id)) {
       throw new IllegalArgumentException("自分自身を親チケットに設定できません");
@@ -174,13 +199,17 @@ public class IssueService {
   }
 
   @Transactional
-  public void deleteIssue(Long id) {
-    issueRepository.delete(getIssueEntity(id));
+  public void deleteIssue(Long id, Long operatorUserId) {
+    Issue issue = getIssueEntity(id);
+    authorizationService.requireProjectPermission(
+        issue.getProject().getId(), operatorUserId, "ISSUE_DELETE");
+    issueRepository.delete(issue);
   }
 
   @Transactional(readOnly = true)
-  public List<IssueJournalResponse> findJournals(Long issueId) {
-    getIssueEntity(issueId);
+  public List<IssueJournalResponse> findJournals(Long issueId, Long userId) {
+    Issue issue = getIssueEntity(issueId);
+    authorizationService.requireProjectView(issue.getProject(), userId);
     return issueJournalRepository.findByIssueIdOrderByCreatedAtAsc(issueId).stream()
         .map(IssueJournalResponse::from)
         .toList();
@@ -189,6 +218,7 @@ public class IssueService {
   @Transactional
   public IssueJournalResponse addComment(Long issueId, IssueJournalRequest request, Long userId) {
     Issue issue = getIssueEntity(issueId);
+    authorizationService.requireProjectPermission(issue.getProject().getId(), userId, "ISSUE_EDIT");
     User user = getUserEntity(userId);
     IssueJournal journal = new IssueJournal();
     journal.setIssue(issue);
@@ -198,19 +228,23 @@ public class IssueService {
   }
 
   @Transactional(readOnly = true)
-  public List<IssueRelationResponse> findRelations(Long issueId) {
-    getIssueEntity(issueId);
+  public List<IssueRelationResponse> findRelations(Long issueId, Long userId) {
+    Issue issue = getIssueEntity(issueId);
+    authorizationService.requireProjectView(issue.getProject(), userId);
     return issueRelationRepository.findByIssueFromIdOrIssueToId(issueId, issueId).stream()
         .map(IssueRelationResponse::from)
         .toList();
   }
 
   @Transactional
-  public IssueRelationResponse addRelation(Long issueId, IssueRelationRequest request) {
+  public IssueRelationResponse addRelation(
+      Long issueId, IssueRelationRequest request, Long operatorUserId) {
     if (issueId.equals(request.issueToId())) {
       throw new IllegalArgumentException("同じチケット同士は関連付けできません");
     }
     Issue from = getIssueEntity(issueId);
+    authorizationService.requireProjectPermission(
+        from.getProject().getId(), operatorUserId, "ISSUE_EDIT");
     Issue to = getIssueEntity(request.issueToId());
     if (issueRelationRepository.existsByIssueFromIdAndIssueToIdAndRelationType(
         issueId, request.issueToId(), request.relationType())) {
@@ -224,7 +258,10 @@ public class IssueService {
   }
 
   @Transactional
-  public void deleteRelation(Long issueId, Long relationId) {
+  public void deleteRelation(Long issueId, Long relationId, Long operatorUserId) {
+    Issue from = getIssueEntity(issueId);
+    authorizationService.requireProjectPermission(
+        from.getProject().getId(), operatorUserId, "ISSUE_EDIT");
     IssueRelation relation =
         issueRelationRepository
             .findById(relationId)
@@ -237,16 +274,19 @@ public class IssueService {
   }
 
   @Transactional(readOnly = true)
-  public List<IssueWatcherResponse> findWatchers(Long issueId) {
-    getIssueEntity(issueId);
+  public List<IssueWatcherResponse> findWatchers(Long issueId, Long userId) {
+    Issue issue = getIssueEntity(issueId);
+    authorizationService.requireProjectView(issue.getProject(), userId);
     return issueWatcherRepository.findByIdIssueId(issueId).stream()
         .map(IssueWatcherResponse::from)
         .toList();
   }
 
   @Transactional
-  public IssueWatcherResponse addWatcher(Long issueId, Long userId) {
+  public IssueWatcherResponse addWatcher(Long issueId, Long userId, Long operatorUserId) {
     Issue issue = getIssueEntity(issueId);
+    authorizationService.requireProjectPermission(
+        issue.getProject().getId(), operatorUserId, "ISSUE_EDIT");
     User user = getUserEntity(userId);
     IssueWatcherId id = new IssueWatcherId(issueId, userId);
     IssueWatcher watcher =
@@ -264,7 +304,10 @@ public class IssueService {
   }
 
   @Transactional
-  public void removeWatcher(Long issueId, Long userId) {
+  public void removeWatcher(Long issueId, Long userId, Long operatorUserId) {
+    Issue issue = getIssueEntity(issueId);
+    authorizationService.requireProjectPermission(
+        issue.getProject().getId(), operatorUserId, "ISSUE_EDIT");
     IssueWatcherId id = new IssueWatcherId(issueId, userId);
     IssueWatcher watcher =
         issueWatcherRepository

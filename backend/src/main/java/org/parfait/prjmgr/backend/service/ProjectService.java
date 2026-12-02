@@ -28,48 +28,79 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ProjectService {
 
+  private static final List<String> ADMIN_PERMISSIONS =
+      List.of(
+          "PROJECT_MANAGE", "ISSUE_VIEW", "ISSUE_CREATE", "ISSUE_EDIT", "ISSUE_DELETE", "TIME_LOG");
+
   private final ProjectRepository projectRepository;
   private final ProjectMemberRepository projectMemberRepository;
   private final VersionRepository versionRepository;
   private final UserRepository userRepository;
   private final RoleRepository roleRepository;
+  private final AuthorizationService authorizationService;
 
   public ProjectService(
       ProjectRepository projectRepository,
       ProjectMemberRepository projectMemberRepository,
       VersionRepository versionRepository,
       UserRepository userRepository,
-      RoleRepository roleRepository) {
+      RoleRepository roleRepository,
+      AuthorizationService authorizationService) {
     this.projectRepository = projectRepository;
     this.projectMemberRepository = projectMemberRepository;
     this.versionRepository = versionRepository;
     this.userRepository = userRepository;
     this.roleRepository = roleRepository;
+    this.authorizationService = authorizationService;
   }
 
   @Transactional(readOnly = true)
-  public List<ProjectResponse> findAllProjects() {
-    return projectRepository.findAll().stream().map(ProjectResponse::from).toList();
+  public List<ProjectResponse> findAllProjects(Long userId) {
+    if (authorizationService.isSystemAdmin(userId)) {
+      return projectRepository.findAll().stream().map(ProjectResponse::from).toList();
+    }
+    Set<Long> memberProjectIds = new HashSet<>(authorizationService.findMemberProjectIds(userId));
+    return projectRepository.findAll().stream()
+        .filter(p -> p.isPublicProject() || memberProjectIds.contains(p.getId()))
+        .map(ProjectResponse::from)
+        .toList();
   }
 
   @Transactional(readOnly = true)
-  public ProjectResponse findProject(Long id) {
-    return ProjectResponse.from(getProjectEntity(id));
+  public ProjectResponse findProject(Long id, Long userId) {
+    Project project = getProjectEntity(id);
+    authorizationService.requireProjectView(project, userId);
+    return ProjectResponse.from(project);
   }
 
   @Transactional
-  public ProjectResponse createProject(ProjectRequest request) {
+  public ProjectResponse createProject(ProjectRequest request, Long creatorUserId) {
     if (projectRepository.existsByIdentifier(request.identifier())) {
       throw new ConflictException("プロジェクト識別子は既に使用されています: " + request.identifier());
     }
+    User creator =
+        userRepository
+            .findById(creatorUserId)
+            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + creatorUserId));
+
     Project project = new Project();
     applyProjectFields(project, request);
-    return ProjectResponse.from(projectRepository.save(project));
+    Project saved = projectRepository.save(project);
+
+    Role adminRole = getOrCreateProjectAdminRole();
+    ProjectMember member = new ProjectMember();
+    member.setProject(saved);
+    member.setUser(creator);
+    member.setRoles(Set.of(adminRole));
+    projectMemberRepository.save(member);
+
+    return ProjectResponse.from(saved);
   }
 
   @Transactional
-  public ProjectResponse updateProject(Long id, ProjectRequest request) {
+  public ProjectResponse updateProject(Long id, ProjectRequest request, Long operatorUserId) {
     Project project = getProjectEntity(id);
+    authorizationService.requireProjectPermission(id, operatorUserId, "PROJECT_MANAGE");
     if (!project.getIdentifier().equals(request.identifier())
         && projectRepository.existsByIdentifier(request.identifier())) {
       throw new ConflictException("プロジェクト識別子は既に使用されています: " + request.identifier());
@@ -82,22 +113,26 @@ public class ProjectService {
   }
 
   @Transactional
-  public void deleteProject(Long id) {
+  public void deleteProject(Long id, Long operatorUserId) {
     Project project = getProjectEntity(id);
+    authorizationService.requireProjectPermission(id, operatorUserId, "PROJECT_MANAGE");
     projectRepository.delete(project);
   }
 
   @Transactional(readOnly = true)
-  public List<ProjectMemberResponse> findMembers(Long projectId) {
-    getProjectEntity(projectId);
+  public List<ProjectMemberResponse> findMembers(Long projectId, Long userId) {
+    Project project = getProjectEntity(projectId);
+    authorizationService.requireProjectView(project, userId);
     return projectMemberRepository.findByProjectId(projectId).stream()
         .map(ProjectMemberResponse::from)
         .toList();
   }
 
   @Transactional
-  public ProjectMemberResponse upsertMember(Long projectId, ProjectMemberRequest request) {
+  public ProjectMemberResponse upsertMember(
+      Long projectId, ProjectMemberRequest request, Long operatorUserId) {
     Project project = getProjectEntity(projectId);
+    authorizationService.requireProjectPermission(projectId, operatorUserId, "PROJECT_MANAGE");
     User user =
         userRepository
             .findById(request.userId())
@@ -122,7 +157,9 @@ public class ProjectService {
   }
 
   @Transactional
-  public void removeMember(Long projectId, Long userId) {
+  public void removeMember(Long projectId, Long userId, Long operatorUserId) {
+    getProjectEntity(projectId);
+    authorizationService.requireProjectPermission(projectId, operatorUserId, "PROJECT_MANAGE");
     ProjectMember member =
         projectMemberRepository
             .findByProjectIdAndUserId(projectId, userId)
@@ -131,16 +168,19 @@ public class ProjectService {
   }
 
   @Transactional(readOnly = true)
-  public List<VersionResponse> findVersions(Long projectId) {
-    getProjectEntity(projectId);
+  public List<VersionResponse> findVersions(Long projectId, Long userId) {
+    Project project = getProjectEntity(projectId);
+    authorizationService.requireProjectView(project, userId);
     return versionRepository.findByProjectIdOrderByDueDateAscIdAsc(projectId).stream()
         .map(VersionResponse::from)
         .toList();
   }
 
   @Transactional
-  public VersionResponse createVersion(Long projectId, VersionRequest request) {
+  public VersionResponse createVersion(
+      Long projectId, VersionRequest request, Long operatorUserId) {
     Project project = getProjectEntity(projectId);
+    authorizationService.requireProjectPermission(projectId, operatorUserId, "PROJECT_MANAGE");
     if (versionRepository.existsByProjectIdAndName(projectId, request.name())) {
       throw new ConflictException("同名のバージョンが既に存在します: " + request.name());
     }
@@ -155,7 +195,10 @@ public class ProjectService {
   }
 
   @Transactional
-  public VersionResponse updateVersion(Long projectId, Long versionId, VersionRequest request) {
+  public VersionResponse updateVersion(
+      Long projectId, Long versionId, VersionRequest request, Long operatorUserId) {
+    getProjectEntity(projectId);
+    authorizationService.requireProjectPermission(projectId, operatorUserId, "PROJECT_MANAGE");
     Version version =
         versionRepository
             .findById(versionId)
@@ -172,6 +215,20 @@ public class ProjectService {
       version.setStatus(request.status());
     }
     return VersionResponse.from(versionRepository.save(version));
+  }
+
+  private Role getOrCreateProjectAdminRole() {
+    return roleRepository
+        .findByName("管理者")
+        .orElseGet(
+            () -> {
+              Role role = new Role();
+              role.setName("管理者");
+              role.setDescription("プロジェクトの全権限を持つロール");
+              role.setPermissions(ADMIN_PERMISSIONS);
+              role.setDisplayOrder(1);
+              return roleRepository.save(role);
+            });
   }
 
   private Project getProjectEntity(Long id) {

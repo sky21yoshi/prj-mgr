@@ -5,9 +5,11 @@ import jakarta.validation.constraints.NotBlank;
 import java.util.List;
 import org.parfait.prjmgr.backend.dto.UserResponse;
 import org.parfait.prjmgr.backend.entity.UserGroup;
+import org.parfait.prjmgr.backend.security.UserPrincipal;
 import org.parfait.prjmgr.backend.service.UserService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,15 +44,19 @@ public class UserController {
   }
 
   @PostMapping("/groups")
-  public ResponseEntity<UserGroup> createGroup(@Valid @RequestBody GroupCreateRequest request) {
+  public ResponseEntity<UserGroup> createGroup(
+      @Valid @RequestBody GroupCreateRequest request,
+      @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(userService.createGroup(request.name(), request.description()));
+        .body(userService.createGroup(request.name(), request.description(), principal.getId()));
   }
 
   @PostMapping("/groups/{groupId}/members/{userId}")
   public ResponseEntity<Void> addGroupMember(
-      @PathVariable Long groupId, @PathVariable Long userId) {
-    userService.addUserToGroup(groupId, userId);
+      @PathVariable Long groupId,
+      @PathVariable Long userId,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    userService.addUserToGroup(groupId, userId, principal.getId());
     return ResponseEntity.noContent().build();
   }
 

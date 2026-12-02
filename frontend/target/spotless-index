@@ -1,7 +1,8 @@
 uxxspc6RfoXNIQ8+74k795OMgl2UBCq9YE9bCAZSPgs=
-src\main\java\org\parfait\prjmgr\frontend\client\BackendApiClient.java 2026-12-02T04:51:40.595893700Z
+src\main\java\org\parfait\prjmgr\frontend\client\BackendApiClient.java 2026-12-02T04:54:31.335278900Z
 src\main\java\org\parfait\prjmgr\frontend\client\BackendApiException.java 2026-12-02T03:59:49.786136200Z
-src\main\java\org\parfait\prjmgr\frontend\client\RestClientLoggingInterceptor.java 2026-12-02T04:52:40.090418Z
+src\main\java\org\parfait\prjmgr\frontend\client\RestClientLoggingInterceptor.java 2026-12-02T05:02:23.512990300Z
+src\main\java\org\parfait\prjmgr\frontend\config\FrontendSecurityConfig.java 2026-12-02T05:07:19.980559900Z
 src\main\java\org\parfait\prjmgr\frontend\controller\AuthController.java 2026-12-02T03:59:49.844988100Z
 src\main\java\org\parfait\prjmgr\frontend\controller\HomeController.java 2026-12-02T04:03:03.516779900Z
 src\main\java\org\parfait\prjmgr\frontend\controller\IssueController.java 2026-12-02T03:59:50.110528400Z
@@ -12,5 +13,6 @@ src\main\java\org\parfait\prjmgr\frontend\FrontendApplication.java 2026-12-02T01
 src\main\java\org\parfait\prjmgr\frontend\web\FrontendExceptionHandler.java 2026-12-02T03:59:50.635295500Z
 src\main\java\org\parfait\prjmgr\frontend\web\SessionAuthHelper.java 2026-12-02T03:59:50.791927700Z
 src\main\java\org\parfait\prjmgr\frontend\web\UnauthorizedSessionException.java 2026-12-02T03:59:50.873131700Z
-src\test\java\org\parfait\prjmgr\frontend\controller\FrontendControllersTest.java 2026-12-02T03:59:51.194423700Z
-src\test\java\org\parfait\prjmgr\frontend\controller\HomeControllerTest.java 2026-12-02T04:03:06.577007400Z
+src\test\java\org\parfait\prjmgr\frontend\controller\FrontendControllersTest.java 2026-12-02T05:07:20.062971400Z
+src\test\java\org\parfait\prjmgr\frontend\controller\HomeControllerTest.java 2026-12-02T05:08:32.903895600Z
+src\test\java\org\parfait\prjmgr\frontend\security\FrontendSecurityTest.java 2026-12-02T05:08:02.930691700Z
