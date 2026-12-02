@@ -213,6 +213,7 @@ erDiagram
 | `description` | `TEXT` | YES | - | - | 説明・本文 |
 | `author_id` | `BIGINT` | NO | - | FK → `users(id)` | 作成者ID |
 | `assignee_id` | `BIGINT` | YES | - | FK → `users(id)` (`ON DELETE SET NULL`) | 担当者ID |
+| `assignee_group_id` | `BIGINT` | YES | - | FK → `user_groups(id)` (`ON DELETE SET NULL`) | 担当グループID |
 | `start_date` | `DATE` | YES | - | - | 開始日 |
 | `due_date` | `DATE` | YES | - | - | 期日 |
 | `estimated_hours` | `NUMERIC(8, 2)` | YES | - | - | 予定工数（時間） |
@@ -224,6 +225,7 @@ erDiagram
   - `idx_issues_project_id` (`project_id`)
   - `idx_issues_status_id` (`status_id`)
   - `idx_issues_assignee_id` (`assignee_id`)
+  - `idx_issues_assignee_group_id` (`assignee_group_id`)
   - `idx_issues_parent_id` (`parent_id`)
 
 #### `issue_relations`（関連チケット）

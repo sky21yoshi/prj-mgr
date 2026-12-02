@@ -26,6 +26,14 @@ public final class ApiDtos {
       boolean active,
       OffsetDateTime createdAt) {}
 
+  /** ユーザーグループ情報 DTO。 */
+  public record UserGroupDto(
+      Long id,
+      String name,
+      String description,
+      OffsetDateTime createdAt,
+      OffsetDateTime updatedAt) {}
+
   /** ログイン・ユーザー登録時の認証レスポンス DTO。 */
   public record AuthResponse(String accessToken, String tokenType, UserDto user) {}
 
@@ -125,6 +133,8 @@ public final class ApiDtos {
       String authorName,
       Long assigneeId,
       String assigneeName,
+      Long assigneeGroupId,
+      String assigneeGroupName,
       LocalDate startDate,
       LocalDate dueDate,
       BigDecimal estimatedHours,
@@ -143,6 +153,7 @@ public final class ApiDtos {
       String subject,
       String description,
       Long assigneeId,
+      Long assigneeGroupId,
       LocalDate startDate,
       LocalDate dueDate,
       BigDecimal estimatedHours,

@@ -19,6 +19,7 @@ public record IssueRequest(
     @NotBlank(message = "題名は必須です") @Size(max = 255) String subject,
     String description,
     Long assigneeId,
+    Long assigneeGroupId,
     LocalDate startDate,
     LocalDate dueDate,
     BigDecimal estimatedHours,

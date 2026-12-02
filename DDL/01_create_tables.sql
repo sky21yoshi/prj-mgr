@@ -152,6 +152,7 @@ CREATE TABLE issues (
   description TEXT,
   author_id BIGINT NOT NULL REFERENCES users (id),
   assignee_id BIGINT REFERENCES users (id) ON DELETE SET NULL,
+  assignee_group_id BIGINT REFERENCES user_groups (id) ON DELETE SET NULL,
   start_date DATE,
   due_date DATE,
   estimated_hours NUMERIC(8, 2),
@@ -165,6 +166,7 @@ COMMENT ON TABLE issues IS 'チケット';
 CREATE INDEX idx_issues_project_id ON issues (project_id);
 CREATE INDEX idx_issues_status_id ON issues (status_id);
 CREATE INDEX idx_issues_assignee_id ON issues (assignee_id);
+CREATE INDEX idx_issues_assignee_group_id ON issues (assignee_group_id);
 CREATE INDEX idx_issues_parent_id ON issues (parent_id);
 
 CREATE TABLE issue_relations (

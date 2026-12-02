@@ -19,8 +19,10 @@ import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.AuthResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.UserGroupDto;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -122,6 +124,8 @@ class FrontendControllersTest {
             null,
             null,
             null,
+            null,
+            null,
             (short) 0,
             OffsetDateTime.now(),
             OffsetDateTime.now());
@@ -160,13 +164,28 @@ class FrontendControllersTest {
             "Alice",
             null,
             null,
+            2L,
+            "開発チーム",
             null,
             null,
             null,
             (short) 0,
             OffsetDateTime.now(),
             OffsetDateTime.now());
+    when(apiClient.getMasters("dummy-jwt-token"))
+        .thenReturn(new MasterResponse(List.of(), List.of(), List.of(), List.of()));
+    when(apiClient.listGroups("dummy-jwt-token"))
+        .thenReturn(
+            List.of(
+                new UserGroupDto(
+                    2L, "開発チーム", "開発グループ", OffsetDateTime.now(), OffsetDateTime.now())));
     when(apiClient.createIssue(eq("dummy-jwt-token"), any())).thenReturn(childIssue);
+
+    mockMvc
+        .perform(get("/issues/new").session(session))
+        .andExpect(status().isOk())
+        .andExpect(view().name("issues/form"))
+        .andExpect(model().attributeExists("groups"));
 
     mockMvc
         .perform(
@@ -178,6 +197,7 @@ class FrontendControllersTest {
                 .param("statusId", "1")
                 .param("priorityId", "2")
                 .param("parentId", "10")
+                .param("assigneeGroupId", "2")
                 .param("subject", "子チケット"))
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/issues/11"));

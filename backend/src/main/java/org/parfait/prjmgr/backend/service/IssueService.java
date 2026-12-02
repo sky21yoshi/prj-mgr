@@ -21,6 +21,7 @@ import org.parfait.prjmgr.backend.entity.Priority;
 import org.parfait.prjmgr.backend.entity.Project;
 import org.parfait.prjmgr.backend.entity.Tracker;
 import org.parfait.prjmgr.backend.entity.User;
+import org.parfait.prjmgr.backend.entity.UserGroup;
 import org.parfait.prjmgr.backend.entity.Version;
 import org.parfait.prjmgr.backend.exception.ConflictException;
 import org.parfait.prjmgr.backend.exception.ResourceNotFoundException;
@@ -32,6 +33,7 @@ import org.parfait.prjmgr.backend.repository.IssueWatcherRepository;
 import org.parfait.prjmgr.backend.repository.PriorityRepository;
 import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.TrackerRepository;
+import org.parfait.prjmgr.backend.repository.UserGroupRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
 import org.parfait.prjmgr.backend.repository.VersionRepository;
 import org.slf4j.Logger;
@@ -55,6 +57,7 @@ public class IssueService {
   private final PriorityRepository priorityRepository;
   private final VersionRepository versionRepository;
   private final UserRepository userRepository;
+  private final UserGroupRepository userGroupRepository;
   private final IssueJournalRepository issueJournalRepository;
   private final IssueRelationRepository issueRelationRepository;
   private final IssueWatcherRepository issueWatcherRepository;
@@ -68,6 +71,7 @@ public class IssueService {
       PriorityRepository priorityRepository,
       VersionRepository versionRepository,
       UserRepository userRepository,
+      UserGroupRepository userGroupRepository,
       IssueJournalRepository issueJournalRepository,
       IssueRelationRepository issueRelationRepository,
       IssueWatcherRepository issueWatcherRepository,
@@ -79,6 +83,7 @@ public class IssueService {
     this.priorityRepository = priorityRepository;
     this.versionRepository = versionRepository;
     this.userRepository = userRepository;
+    this.userGroupRepository = userGroupRepository;
     this.issueJournalRepository = issueJournalRepository;
     this.issueRelationRepository = issueRelationRepository;
     this.issueWatcherRepository = issueWatcherRepository;
@@ -93,6 +98,7 @@ public class IssueService {
    * @param trackerId トラッカーID（任意）
    * @param priorityId 優先度ID（任意）
    * @param assigneeId 担当者ID（任意）
+   * @param assigneeGroupId 担当グループID（任意）
    * @param versionId バージョンID（任意）
    * @param keyword 件名・説明の部分一致キーワード（任意）
    * @param userId 検索実行ユーザーのID
@@ -106,6 +112,7 @@ public class IssueService {
       Long trackerId,
       Long priorityId,
       Long assigneeId,
+      Long assigneeGroupId,
       Long versionId,
       String keyword,
       Long userId,
@@ -139,6 +146,11 @@ public class IssueService {
     }
     if (assigneeId != null) {
       spec = spec.and((root, query, cb) -> cb.equal(root.get("assignee").get("id"), assigneeId));
+    }
+    if (assigneeGroupId != null) {
+      spec =
+          spec.and(
+              (root, query, cb) -> cb.equal(root.get("assigneeGroup").get("id"), assigneeGroupId));
     }
     if (versionId != null) {
       spec = spec.and((root, query, cb) -> cb.equal(root.get("version").get("id"), versionId));
@@ -222,6 +234,8 @@ public class IssueService {
     String oldSubject = issue.getSubject();
     Long oldStatusId = issue.getStatus().getId();
     Long oldAssigneeId = issue.getAssignee() != null ? issue.getAssignee().getId() : null;
+    Long oldAssigneeGroupId =
+        issue.getAssigneeGroup() != null ? issue.getAssigneeGroup().getId() : null;
     short oldDoneRatio = issue.getDoneRatio();
 
     applyIssueFields(issue, request);
@@ -236,6 +250,11 @@ public class IssueService {
         "assigneeId",
         oldAssigneeId,
         saved.getAssignee() != null ? saved.getAssignee().getId() : null);
+    recordDiff(
+        details,
+        "assigneeGroupId",
+        oldAssigneeGroupId,
+        saved.getAssigneeGroup() != null ? saved.getAssigneeGroup().getId() : null);
     recordDiff(details, "doneRatio", oldDoneRatio, saved.getDoneRatio());
 
     // コメントまたはフィールド変更差分のいずれかが存在する場合のみ履歴レコードを作成する
@@ -482,6 +501,8 @@ public class IssueService {
     issue.setSubject(request.subject());
     issue.setDescription(request.description());
     issue.setAssignee(request.assigneeId() != null ? getUserEntity(request.assigneeId()) : null);
+    issue.setAssigneeGroup(
+        request.assigneeGroupId() != null ? getUserGroupEntity(request.assigneeGroupId()) : null);
     issue.setStartDate(request.startDate());
     issue.setDueDate(request.dueDate());
     issue.setEstimatedHours(request.estimatedHours());
@@ -547,5 +568,17 @@ public class IssueService {
     return userRepository
         .findById(id)
         .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + id));
+  }
+
+  /**
+   * グループIDからエンティティを取得します。存在しない場合は例外を送出します。
+   *
+   * @param id グループID
+   * @return グループエンティティ
+   */
+  private UserGroup getUserGroupEntity(Long id) {
+    return userGroupRepository
+        .findById(id)
+        .orElseThrow(() -> new ResourceNotFoundException("グループが見つかりません: " + id));
   }
 }

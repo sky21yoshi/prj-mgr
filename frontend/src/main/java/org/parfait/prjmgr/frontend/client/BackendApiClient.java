@@ -24,6 +24,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeEntryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeEntryRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeSummaryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.UserGroupDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionRequest;
 import org.springframework.beans.factory.annotation.Value;
@@ -156,6 +157,23 @@ public class BackendApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(new ParameterizedTypeReference<List<UserDto>>() {}));
+  }
+
+  /**
+   * 登録済みユーザーグループ一覧を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @return ユーザーグループ一覧
+   */
+  public List<UserGroupDto> listGroups(String token) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri("/api/groups")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(new ParameterizedTypeReference<List<UserGroupDto>>() {}));
   }
 
   /**

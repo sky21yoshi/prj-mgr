@@ -116,6 +116,7 @@ public class IssueController {
    * @param subject 題名
    * @param description 説明（任意）
    * @param assigneeId 担当者ユーザー ID（任意）
+   * @param assigneeGroupId 担当グループ ID（任意）
    * @param startDate 開始日（任意）
    * @param dueDate 期日（任意）
    * @param estimatedHours 予定工数（任意）
@@ -135,6 +136,7 @@ public class IssueController {
       @RequestParam String subject,
       @RequestParam(required = false) String description,
       @RequestParam(required = false) Long assigneeId,
+      @RequestParam(required = false) Long assigneeGroupId,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
           LocalDate startDate,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
@@ -158,6 +160,7 @@ public class IssueController {
                   subject,
                   description,
                   assigneeId,
+                  assigneeGroupId,
                   startDate,
                   dueDate,
                   estimatedHours,
@@ -253,6 +256,7 @@ public class IssueController {
    * @param subject 題名
    * @param description 説明（任意）
    * @param assigneeId 担当者ユーザー ID（任意）
+   * @param assigneeGroupId 担当グループ ID（任意）
    * @param startDate 開始日（任意）
    * @param dueDate 期日（任意）
    * @param estimatedHours 予定工数（任意）
@@ -274,6 +278,7 @@ public class IssueController {
       @RequestParam String subject,
       @RequestParam(required = false) String description,
       @RequestParam(required = false) Long assigneeId,
+      @RequestParam(required = false) Long assigneeGroupId,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
           LocalDate startDate,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
@@ -298,6 +303,7 @@ public class IssueController {
               subject,
               description,
               assigneeId,
+              assigneeGroupId,
               startDate,
               dueDate,
               estimatedHours,
@@ -460,6 +466,7 @@ public class IssueController {
     model.addAttribute("projects", apiClient.listProjects(token));
     model.addAttribute("masters", apiClient.getMasters(token));
     model.addAttribute("users", apiClient.listUsers(token));
+    model.addAttribute("groups", apiClient.listGroups(token));
     if (projectId != null) {
       model.addAttribute("versions", apiClient.listVersions(token, projectId));
     }

@@ -16,9 +16,11 @@ import org.junit.jupiter.api.Test;
 import org.parfait.prjmgr.backend.entity.IssueStatus;
 import org.parfait.prjmgr.backend.entity.Priority;
 import org.parfait.prjmgr.backend.entity.Tracker;
+import org.parfait.prjmgr.backend.entity.UserGroup;
 import org.parfait.prjmgr.backend.repository.IssueStatusRepository;
 import org.parfait.prjmgr.backend.repository.PriorityRepository;
 import org.parfait.prjmgr.backend.repository.TrackerRepository;
+import org.parfait.prjmgr.backend.repository.UserGroupRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -37,11 +39,13 @@ class BackendApiIntegrationTest {
   @Autowired private TrackerRepository trackerRepository;
   @Autowired private IssueStatusRepository issueStatusRepository;
   @Autowired private PriorityRepository priorityRepository;
+  @Autowired private UserGroupRepository userGroupRepository;
 
   private Long trackerId;
   private Long statusNewId;
   private Long statusDoneId;
   private Long priorityId;
+  private Long groupId;
 
   @BeforeEach
   void setUpMasters() {
@@ -77,6 +81,12 @@ class BackendApiIntegrationTest {
     statusNewId = statuses.get(0).getId();
     statusDoneId = statuses.get(1).getId();
     priorityId = priorityRepository.findAllByOrderByDisplayOrderAsc().get(0).getId();
+    if (userGroupRepository.count() == 0) {
+      UserGroup group = new UserGroup();
+      group.setName("開発チーム");
+      userGroupRepository.save(group);
+    }
+    groupId = userGroupRepository.findAll().get(0).getId();
   }
 
   @Test
@@ -164,6 +174,7 @@ class BackendApiIntegrationTest {
                 "trackerId", trackerId,
                 "statusId", statusDoneId,
                 "priorityId", priorityId,
+                "assigneeGroupId", groupId,
                 "subject", "初期API実装（完了）",
                 "doneRatio", 100,
                 "notes", "実装を完了しました"));
@@ -175,7 +186,9 @@ class BackendApiIntegrationTest {
                 .content(issueUpdateBody))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.closed").value(true))
-        .andExpect(jsonPath("$.doneRatio").value(100));
+        .andExpect(jsonPath("$.doneRatio").value(100))
+        .andExpect(jsonPath("$.assigneeGroupId").value(groupId))
+        .andExpect(jsonPath("$.assigneeGroupName").value("開発チーム"));
 
     mockMvc
         .perform(

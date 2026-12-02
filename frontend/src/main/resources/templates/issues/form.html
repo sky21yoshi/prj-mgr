@@ -59,12 +59,21 @@
 
         <div class="grid-2">
           <div class="form-group">
-            <label for="assigneeId">担当者</label>
+            <label for="assigneeId">担当者（ユーザー）</label>
             <select id="assigneeId" name="assigneeId" class="form-control">
               <option value="">-- 未割り当て --</option>
               <option th:each="u : ${users}" th:value="${u.id}"
                       th:text="${u.displayName} + ' (@' + ${u.username} + ')'"
                       th:selected="${issue != null && issue.assigneeId == u.id}"></option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="assigneeGroupId">担当グループ</label>
+            <select id="assigneeGroupId" name="assigneeGroupId" class="form-control">
+              <option value="">-- 未割り当て --</option>
+              <option th:each="g : ${groups}" th:value="${g.id}"
+                      th:text="${g.name}"
+                      th:selected="${issue != null && issue.assigneeGroupId == g.id}"></option>
             </select>
           </div>
           <div class="form-group" th:if="${versions != null}">

@@ -62,6 +62,10 @@ public class Issue {
   @JoinColumn(name = "assignee_id")
   private User assignee;
 
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "assignee_group_id")
+  private UserGroup assigneeGroup;
+
   @Column(name = "start_date")
   private LocalDate startDate;
 
@@ -176,6 +180,14 @@ public class Issue {
 
   public void setAssignee(User assignee) {
     this.assignee = assignee;
+  }
+
+  public UserGroup getAssigneeGroup() {
+    return assigneeGroup;
+  }
+
+  public void setAssigneeGroup(UserGroup assigneeGroup) {
+    this.assigneeGroup = assigneeGroup;
   }
 
   public LocalDate getStartDate() {

@@ -255,7 +255,7 @@ Authorization: Bearer <accessToken>
 複数条件で絞り込み可能なチケット検索（ページング対応）です。
 
 **クエリパラメータ**:
-- `projectId`, `statusId`, `trackerId`, `priorityId`, `assigneeId`, `versionId`（すべて任意、`number`）
+- `projectId`, `statusId`, `trackerId`, `priorityId`, `assigneeId`, `assigneeGroupId`, `versionId`（すべて任意、`number`）
 - `keyword`（任意、`string`：題名・説明の部分一致検索）
 - `page`（デフォルト `0`）、`size`（デフォルト `20`）、`sort`（例: `updatedAt,desc`）
 
@@ -280,6 +280,7 @@ Authorization: Bearer <accessToken>
 | `subject` | `string` | ○ | 題名（最大255文字） |
 | `description` | `string` | - | 説明 |
 | `assigneeId` | `number` | - | 担当者ユーザーID |
+| `assigneeGroupId` | `number` | - | 担当グループID |
 | `startDate` | `string` | - | `YYYY-MM-DD` |
 | `dueDate` | `string` | - | `YYYY-MM-DD` |
 | `estimatedHours` | `number` | - | 予定工数 |

@@ -46,6 +46,7 @@ public class IssueController {
    * @param trackerId トラッカーID（任意）
    * @param priorityId 優先度ID（任意）
    * @param assigneeId 担当者ユーザーID（任意）
+   * @param assigneeGroupId 担当グループID（任意）
    * @param versionId バージョンID（任意）
    * @param keyword 検索キーワード（任意）
    * @param pageable ページネーション情報
@@ -59,6 +60,7 @@ public class IssueController {
       @RequestParam(required = false) Long trackerId,
       @RequestParam(required = false) Long priorityId,
       @RequestParam(required = false) Long assigneeId,
+      @RequestParam(required = false) Long assigneeGroupId,
       @RequestParam(required = false) Long versionId,
       @RequestParam(required = false) String keyword,
       @PageableDefault(size = 20) Pageable pageable,
@@ -70,6 +72,7 @@ public class IssueController {
             trackerId,
             priorityId,
             assigneeId,
+            assigneeGroupId,
             versionId,
             keyword,
             principal.getId(),
