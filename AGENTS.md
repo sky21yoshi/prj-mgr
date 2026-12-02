@@ -42,7 +42,8 @@ prj-mgr/
 │   ├── src/main/resources/    # バックエンド側の設定ファイル
 │   └── src/test/java/         # バックエンド側のテスト
 ├── DDL/                       # DDL
-└── DML/                       # 初期データ等
+├── DML/                       # 初期データ等
+└── docs/                      # 仕様書等ドキュメント
 ```
 
 ---
