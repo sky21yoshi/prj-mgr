@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title th:text="${appName} + ' - プロジェクト管理システム'">prj-mgr - プロジェクト管理システム</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 2rem auto;
+      max-width: 720px;
+      padding: 0 1rem;
+      color: #1f2937;
+      line-height: 1.6;
+    }
+    .card {
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 1.5rem;
+      background-color: #f9fafb;
+    }
+    .status {
+      font-weight: 700;
+      padding: 0.2rem 0.6rem;
+      border-radius: 4px;
+      background-color: #e5e7eb;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1 th:text="${appName}">prj-mgr</h1>
+    <p>プロジェクト管理システムの初期基盤ページです。</p>
+    <p>
+      バックエンド API 接続状態:
+      <span class="status" th:text="${backendStatus}">UNKNOWN</span>
+    </p>
+  </main>
+</body>
+</html>

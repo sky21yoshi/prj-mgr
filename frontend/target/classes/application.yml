@@ -1,0 +1,18 @@
+server:
+  port: ${FRONTEND_PORT:8081}
+
+spring:
+  application:
+    name: prj-mgr-frontend
+  thymeleaf:
+    cache: false
+
+backend:
+  api:
+    base-url: ${BACKEND_API_BASE_URL:http://localhost:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
