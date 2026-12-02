@@ -100,7 +100,10 @@ Docker Compose 起動時、各サービスのログ（デバッグログ含む�
 ```bash
 docker compose exec backend tail -f /var/log/prj-mgr/backend.log
 docker compose exec frontend tail -f /var/log/prj-mgr/frontend.log
+docker compose exec db sh -c "tail -f /var/log/postgresql/postgresql-*.log"
 ```
+
+※ `docker compose down -v` を実行すると、DB データ（`postgres_data`）とあわせて各ログボリュームも削除されます。
 
 ---
 
@@ -187,3 +190,5 @@ mvn -f frontend/pom.xml spotless:apply
   - PostgreSQL の `/docker-entrypoint-initdb.d/` は、データボリュームが空の初回起動時のみ実行されます。再作成する場合は `docker compose down -v` でボリュームを削除してから再起動してください。
 - **ポートがすでに使用されている**
   - `5432`、`8080`、`8081` が他プロセスと競合している場合は、環境変数 `POSTGRES_PORT` / `BACKEND_PORT` / `FRONTEND_PORT` を変更して起動してください。
+- **バックエンド API を直接呼び出すと `401 Unauthorized` が返る**
+  - `/api/health` および `/api/auth/register`・`/api/auth/login` 以外の `/api/**` は認証必須です。ログイン等で取得した JWT を `Authorization: Bearer <accessToken>` ヘッダに付与してください。

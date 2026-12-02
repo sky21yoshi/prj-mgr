@@ -2,6 +2,14 @@ services:
   db:
     image: postgres:18
     container_name: prj-mgr-db
+    entrypoint:
+      - sh
+      - -c
+      - |
+        mkdir -p /var/log/postgresql
+        chown -R postgres:postgres /var/log/postgresql
+        exec docker-entrypoint.sh "$$@"
+      - --
     command:
       - postgres
       - -c
