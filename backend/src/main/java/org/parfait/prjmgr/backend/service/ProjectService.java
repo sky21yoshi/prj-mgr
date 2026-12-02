@@ -21,6 +21,8 @@ import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.RoleRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
 import org.parfait.prjmgr.backend.repository.VersionRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ProjectService {
 
+  private static final Logger log = LoggerFactory.getLogger(ProjectService.class);
   private static final List<String> ADMIN_PERMISSIONS =
       List.of(
           "PROJECT_MANAGE", "ISSUE_VIEW", "ISSUE_CREATE", "ISSUE_EDIT", "ISSUE_DELETE", "TIME_LOG");
@@ -94,6 +97,11 @@ public class ProjectService {
     member.setRoles(Set.of(adminRole));
     projectMemberRepository.save(member);
 
+    log.info(
+        "プロジェクトを作成しました: projectId={}, identifier={}, creatorUserId={}",
+        saved.getId(),
+        saved.getIdentifier(),
+        creatorUserId);
     return ProjectResponse.from(saved);
   }
 
@@ -109,7 +117,9 @@ public class ProjectService {
       throw new IllegalArgumentException("自分自身を親プロジェクトに設定できません");
     }
     applyProjectFields(project, request);
-    return ProjectResponse.from(projectRepository.save(project));
+    ProjectResponse updated = ProjectResponse.from(projectRepository.save(project));
+    log.info("プロジェクトを更新しました: projectId={}, operatorUserId={}", id, operatorUserId);
+    return updated;
   }
 
   @Transactional
@@ -117,6 +127,7 @@ public class ProjectService {
     Project project = getProjectEntity(id);
     authorizationService.requireProjectPermission(id, operatorUserId, "PROJECT_MANAGE");
     projectRepository.delete(project);
+    log.info("プロジェクトを削除しました: projectId={}, operatorUserId={}", id, operatorUserId);
   }
 
   @Transactional(readOnly = true)

@@ -10,6 +10,8 @@ import org.parfait.prjmgr.backend.exception.ResourceNotFoundException;
 import org.parfait.prjmgr.backend.repository.UserRepository;
 import org.parfait.prjmgr.backend.security.JwtTokenProvider;
 import org.parfait.prjmgr.backend.security.UserPrincipal;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -20,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 /** 認証・ユーザー登録に関するビジネスロジックを提供するサービス。 */
 @Service
 public class AuthService {
+
+  private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
   private final UserRepository userRepository;
   private final PasswordEncoder passwordEncoder;
@@ -63,6 +67,7 @@ public class AuthService {
 
     UserPrincipal principal = new UserPrincipal(saved);
     String token = jwtTokenProvider.generateToken(principal);
+    log.info("新規ユーザーを登録しました: userId={}, username={}", saved.getId(), saved.getUsername());
     return new AuthResponse(token, "Bearer", UserResponse.from(saved));
   }
 
@@ -83,6 +88,7 @@ public class AuthService {
             .findById(principal.getId())
             .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません"));
     String token = jwtTokenProvider.generateToken(principal);
+    log.info("ユーザーがログインしました: userId={}, username={}", user.getId(), user.getUsername());
     return new AuthResponse(token, "Bearer", UserResponse.from(user));
   }
 

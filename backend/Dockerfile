@@ -12,6 +12,7 @@ RUN mvn clean package -DskipTests -B
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 
+RUN mkdir -p /var/log/prj-mgr
 COPY --from=builder /app/target/*.jar app.jar
 EXPOSE 8080
 

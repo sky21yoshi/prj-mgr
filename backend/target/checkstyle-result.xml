@@ -1,3 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <checkstyle version="9.3">
+<file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\service\AuthService.java">
+</file>
+<file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\service\IssueService.java">
+</file>
+<file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\service\ProjectService.java">
+</file>
+<file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\service\TimeEntryService.java">
+</file>
 </checkstyle>

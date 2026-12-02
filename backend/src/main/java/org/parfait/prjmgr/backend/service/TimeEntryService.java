@@ -15,6 +15,8 @@ import org.parfait.prjmgr.backend.repository.IssueRepository;
 import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.TimeEntryRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -24,6 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 /** 作業時間（工数）記録・集計のビジネスロジックを提供するサービス。 */
 @Service
 public class TimeEntryService {
+
+  private static final Logger log = LoggerFactory.getLogger(TimeEntryService.class);
 
   private final TimeEntryRepository timeEntryRepository;
   private final ProjectRepository projectRepository;
@@ -77,7 +81,14 @@ public class TimeEntryService {
             .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
     entry.setUser(user);
     applyFields(entry, request);
-    return TimeEntryResponse.from(timeEntryRepository.save(entry));
+    TimeEntry saved = timeEntryRepository.save(entry);
+    log.info(
+        "工数を記録しました: timeEntryId={}, projectId={}, userId={}, hours={}",
+        saved.getId(),
+        saved.getProject().getId(),
+        userId,
+        saved.getHours());
+    return TimeEntryResponse.from(saved);
   }
 
   @Transactional
@@ -105,6 +116,7 @@ public class TimeEntryService {
           entry.getProject().getId(), operatorUserId, "PROJECT_MANAGE");
     }
     timeEntryRepository.delete(entry);
+    log.info("工数記録を削除しました: timeEntryId={}, operatorUserId={}", id, operatorUserId);
   }
 
   private void applyFields(TimeEntry entry, TimeEntryRequest request) {

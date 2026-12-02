@@ -9,6 +9,8 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -23,6 +25,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller
 @RequestMapping("/issues")
 public class IssueController {
+
+  private static final Logger log = LoggerFactory.getLogger(IssueController.class);
 
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
@@ -109,6 +113,7 @@ public class IssueController {
                   doneRatio,
                   null));
       redirectAttributes.addFlashAttribute("successMessage", "チケット #" + created.id() + " を作成しました。");
+      log.info("チケット起票画面から作成しました: issueId={}, projectId={}", created.id(), projectId);
       return "redirect:/issues/" + created.id();
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());

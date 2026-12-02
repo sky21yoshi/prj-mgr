@@ -11,6 +11,8 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectMemberRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionRequest;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -25,6 +27,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller
 @RequestMapping("/projects")
 public class ProjectController {
+
+  private static final Logger log = LoggerFactory.getLogger(ProjectController.class);
 
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
@@ -68,6 +72,7 @@ public class ProjectController {
           apiClient.createProject(
               token,
               new ProjectRequest(parentId, identifier, name, description, status, publicProject));
+      log.info("プロジェクト作成画面から作成しました: projectId={}, identifier={}", created.id(), identifier);
       redirectAttributes.addFlashAttribute("successMessage", "プロジェクトを作成しました。");
       return "redirect:/projects/" + created.id();
     } catch (BackendApiException ex) {

@@ -7,6 +7,8 @@ import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeEntryRequest;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -21,6 +23,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller
 @RequestMapping("/time-entries")
 public class TimeEntryController {
+
+  private static final Logger log = LoggerFactory.getLogger(TimeEntryController.class);
 
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
@@ -65,6 +69,7 @@ public class TimeEntryController {
     try {
       apiClient.createTimeEntry(
           token, new TimeEntryRequest(projectId, issueId, activityName, spentOn, hours, comments));
+      log.info("工数画面から作業時間を記録しました: projectId={}, hours={}", projectId, hours);
       redirectAttributes.addFlashAttribute("successMessage", "作業時間を記録しました。");
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());

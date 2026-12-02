@@ -82,6 +82,25 @@ mvn -f frontend/pom.xml spring-boot:run
 | `BACKEND_API_BASE_URL` | `http://localhost:8080` | フロントエンドからバックエンドへの接続先 URL |
 | `JWT_SECRET` | `prj-mgr-default-dev-secret-key-please-change-in-prod` | JWT 署名用シークレットキー |
 | `JWT_EXPIRATION_SECONDS` | `86400` | JWT トークンの有効期限（秒） |
+| `APP_LOG_LEVEL` | `DEBUG` | アプリのログレベル（本番は `INFO` 推奨） |
+| `LOG_FILE` | `./logs/backend.log` 等 | ログファイル出力先（Docker では `/var/log/prj-mgr/*.log`） |
+
+### 2.5 ログ出力先（永続化）
+
+Docker Compose 起動時、各サービスのログ（デバッグログ含む）は Docker 名前付きボリュームに永続化されます。
+
+| サービス | コンテナ内パス | Docker ボリューム名 | ローテーション設定 |
+| :--- | :--- | :--- | :--- |
+| `db` | `/var/log/postgresql/postgresql-%Y-%m-%d.log` | `db_logs` | 1日 / 10MB ごと |
+| `backend` | `/var/log/prj-mgr/backend.log` | `backend_logs` | 10MB / 30世代 |
+| `frontend` | `/var/log/prj-mgr/frontend.log` | `frontend_logs` | 10MB / 30世代 |
+
+ログファイルを確認する場合は以下を実行します。
+
+```bash
+docker compose exec backend tail -f /var/log/prj-mgr/backend.log
+docker compose exec frontend tail -f /var/log/prj-mgr/frontend.log
+```
 
 ---
 

@@ -34,6 +34,8 @@ import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.TrackerRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
 import org.parfait.prjmgr.backend.repository.VersionRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -43,6 +45,8 @@ import org.springframework.transaction.annotation.Transactional;
 /** チケット・履歴・関連・ウォッチャー管理のビジネスロジックを提供するサービス。 */
 @Service
 public class IssueService {
+
+  private static final Logger log = LoggerFactory.getLogger(IssueService.class);
 
   private final IssueRepository issueRepository;
   private final ProjectRepository projectRepository;
@@ -150,7 +154,13 @@ public class IssueService {
     Issue issue = new Issue();
     issue.setAuthor(author);
     applyIssueFields(issue, request);
-    return IssueResponse.from(issueRepository.save(issue));
+    Issue saved = issueRepository.save(issue);
+    log.info(
+        "チケットを作成しました: issueId={}, projectId={}, authorUserId={}",
+        saved.getId(),
+        saved.getProject().getId(),
+        authorUserId);
+    return IssueResponse.from(saved);
   }
 
   @Transactional
@@ -195,6 +205,11 @@ public class IssueService {
       issueJournalRepository.save(journal);
     }
 
+    log.info(
+        "チケットを更新しました: issueId={}, editorUserId={}, diffCount={}",
+        saved.getId(),
+        editorUserId,
+        details.size());
     return IssueResponse.from(saved);
   }
 
@@ -204,6 +219,7 @@ public class IssueService {
     authorizationService.requireProjectPermission(
         issue.getProject().getId(), operatorUserId, "ISSUE_DELETE");
     issueRepository.delete(issue);
+    log.info("チケットを削除しました: issueId={}, operatorUserId={}", id, operatorUserId);
   }
 
   @Transactional(readOnly = true)

@@ -29,6 +29,12 @@ app:
     expiration-seconds: ${JWT_EXPIRATION_SECONDS:86400}
 
 logging:
+  file:
+    name: ${LOG_FILE:./logs/backend.log}
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 30
   level:
     org.parfait.prjmgr: ${APP_LOG_LEVEL:DEBUG}
     org.springframework.web.servlet: ${APP_LOG_LEVEL:DEBUG}

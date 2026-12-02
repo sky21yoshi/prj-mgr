@@ -2,6 +2,18 @@ services:
   db:
     image: postgres:18
     container_name: prj-mgr-db
+    command:
+      - postgres
+      - -c
+      - logging_collector=on
+      - -c
+      - log_directory=/var/log/postgresql
+      - -c
+      - log_filename=postgresql-%Y-%m-%d.log
+      - -c
+      - log_rotation_age=1d
+      - -c
+      - log_rotation_size=10MB
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-prjmgr}
       POSTGRES_USER: ${POSTGRES_USER:-prjmgr}
@@ -12,6 +24,7 @@ services:
       - postgres_data:/var/lib/postgresql
       - ./DDL/01_create_tables.sql:/docker-entrypoint-initdb.d/01_create_tables.sql:ro
       - ./DML/01_initial_data.sql:/docker-entrypoint-initdb.d/02_initial_data.sql:ro
+      - db_logs:/var/log/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-prjmgr} -d ${POSTGRES_DB:-prjmgr}"]
       interval: 10s
@@ -25,11 +38,15 @@ services:
     container_name: prj-mgr-backend
     environment:
       BACKEND_PORT: 8080
+      APP_LOG_LEVEL: ${APP_LOG_LEVEL:-DEBUG}
+      LOG_FILE: /var/log/prj-mgr/backend.log
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-prjmgr}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-prjmgr}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-prjmgr}
     ports:
       - "${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - backend_logs:/var/log/prj-mgr
     depends_on:
       db:
         condition: service_healthy
@@ -41,11 +58,18 @@ services:
     container_name: prj-mgr-frontend
     environment:
       FRONTEND_PORT: 8081
+      APP_LOG_LEVEL: ${APP_LOG_LEVEL:-DEBUG}
+      LOG_FILE: /var/log/prj-mgr/frontend.log
       BACKEND_API_BASE_URL: http://backend:8080
     ports:
       - "${FRONTEND_PORT:-8081}:8081"
+    volumes:
+      - frontend_logs:/var/log/prj-mgr
     depends_on:
       - backend
 
 volumes:
   postgres_data:
+  db_logs:
+  backend_logs:
+  frontend_logs:

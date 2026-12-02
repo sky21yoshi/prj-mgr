@@ -7,6 +7,8 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.AuthResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.LoginRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.RegisterRequest;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +19,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 /** ログイン・新規登録・ログアウト画面を担当するコントローラ。 */
 @Controller
 public class AuthController {
+
+  private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
@@ -42,6 +46,7 @@ public class AuthController {
     try {
       AuthResponse auth = apiClient.login(new LoginRequest(username, password));
       sessionAuthHelper.saveAuth(session, auth);
+      log.info("ログイン成功: username={}", username);
       redirectAttributes.addFlashAttribute("successMessage", "ログインしました。");
       return "redirect:/";
     } catch (BackendApiException ex) {
@@ -71,6 +76,7 @@ public class AuthController {
       AuthResponse auth =
           apiClient.register(new RegisterRequest(username, email, password, displayName, language));
       sessionAuthHelper.saveAuth(session, auth);
+      log.info("新規ユーザー登録完了: username={}", username);
       redirectAttributes.addFlashAttribute("successMessage", "ユーザー登録が完了しました。");
       return "redirect:/";
     } catch (BackendApiException ex) {
@@ -84,7 +90,11 @@ public class AuthController {
 
   @PostMapping("/logout")
   public String logout(HttpSession session, RedirectAttributes redirectAttributes) {
+    var user = sessionAuthHelper.getCurrentUser(session);
     sessionAuthHelper.clear(session);
+    if (user != null) {
+      log.info("ログアウト: username={}", user.username());
+    }
     redirectAttributes.addFlashAttribute("successMessage", "ログアウトしました。");
     return "redirect:/login";
   }

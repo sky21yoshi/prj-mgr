@@ -1,3 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <checkstyle version="9.3">
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\AuthController.java">
+</file>
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\IssueController.java">
+</file>
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\ProjectController.java">
+</file>
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\TimeEntryController.java">
+</file>
 </checkstyle>
