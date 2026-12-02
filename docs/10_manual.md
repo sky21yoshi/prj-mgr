@@ -1,6 +1,6 @@
 # 動作マニュアル
 
-`prj-mgr`（プロジェクト管理システム）の起動・動作確認・テスト・Lint 実行手順をまとめます。
+`prj-mgr`（プロジェクト管理システム）の起動方法・初期利用手順・動作確認・テスト/Lint 実行手順をまとめます。
 
 ---
 
@@ -14,11 +14,11 @@
 
 ---
 
-## 2. Docker Compose による起動・停止（推奨）
+## 2. システムの起動方法
+
+### 2.1 パターン A：Docker Compose で一括起動（推奨）
 
 リポジトリルートで以下のコマンドを実行すると、PostgreSQL 18・バックエンド・フロントエンドが一括でビルド・起動します。
-
-### 起動
 
 ```bash
 # フォアグラウンドでビルド＆起動（ログをリアルタイム表示）
@@ -30,15 +30,7 @@ docker compose up --build -d
 
 初回起動時、`db` コンテナは [01_create_tables.sql](../DDL/01_create_tables.sql) と [01_initial_data.sql](../DML/01_initial_data.sql) を自動実行し、テーブル作成および初期マスタデータの投入を行います。
 
-### 構成サービスとデフォルトポート
-
-| サービス名 | コンテナ名 | 役割 | デフォルトポート |
-| :--- | :--- | :--- | :--- |
-| `db` | `prj-mgr-db` | PostgreSQL 18 | `5432` |
-| `backend` | `prj-mgr-backend` | REST API サーバー（Spring Boot） | `8080` |
-| `frontend` | `prj-mgr-frontend` | Web UI サーバー（Spring Boot + Thymeleaf） | `8081` |
-
-### 停止
+#### 停止・初期化
 
 ```bash
 # コンテナの停止・削除（DB データはボリュームに保持されます）
@@ -48,9 +40,36 @@ docker compose down
 docker compose down -v
 ```
 
-### 環境変数による設定変更
+---
 
-`compose.yaml` は以下の環境変数（デフォルト値あり）を参照します。ポート競合時などは実行環境や `.env` で上書きできます。
+### 2.2 パターン B：DB のみ Docker で起動し、アプリをローカル起動（開発時）
+
+ソースコードを頻繁に編集しながら確認する場合は、PostgreSQL のみ Docker で起動し、バックエンドとフロントエンドをそれぞれ Maven で起動できます。
+
+```bash
+# 1. PostgreSQL コンテナのみバックグラウンド起動
+docker compose up -d db
+
+# 2. バックエンドを起動（ポート 8080）
+mvn -f backend/pom.xml spring-boot:run
+
+# 3. 別ターミナルでフロントエンドを起動（ポート 8081）
+mvn -f frontend/pom.xml spring-boot:run
+```
+
+---
+
+### 2.3 構成サービスとデフォルトポート
+
+| サービス名 | コンテナ名 | 役割 | デフォルトポート |
+| :--- | :--- | :--- | :---: |
+| `db` | `prj-mgr-db` | PostgreSQL 18 | `5432` |
+| `backend` | `prj-mgr-backend` | REST API サーバー（Spring Boot） | `8080` |
+| `frontend` | `prj-mgr-frontend` | Web UI サーバー（Spring Boot + Thymeleaf） | `8081` |
+
+### 2.4 環境変数による設定変更
+
+`compose.yaml` および各 `application.yml` は以下の環境変数（デフォルト値あり）を参照します。
 
 | 環境変数 | デフォルト値 | 説明 |
 | :--- | :--- | :--- |
@@ -60,22 +79,25 @@ docker compose down -v
 | `POSTGRES_PORT` | `5432` | ホスト側の DB 公開ポート |
 | `BACKEND_PORT` | `8080` | ホスト側のバックエンド公開ポート |
 | `FRONTEND_PORT` | `8081` | ホスト側のフロントエンド公開ポート |
+| `BACKEND_API_BASE_URL` | `http://localhost:8080` | フロントエンドからバックエンドへの接続先 URL |
+| `JWT_SECRET` | `prj-mgr-default-dev-secret-key-please-change-in-prod` | JWT 署名用シークレットキー |
+| `JWT_EXPIRATION_SECONDS` | `86400` | JWT トークンの有効期限（秒） |
 
 ---
 
-## 3. 動作確認
+## 3. 起動後の利用・動作確認手順
 
-### 3.1 フロントエンド画面の確認
+### 3.1 画面からの利用開始（Web UI）
 
-ブラウザで以下にアクセスします。
+1. ブラウザで `http://localhost:8081/` にアクセスします。
+2. ダッシュボード右上の「**バックエンド API**」バッジが **`UP`** になっていることを確認します。
+3. 「**新規ユーザー登録**」（`http://localhost:8081/register`）からユーザーアカウントを作成します（登録後、自動的にログイン状態になります）。
+4. ナビゲーションメニューから以下の機能を利用できます。
+   - **プロジェクト**（`/projects`）: プロジェクトの作成・編集、バージョンやメンバーの管理
+   - **チケット**（`/issues`）: チケットの起票、絞り込み検索、コメント・関連チケット・ウォッチャー管理
+   - **工数管理**（`/time-entries`）: 作業時間の記録・期間絞り込み・合計時間確認
 
-- URL: `http://localhost:8081/`
-
-初期基盤ページが表示され、「**バックエンド API 接続状態**」が **`UP`** となっていれば、フロントエンド〜バックエンド間の通信は正常です。
-
-### 3.2 バックエンド API の確認
-
-ブラウザまたは `curl` で疎通確認用エンドポイントにアクセスします。
+### 3.2 バックエンド API の単体確認
 
 ```bash
 curl http://localhost:8080/api/health
@@ -87,7 +109,7 @@ curl http://localhost:8080/api/health
 {
   "status": "UP",
   "service": "prj-mgr-backend",
-  "timestamp": "2026-12-02T11:00:00+09:00"
+  "timestamp": "2026-12-02T13:00:00+09:00"
 }
 ```
 
@@ -110,19 +132,21 @@ docker compose exec db psql -U prjmgr -d prjmgr -c "SELECT id, name, description
 
 ---
 
-## 4. ローカル（Maven）での実行・テスト・Lint
+## 4. テスト・Lint の実行
 
-開発時や CI 前の確認は、以下の Maven コマンドで行います。
+開発時やコミット前の確認は、以下の Maven コマンドで行います。
 
 ### テスト・Checkstyle・Spotless の実行
 
 ```bash
 # バックエンド
-mvn -f backend/pom.xml clean test checkstyle:check spotless:check
+mvn -f backend/pom.xml test checkstyle:check spotless:check
 
 # フロントエンド
-mvn -f frontend/pom.xml clean test checkstyle:check spotless:check
+mvn -f frontend/pom.xml test checkstyle:check spotless:check
 ```
+
+※ クリーンビルドを行いたい場合は `clean` を追加してください（Windows 等で IDE が `target/` をロックしている場合は `clean` を外して実行してください）。
 
 ### フォーマット自動整形（Spotless）
 
@@ -131,18 +155,6 @@ Spotless のフォーマットチェックでエラーが出た場合は、以�
 ```bash
 mvn -f backend/pom.xml spotless:apply
 mvn -f frontend/pom.xml spotless:apply
-```
-
-### ローカルでの単体起動
-
-PostgreSQL が `localhost:5432` で起動している状態で、各アプリを個別に起動できます（接続先は各 `application.yml` の環境変数で変更可能）。
-
-```bash
-# 1. バックエンド起動（ポート 8080）
-mvn -f backend/pom.xml spring-boot:run
-
-# 2. 別ターミナルでフロントエンド起動（ポート 8081）
-mvn -f frontend/pom.xml spring-boot:run
 ```
 
 ---
