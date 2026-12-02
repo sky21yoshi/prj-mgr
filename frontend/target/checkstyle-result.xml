@@ -1,3 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <checkstyle version="9.3">
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\client\BackendApiClient.java">
+</file>
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\client\BackendApiException.java">
+</file>
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\client\RestClientLoggingInterceptor.java">
+</file>
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\config\FrontendSecurityConfig.java">
+</file>
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\AuthController.java">
+</file>
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\HomeController.java">
+</file>
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\IssueController.java">
+</file>
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\ProjectController.java">
+</file>
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\TimeEntryController.java">
+</file>
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\dto\ApiDtos.java">
+</file>
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\FrontendApplication.java">
+</file>
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\web\FrontendExceptionHandler.java">
+</file>
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\web\SessionAuthHelper.java">
+</file>
+<file name="C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\web\UnauthorizedSessionException.java">
+</file>
 </checkstyle>
