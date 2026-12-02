@@ -89,24 +89,20 @@ mvn -f frontend/pom.xml spring-boot:run
 
 ### 3.3 ログ出力先（永続化）
 
-Docker Compose 起動時、各サービスのログ（デバッグログ含む）は Docker 名前付きボリュームに永続化されます。
+Docker Compose 起動時、各サービスのログ（デバッグログ含む）はバインドマウントによりホスト側の `./logs/` 配下に永続化されます。
 
-| サービス | コンテナ内パス | Docker ボリューム名 | ローテーション設定 |
+| サービス | コンテナ内パス | ホスト側パス | ローテーション設定 |
 | :--- | :--- | :--- | :--- |
-| `db` | `/var/log/postgresql/postgresql-%Y-%m-%d.log` | `db_logs` | 1日 / 10MB ごと |
-| `backend` | `/var/log/prj-mgr/backend.log` | `backend_logs` | 10MB / 30世代 |
-| `frontend` | `/var/log/prj-mgr/frontend.log` | `frontend_logs` | 10MB / 30世代 |
+| `db` | `/var/log/postgresql/postgresql-%Y-%m-%d.log` | `./logs/db/` | 1日 / 10MB ごと |
+| `backend` | `/var/log/prj-mgr/backend.log` | `./logs/backend/` | 10MB / 30世代 |
+| `frontend` | `/var/log/prj-mgr/frontend.log` | `./logs/frontend/` | 10MB / 30世代 |
 
-ログファイルを確認する場合は以下を実行します。
+ホスト上の `./logs/backend/backend.log` や `./logs/frontend/frontend.log` を直接開いて確認できるほか、起動中は以下でもリアルタイムに確認できます。
 
 ```bash
-# コンテナ起動中のリアルタイム確認
 docker compose exec backend tail -f /var/log/prj-mgr/backend.log
 docker compose exec frontend tail -f /var/log/prj-mgr/frontend.log
 docker compose exec db sh -c "tail -f /var/log/postgresql/postgresql-*.log"
-
-# コンテナ停止中のボリューム参照例
-docker run --rm -v prj-mgr_backend_logs:/logs alpine cat /logs/backend.log
 ```
 
 ---

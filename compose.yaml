@@ -32,7 +32,7 @@ services:
       - postgres_data:/var/lib/postgresql
       - ./DDL/01_create_tables.sql:/docker-entrypoint-initdb.d/01_create_tables.sql:ro
       - ./DML/01_initial_data.sql:/docker-entrypoint-initdb.d/02_initial_data.sql:ro
-      - db_logs:/var/log/postgresql
+      - ./logs/db:/var/log/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-prjmgr} -d ${POSTGRES_DB:-prjmgr}"]
       interval: 10s
@@ -54,7 +54,7 @@ services:
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     volumes:
-      - backend_logs:/var/log/prj-mgr
+      - ./logs/backend:/var/log/prj-mgr
     depends_on:
       db:
         condition: service_healthy
@@ -72,12 +72,9 @@ services:
     ports:
       - "${FRONTEND_PORT:-8081}:8081"
     volumes:
-      - frontend_logs:/var/log/prj-mgr
+      - ./logs/frontend:/var/log/prj-mgr
     depends_on:
       - backend
 
 volumes:
   postgres_data:
-  db_logs:
-  backend_logs:
-  frontend_logs:
