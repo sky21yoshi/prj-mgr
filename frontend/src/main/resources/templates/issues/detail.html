@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('#' + ${issue.id} + ' ' + ${issue.subject})}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+      <div class="page-header">
+        <div>
+          <span class="badge" th:text="${issue.trackerName}">Feature</span>
+          <span class="badge" th:text="${issue.statusName}">新規</span>
+          <h1 th:text="'#' + ${issue.id} + ' ' + ${issue.subject}" style="margin-top:0.35rem;">Subject</h1>
+          <p class="muted" style="margin:0;">
+            プロジェクト: <a th:href="@{/projects/{id}(id=${issue.projectId})}" th:text="${issue.projectName}">Project</a>
+            / 作成者: <span th:text="${issue.authorName}">Author</span>
+          </p>
+        </div>
+        <div style="display:flex; gap:0.5rem;">
+          <a th:href="@{/issues/{id}/edit(id=${issue.id})}" class="btn btn-primary">編集</a>
+          <a th:href="@{/issues(projectId=${issue.projectId})}" class="btn">一覧へ</a>
+          <form th:action="@{/issues/{id}/delete(id=${issue.id})}" method="post" style="margin:0;">
+            <button type="submit" class="btn btn-danger"
+                    onclick="return confirm('このチケットを削除しますか？')">削除</button>
+          </form>
+        </div>
+      </div>
+
+      <table style="margin-bottom:1rem;">
+        <tbody>
+          <tr>
+            <th>優先度</th>
+            <td th:text="${issue.priorityName}">通常</td>
+            <th>担当者</th>
+            <td th:text="${issue.assigneeName != null} ? ${issue.assigneeName} : '未割り当て'">-</td>
+          </tr>
+          <tr>
+            <th>開始日 / 期日</th>
+            <td th:text="(${issue.startDate != null} ? ${issue.startDate} : '-') + ' 〜 ' + (${issue.dueDate != null} ? ${issue.dueDate} : '-')">-</td>
+            <th>バージョン</th>
+            <td th:text="${issue.versionName != null} ? ${issue.versionName} : '-'">-</td>
+          </tr>
+          <tr>
+            <th>予定工数</th>
+            <td th:text="${issue.estimatedHours != null} ? ${issue.estimatedHours} + ' 時間' : '-'">-</td>
+            <th>進捗率</th>
+            <td>
+              <div style="display:flex; align-items:center; gap:0.5rem;">
+                <div class="progress-bar" style="max-width:160px;">
+                  <div class="progress-fill" th:style="'width:' + ${issue.doneRatio} + '%'"></div>
+                </div>
+                <span th:text="${issue.doneRatio} + '%'">0%</span>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>説明</h3>
+      <p style="white-space:pre-wrap;"
+         th:text="${issue.description != null && !issue.description.isBlank()} ? ${issue.description} : '説明はありません。'"></p>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>関連チケット</h2>
+        <p class="muted" th:if="${relations == null || relations.isEmpty()}">関連チケットはありません。</p>
+        <ul th:if="${relations != null && !relations.isEmpty()}">
+          <li th:each="r : ${relations}" style="margin-bottom:0.4rem;">
+            <span class="badge" th:text="${r.relationType}">relates</span>
+            <a th:href="@{/issues/{id}(id=${r.issueFromId == issue.id ? r.issueToId : r.issueFromId})}"
+               th:text="'#' + ${r.issueFromId == issue.id ? r.issueToId : r.issueFromId}">#2</a>
+            <form th:action="@{/issues/{id}/relations/{rid}/delete(id=${issue.id}, rid=${r.id})}"
+                  method="post" style="display:inline;">
+              <button type="submit" class="btn btn-sm">解除</button>
+            </form>
+          </li>
+        </ul>
+        <form th:action="@{/issues/{id}/relations(id=${issue.id})}" method="post" class="form-inline" style="margin-top:0.75rem;">
+          <div class="form-group">
+            <label for="rel-type">種別</label>
+            <select id="rel-type" name="relationType" class="form-control">
+              <option value="relates">関連 (relates)</option>
+              <option value="blocks">ブロック (blocks)</option>
+              <option value="duplicates">重複 (duplicates)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="rel-to">チケットID</label>
+            <input id="rel-to" name="issueToId" type="number" min="1" class="form-control" required>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">追加</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>ウォッチャー</h2>
+        <p class="muted" th:if="${watchers == null || watchers.isEmpty()}">ウォッチャーはいません。</p>
+        <ul th:if="${watchers != null && !watchers.isEmpty()}">
+          <li th:each="w : ${watchers}" style="margin-bottom:0.4rem;">
+            <span th:text="${w.displayName} + ' (@' + ${w.username} + ')'">User</span>
+            <form th:action="@{/issues/{id}/watchers/{uid}/delete(id=${issue.id}, uid=${w.userId})}"
+                  method="post" style="display:inline;">
+              <button type="submit" class="btn btn-sm">削除</button>
+            </form>
+          </li>
+        </ul>
+        <form th:action="@{/issues/{id}/watchers(id=${issue.id})}" method="post" class="form-inline" style="margin-top:0.75rem;">
+          <div class="form-group">
+            <label for="w-user">ユーザー</label>
+            <select id="w-user" name="userId" class="form-control" required>
+              <option th:each="u : ${users}" th:value="${u.id}" th:text="${u.displayName}"></option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">追加</button>
+        </form>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>履歴・コメント</h2>
+      <p class="muted" th:if="${journals == null || journals.isEmpty()}">履歴やコメントはまだありません。</p>
+      <div th:each="j : ${journals}" style="border-bottom:1px solid var(--border); padding:0.75rem 0;">
+        <div>
+          <strong th:text="${j.userName}">User</strong>
+          <span class="muted" th:text="${j.createdAt}">timestamp</span>
+        </div>
+        <ul th:if="${j.details != null && !j.details.isEmpty()}" class="muted" style="margin:0.3rem 0;">
+          <li th:each="d : ${j.details}"
+              th:text="${d['field']} + ': ' + ${d['oldValue']} + ' → ' + ${d['newValue']}">diff</li>
+        </ul>
+        <p th:if="${j.notes != null && !j.notes.isBlank()}" th:text="${j.notes}" style="margin:0.35rem 0 0; white-space:pre-wrap;"></p>
+      </div>
+
+      <form th:action="@{/issues/{id}/journals(id=${issue.id})}" method="post" style="margin-top:1rem;">
+        <div class="form-group">
+          <label for="j-notes">コメントを投稿</label>
+          <textarea id="j-notes" name="notes" class="form-control" required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">投稿する</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

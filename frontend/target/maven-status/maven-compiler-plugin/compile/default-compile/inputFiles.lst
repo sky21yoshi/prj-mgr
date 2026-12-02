@@ -1,2 +1,12 @@
+C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\client\BackendApiClient.java
+C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\client\BackendApiException.java
+C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\AuthController.java
 C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\HomeController.java
+C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\IssueController.java
+C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\ProjectController.java
+C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\TimeEntryController.java
+C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\dto\ApiDtos.java
 C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\FrontendApplication.java
+C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\web\FrontendExceptionHandler.java
+C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\web\SessionAuthHelper.java
+C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\web\UnauthorizedSessionException.java
