@@ -22,3 +22,8 @@ management:
     web:
       exposure:
         include: health,info
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:prj-mgr-default-dev-secret-key-please-change-in-prod}
+    expiration-seconds: ${JWT_EXPIRATION_SECONDS:86400}

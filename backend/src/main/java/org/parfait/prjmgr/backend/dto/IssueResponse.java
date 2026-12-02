@@ -1,0 +1,64 @@
+package org.parfait.prjmgr.backend.dto;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import org.parfait.prjmgr.backend.entity.Issue;
+
+/** チケットレスポンス DTO。 */
+public record IssueResponse(
+    Long id,
+    Long projectId,
+    String projectName,
+    Long trackerId,
+    String trackerName,
+    Long statusId,
+    String statusName,
+    boolean closed,
+    Long priorityId,
+    String priorityName,
+    Long parentId,
+    Long versionId,
+    String versionName,
+    String subject,
+    String description,
+    Long authorId,
+    String authorName,
+    Long assigneeId,
+    String assigneeName,
+    LocalDate startDate,
+    LocalDate dueDate,
+    BigDecimal estimatedHours,
+    short doneRatio,
+    OffsetDateTime createdAt,
+    OffsetDateTime updatedAt) {
+
+  public static IssueResponse from(Issue issue) {
+    return new IssueResponse(
+        issue.getId(),
+        issue.getProject().getId(),
+        issue.getProject().getName(),
+        issue.getTracker().getId(),
+        issue.getTracker().getName(),
+        issue.getStatus().getId(),
+        issue.getStatus().getName(),
+        issue.getStatus().isClosed(),
+        issue.getPriority().getId(),
+        issue.getPriority().getName(),
+        issue.getParent() != null ? issue.getParent().getId() : null,
+        issue.getVersion() != null ? issue.getVersion().getId() : null,
+        issue.getVersion() != null ? issue.getVersion().getName() : null,
+        issue.getSubject(),
+        issue.getDescription(),
+        issue.getAuthor().getId(),
+        issue.getAuthor().getDisplayName(),
+        issue.getAssignee() != null ? issue.getAssignee().getId() : null,
+        issue.getAssignee() != null ? issue.getAssignee().getDisplayName() : null,
+        issue.getStartDate(),
+        issue.getDueDate(),
+        issue.getEstimatedHours(),
+        issue.getDoneRatio(),
+        issue.getCreatedAt(),
+        issue.getUpdatedAt());
+  }
+}

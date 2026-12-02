@@ -1,0 +1,219 @@
+package org.parfait.prjmgr.backend;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.parfait.prjmgr.backend.entity.IssueStatus;
+import org.parfait.prjmgr.backend.entity.Priority;
+import org.parfait.prjmgr.backend.entity.Tracker;
+import org.parfait.prjmgr.backend.repository.IssueStatusRepository;
+import org.parfait.prjmgr.backend.repository.PriorityRepository;
+import org.parfait.prjmgr.backend.repository.TrackerRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+/** 認証からプロジェクト・チケット・工数管理までの一連の統合テスト。 */
+@SpringBootTest
+@AutoConfigureMockMvc
+class BackendApiIntegrationTest {
+
+  @Autowired private MockMvc mockMvc;
+  @Autowired private ObjectMapper objectMapper;
+  @Autowired private TrackerRepository trackerRepository;
+  @Autowired private IssueStatusRepository issueStatusRepository;
+  @Autowired private PriorityRepository priorityRepository;
+
+  private Long trackerId;
+  private Long statusNewId;
+  private Long statusDoneId;
+  private Long priorityId;
+
+  @BeforeEach
+  void setUpMasters() {
+    if (trackerRepository.count() == 0) {
+      Tracker tracker = new Tracker();
+      tracker.setName("Feature");
+      tracker.setDisplayOrder(1);
+      trackerRepository.save(tracker);
+    }
+    if (issueStatusRepository.count() == 0) {
+      IssueStatus open = new IssueStatus();
+      open.setName("新規");
+      open.setClosed(false);
+      open.setDisplayOrder(1);
+      issueStatusRepository.save(open);
+
+      IssueStatus closed = new IssueStatus();
+      closed.setName("完了");
+      closed.setClosed(true);
+      closed.setDisplayOrder(2);
+      issueStatusRepository.save(closed);
+    }
+    if (priorityRepository.count() == 0) {
+      Priority priority = new Priority();
+      priority.setName("通常");
+      priority.setDefaultPriority(true);
+      priority.setDisplayOrder(1);
+      priorityRepository.save(priority);
+    }
+
+    trackerId = trackerRepository.findAllByOrderByDisplayOrderAsc().get(0).getId();
+    var statuses = issueStatusRepository.findAllByOrderByDisplayOrderAsc();
+    statusNewId = statuses.get(0).getId();
+    statusDoneId = statuses.get(1).getId();
+    priorityId = priorityRepository.findAllByOrderByDisplayOrderAsc().get(0).getId();
+  }
+
+  @Test
+  void unauthenticatedRequestToProtectedEndpointReturnsUnauthorized() throws Exception {
+    mockMvc.perform(get("/api/projects")).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void authProjectIssueAndTimeEntryFlowSucceeds() throws Exception {
+    String registerBody =
+        objectMapper.writeValueAsString(
+            Map.of(
+                "username", "alice",
+                "email", "alice@example.com",
+                "password", "password123",
+                "displayName", "Alice",
+                "language", "ja"));
+    MvcResult registerResult =
+        mockMvc
+            .perform(
+                post("/api/auth/register")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(registerBody))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.accessToken").isNotEmpty())
+            .andExpect(jsonPath("$.user.username").value("alice"))
+            .andReturn();
+
+    JsonNode registerJson =
+        objectMapper.readTree(registerResult.getResponse().getContentAsString());
+    String token = registerJson.get("accessToken").asText();
+    String bearer = "Bearer " + token;
+
+    mockMvc
+        .perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.username").value("alice"));
+
+    String projectBody =
+        objectMapper.writeValueAsString(
+            Map.of(
+                "identifier", "prj-alpha",
+                "name", "Alpha Project",
+                "description", "統合テスト用プロジェクト"));
+    MvcResult projectResult =
+        mockMvc
+            .perform(
+                post("/api/projects")
+                    .header(HttpHeaders.AUTHORIZATION, bearer)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(projectBody))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.identifier").value("prj-alpha"))
+            .andReturn();
+    long projectId =
+        objectMapper.readTree(projectResult.getResponse().getContentAsString()).get("id").asLong();
+
+    String issueBody =
+        objectMapper.writeValueAsString(
+            Map.of(
+                "projectId", projectId,
+                "trackerId", trackerId,
+                "statusId", statusNewId,
+                "priorityId", priorityId,
+                "subject", "初期API実装",
+                "description", "バックエンドAPIを作成する",
+                "doneRatio", 10));
+    MvcResult issueResult =
+        mockMvc
+            .perform(
+                post("/api/issues")
+                    .header(HttpHeaders.AUTHORIZATION, bearer)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(issueBody))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.subject").value("初期API実装"))
+            .andReturn();
+    long issueId =
+        objectMapper.readTree(issueResult.getResponse().getContentAsString()).get("id").asLong();
+
+    String issueUpdateBody =
+        objectMapper.writeValueAsString(
+            Map.of(
+                "projectId", projectId,
+                "trackerId", trackerId,
+                "statusId", statusDoneId,
+                "priorityId", priorityId,
+                "subject", "初期API実装（完了）",
+                "doneRatio", 100,
+                "notes", "実装を完了しました"));
+    mockMvc
+        .perform(
+            put("/api/issues/" + issueId)
+                .header(HttpHeaders.AUTHORIZATION, bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(issueUpdateBody))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.closed").value(true))
+        .andExpect(jsonPath("$.doneRatio").value(100));
+
+    mockMvc
+        .perform(
+            get("/api/issues/" + issueId + "/journals").header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].notes").value("実装を完了しました"));
+
+    String timeBody =
+        objectMapper.writeValueAsString(
+            Map.of(
+                "projectId",
+                projectId,
+                "issueId",
+                issueId,
+                "activityName",
+                "開発",
+                "spentOn",
+                LocalDate.now().toString(),
+                "hours",
+                new BigDecimal("2.50"),
+                "comments",
+                "API実装作業"));
+    mockMvc
+        .perform(
+            post("/api/time-entries")
+                .header(HttpHeaders.AUTHORIZATION, bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(timeBody))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.hours").value(2.5));
+
+    mockMvc
+        .perform(
+            get("/api/time-entries/summary")
+                .param("projectId", String.valueOf(projectId))
+                .header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalHours").value(2.5))
+        .andExpect(jsonPath("$.entryCount").value(1));
+  }
+}

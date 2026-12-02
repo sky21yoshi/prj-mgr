@@ -1,0 +1,103 @@
+package org.parfait.prjmgr.backend.service;
+
+import org.parfait.prjmgr.backend.dto.AuthResponse;
+import org.parfait.prjmgr.backend.dto.LoginRequest;
+import org.parfait.prjmgr.backend.dto.RegisterRequest;
+import org.parfait.prjmgr.backend.dto.UserResponse;
+import org.parfait.prjmgr.backend.entity.User;
+import org.parfait.prjmgr.backend.exception.ConflictException;
+import org.parfait.prjmgr.backend.exception.ResourceNotFoundException;
+import org.parfait.prjmgr.backend.repository.UserRepository;
+import org.parfait.prjmgr.backend.security.JwtTokenProvider;
+import org.parfait.prjmgr.backend.security.UserPrincipal;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 認証・ユーザー登録に関するビジネスロジックを提供するサービス。 */
+@Service
+public class AuthService {
+
+  private final UserRepository userRepository;
+  private final PasswordEncoder passwordEncoder;
+  private final AuthenticationManager authenticationManager;
+  private final JwtTokenProvider jwtTokenProvider;
+
+  public AuthService(
+      UserRepository userRepository,
+      PasswordEncoder passwordEncoder,
+      AuthenticationManager authenticationManager,
+      JwtTokenProvider jwtTokenProvider) {
+    this.userRepository = userRepository;
+    this.passwordEncoder = passwordEncoder;
+    this.authenticationManager = authenticationManager;
+    this.jwtTokenProvider = jwtTokenProvider;
+  }
+
+  /**
+   * 新規ユーザーを登録し、認証トークンを発行します。
+   *
+   * @param request 登録リクエスト
+   * @return 認証レスポンス
+   */
+  @Transactional
+  public AuthResponse register(RegisterRequest request) {
+    if (userRepository.existsByUsername(request.username())) {
+      throw new ConflictException("ユーザー名は既に使用されています: " + request.username());
+    }
+    if (userRepository.existsByEmail(request.email())) {
+      throw new ConflictException("メールアドレスは既に使用されています: " + request.email());
+    }
+
+    User user = new User();
+    user.setUsername(request.username());
+    user.setEmail(request.email());
+    user.setPasswordHash(passwordEncoder.encode(request.password()));
+    user.setDisplayName(request.displayName());
+    user.setLanguage(
+        request.language() != null && !request.language().isBlank() ? request.language() : "ja");
+    User saved = userRepository.save(user);
+
+    UserPrincipal principal = new UserPrincipal(saved);
+    String token = jwtTokenProvider.generateToken(principal);
+    return new AuthResponse(token, "Bearer", UserResponse.from(saved));
+  }
+
+  /**
+   * ユーザー名・パスワードで認証し、認証トークンを発行します。
+   *
+   * @param request ログインリクエスト
+   * @return 認証レスポンス
+   */
+  @Transactional(readOnly = true)
+  public AuthResponse login(LoginRequest request) {
+    Authentication authentication =
+        authenticationManager.authenticate(
+            new UsernamePasswordAuthenticationToken(request.username(), request.password()));
+    UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
+    User user =
+        userRepository
+            .findById(principal.getId())
+            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません"));
+    String token = jwtTokenProvider.generateToken(principal);
+    return new AuthResponse(token, "Bearer", UserResponse.from(user));
+  }
+
+  /**
+   * ユーザーIDからユーザー情報を取得します。
+   *
+   * @param userId ユーザーID
+   * @return ユーザー情報
+   */
+  @Transactional(readOnly = true)
+  public UserResponse getUserById(Long userId) {
+    User user =
+        userRepository
+            .findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+    return UserResponse.from(user);
+  }
+}

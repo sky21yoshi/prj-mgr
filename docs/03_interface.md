@@ -1,0 +1,345 @@
+# API インターフェース仕様書
+
+`prj-mgr` バックエンドが提供する REST API のインターフェース仕様です。
+
+---
+
+## 1. 共通仕様
+
+### 1.1 ベース URL
+
+- ローカル／ホストからアクセス: `http://localhost:8080`
+- Docker Compose 内部ネットワーク（`frontend` → `backend`）: `http://backend:8080`
+
+### 1.2 認証方式（Bearer JWT）
+
+`POST /api/auth/register` または `POST /api/auth/login` で取得した `accessToken` を、HTTP リクエストヘッダに付与して送信します。
+
+```http
+Authorization: Bearer <accessToken>
+```
+
+- **認証不要エンドポイント**:
+  - `GET /api/health`
+  - `POST /api/auth/register`
+  - `POST /api/auth/login`
+  - `GET /actuator/health`, `GET /actuator/info`
+- 上記以外の `/api/**` はすべて認証必須です。未認証の場合は `401 Unauthorized` が返却されます。
+
+### 1.3 コンテンツタイプ
+
+- リクエスト／レスポンスともに `application/json`（UTF-8）を使用します。
+
+### 1.4 共通エラーレスポンス
+
+エラー発生時は以下の統一形式で返却されます（[ErrorResponse.java](../backend/src/main/java/org/parfait/prjmgr/backend/exception/ErrorResponse.java)）。
+
+```json
+{
+  "status": 400,
+  "error": "Bad Request",
+  "message": "入力内容に誤りがあります",
+  "details": [
+    "subject: 題名は必須です"
+  ],
+  "timestamp": "2026-12-02T11:50:00+09:00"
+}
+```
+
+| HTTP ステータス | 主な発生条件 |
+| :---: | :--- |
+| `400 Bad Request` | リクエストボディのバリデーションエラー、不正なパラメータ指定（自己参照など） |
+| `401 Unauthorized` | トークン未付与／期限切れ／署名不正、ログイン時の認証失敗 |
+| `403 Forbidden` | アクセス権限不足 |
+| `404 Not Found` | 指定された ID のリソースが存在しない |
+| `409 Conflict` | ユーザー名・メールアドレス・プロジェクト識別子・バージョン名などの重複 |
+
+---
+
+## 2. エンドポイント一覧
+
+| カテゴリ | メソッド | パス | 認証 | 概要 |
+| :--- | :---: | :--- | :---: | :--- |
+| ヘルスチェック | `GET` | `/api/health` | 不要 | バックエンド稼働状態確認 |
+| 認証 | `POST` | `/api/auth/register` | 不要 | 新規ユーザー登録・トークン発行 |
+| 認証 | `POST` | `/api/auth/login` | 不要 | ログイン・トークン発行 |
+| 認証 | `GET` | `/api/auth/me` | 必須 | ログイン中ユーザー情報取得 |
+| ユーザー | `GET` | `/api/users` | 必須 | ユーザー一覧取得 |
+| ユーザー | `GET` | `/api/users/{id}` | 必須 | ユーザー詳細取得 |
+| グループ | `GET` | `/api/groups` | 必須 | グループ一覧取得 |
+| グループ | `POST` | `/api/groups` | 必須 | グループ作成 |
+| グループ | `POST` | `/api/groups/{groupId}/members/{userId}` | 必須 | グループへユーザー追加 |
+| マスタ | `GET` | `/api/masters` | 必須 | トラッカー・ステータス・優先度・ロール一括取得 |
+| プロジェクト | `GET` | `/api/projects` | 必須 | プロジェクト一覧取得 |
+| プロジェクト | `GET` | `/api/projects/{id}` | 必須 | プロジェクト詳細取得 |
+| プロジェクト | `POST` | `/api/projects` | 必須 | プロジェクト作成 |
+| プロジェクト | `PUT` | `/api/projects/{id}` | 必須 | プロジェクト更新 |
+| プロジェクト | `DELETE` | `/api/projects/{id}` | 必須 | プロジェクト削除 |
+| メンバー | `GET` | `/api/projects/{projectId}/members` | 必須 | プロジェクトメンバー一覧取得 |
+| メンバー | `PUT` | `/api/projects/{projectId}/members` | 必須 | メンバー追加／ロール更新 |
+| メンバー | `DELETE` | `/api/projects/{projectId}/members/{userId}` | 必須 | プロジェクトメンバー削除 |
+| バージョン | `GET` | `/api/projects/{projectId}/versions` | 必須 | バージョン一覧取得 |
+| バージョン | `POST` | `/api/projects/{projectId}/versions` | 必須 | バージョン作成 |
+| バージョン | `PUT` | `/api/projects/{projectId}/versions/{versionId}` | 必須 | バージョン更新 |
+| チケット | `GET` | `/api/issues` | 必須 | チケット条件検索（ページング） |
+| チケット | `GET` | `/api/issues/{id}` | 必須 | チケット詳細取得 |
+| チケット | `POST` | `/api/issues` | 必須 | チケット作成 |
+| チケット | `PUT` | `/api/issues/{id}` | 必須 | チケット更新（差分履歴自動記録） |
+| チケット | `DELETE` | `/api/issues/{id}` | 必須 | チケット削除 |
+| チケット履歴 | `GET` | `/api/issues/{id}/journals` | 必須 | 変更履歴・コメント一覧取得 |
+| チケット履歴 | `POST` | `/api/issues/{id}/journals` | 必須 | コメント投稿 |
+| 関連チケット | `GET` | `/api/issues/{id}/relations` | 必須 | 関連チケット一覧取得 |
+| 関連チケット | `POST` | `/api/issues/{id}/relations` | 必須 | 関連チケット登録 |
+| 関連チケット | `DELETE` | `/api/issues/{id}/relations/{relationId}` | 必須 | 関連チケット削除 |
+| ウォッチャー | `GET` | `/api/issues/{id}/watchers` | 必須 | ウォッチャー一覧取得 |
+| ウォッチャー | `POST` | `/api/issues/{id}/watchers/{userId}` | 必須 | ウォッチャー追加 |
+| ウォッチャー | `DELETE` | `/api/issues/{id}/watchers/{userId}` | 必須 | ウォッチャー削除 |
+| 工数管理 | `GET` | `/api/time-entries` | 必須 | 工数記録検索（ページング） |
+| 工数管理 | `GET` | `/api/time-entries/summary` | 必須 | 工数合計・件数集計 |
+| 工数管理 | `POST` | `/api/time-entries` | 必須 | 工数記録登録 |
+| 工数管理 | `PUT` | `/api/time-entries/{id}` | 必須 | 工数記録更新 |
+| 工数管理 | `DELETE` | `/api/time-entries/{id}` | 必須 | 工数記録削除 |
+
+---
+
+## 3. 各 API 詳細
+
+### 3.1 ヘルスチェック
+
+#### `GET /api/health`
+バックエンドの稼働状態を返却します。
+
+**レスポンス例 (`200 OK`)**:
+```json
+{
+  "status": "UP",
+  "service": "prj-mgr-backend",
+  "timestamp": "2026-12-02T11:50:00+09:00"
+}
+```
+
+---
+
+### 3.2 認証 (`/api/auth`)
+
+#### `POST /api/auth/register`
+新規ユーザーを登録し、JWT アクセストークンを発行します。
+
+**リクエストボディ**:
+| フィールド | 型 | 必須 | 制約 |
+| :--- | :--- | :---: | :--- |
+| `username` | `string` | ○ | 3〜64文字 |
+| `email` | `string` | ○ | メール形式、最大255文字 |
+| `password` | `string` | ○ | 8〜128文字 |
+| `displayName` | `string` | ○ | 最大128文字 |
+| `language` | `string` | - | 最大16文字（未指定時は `"ja"`） |
+
+**レスポンス例 (`201 Created`)**:
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "tokenType": "Bearer",
+  "user": {
+    "id": 1,
+    "username": "alice",
+    "email": "alice@example.com",
+    "displayName": "Alice",
+    "language": "ja",
+    "admin": false,
+    "active": true,
+    "createdAt": "2026-12-02T11:50:00+09:00"
+  }
+}
+```
+
+#### `POST /api/auth/login`
+ユーザー名・パスワードで認証し、JWT アクセストークンを発行します。
+
+**リクエストボディ**:
+```json
+{
+  "username": "alice",
+  "password": "password123"
+}
+```
+
+**レスポンス (`200 OK`)**: `POST /api/auth/register` と同形式の `AuthResponse`。
+
+#### `GET /api/auth/me`
+認証済みユーザー自身の情報を返却します。
+
+**レスポンス (`200 OK`)**: `UserResponse` オブジェクト。
+
+---
+
+### 3.3 ユーザー・グループ (`/api/users`, `/api/groups`)
+
+- **`GET /api/users`**: 全ユーザーの一覧（`UserResponse[]`）を返却 (`200 OK`)。
+- **`GET /api/users/{id}`**: 指定 ID のユーザー（`UserResponse`）を返却 (`200 OK`)。
+- **`GET /api/groups`**: 全グループの一覧を返却 (`200 OK`)。
+- **`POST /api/groups`**: グループを作成 (`201 Created`)。
+  - リクエスト: `{ "name": "開発チーム", "description": "バックエンド担当" }`（`name` 必須）
+- **`POST /api/groups/{groupId}/members/{userId}`**: グループにユーザーを追加 (`204 No Content`)。
+
+---
+
+### 3.4 マスタデータ (`/api/masters`)
+
+#### `GET /api/masters`
+トラッカー・チケットステータス・優先度・ロールを表示順で一括返却します。
+
+**レスポンス例 (`200 OK`)**:
+```json
+{
+  "trackers": [
+    { "id": 1, "name": "Feature", "description": "新機能・機能追加", "displayOrder": 1 }
+  ],
+  "statuses": [
+    { "id": 1, "name": "新規", "closed": false, "displayOrder": 1 }
+  ],
+  "priorities": [
+    { "id": 2, "name": "通常", "defaultPriority": true, "displayOrder": 2 }
+  ],
+  "roles": [
+    {
+      "id": 1,
+      "name": "管理者",
+      "description": "プロジェクトの全権限を持つロール",
+      "permissions": ["PROJECT_MANAGE", "ISSUE_VIEW"],
+      "displayOrder": 1
+    }
+  ]
+}
+```
+
+---
+
+### 3.5 プロジェクト・メンバー・バージョン (`/api/projects`)
+
+#### `GET /api/projects` / `GET /api/projects/{id}`
+プロジェクト一覧（`ProjectResponse[]`）または詳細（`ProjectResponse`）を取得します。
+
+#### `POST /api/projects` / `PUT /api/projects/{id}`
+プロジェクトを作成（`201 Created`）または更新（`200 OK`）します。
+
+**リクエストボディ**:
+| フィールド | 型 | 必須 | 制約 |
+| :--- | :--- | :---: | :--- |
+| `parentId` | `number` | - | 親プロジェクトID |
+| `identifier` | `string` | ○ | `^[a-z0-9-]+$`、最大64文字、一意 |
+| `name` | `string` | ○ | 最大255文字 |
+| `description` | `string` | - | プロジェクト概要 |
+| `status` | `string` | - | 最大32文字（デフォルト `"ACTIVE"`） |
+| `publicProject` | `boolean` | - | 公開フラグ（デフォルト `true`） |
+
+#### `DELETE /api/projects/{id}`
+指定プロジェクトを削除します（`204 No Content`）。
+
+#### メンバー管理
+- **`GET /api/projects/{projectId}/members`**: メンバー一覧（`ProjectMemberResponse[]`）を取得 (`200 OK`)。
+- **`PUT /api/projects/{projectId}/members`**: メンバーの追加またはロール更新 (`200 OK`)。
+  - リクエスト: `{ "userId": 1, "roleIds": [1, 2] }`（`userId` 必須、`roleIds` 1件以上必須）
+- **`DELETE /api/projects/{projectId}/members/{userId}`**: メンバーを削除 (`204 No Content`)。
+
+#### バージョン管理
+- **`GET /api/projects/{projectId}/versions`**: バージョン一覧を取得 (`200 OK`)。
+- **`POST /api/projects/{projectId}/versions`**: バージョンを作成 (`201 Created`)。
+- **`PUT /api/projects/{projectId}/versions/{versionId}`**: バージョンを更新 (`200 OK`)。
+  - リクエスト: `{ "name": "v1.0.0", "description": "初回リリース", "dueDate": "2026-12-31", "status": "OPEN" }`（`name` 必須・最大128文字）
+
+---
+
+### 3.6 チケット・履歴・関連・ウォッチャー (`/api/issues`)
+
+#### `GET /api/issues`
+複数条件で絞り込み可能なチケット検索（ページング対応）です。
+
+**クエリパラメータ**:
+- `projectId`, `statusId`, `trackerId`, `priorityId`, `assigneeId`, `versionId`（すべて任意、`number`）
+- `keyword`（任意、`string`：題名・説明の部分一致検索）
+- `page`（デフォルト `0`）、`size`（デフォルト `20`）、`sort`（例: `updatedAt,desc`）
+
+**レスポンス (`200 OK`)**: Spring Data の `Page<IssueResponse>` JSON（`content`, `totalElements`, `totalPages`, `number`, `size` 等）。
+
+#### `GET /api/issues/{id}`
+指定チケットの詳細（`IssueResponse`）を返却します。
+
+#### `POST /api/issues` / `PUT /api/issues/{id}`
+チケットを作成（`201 Created`、作成者は認証ユーザー）または更新（`200 OK`）します。
+更新時は `subject` / `statusId` / `assigneeId` / `doneRatio` の変更差分と `notes` が自動的に `issue_journals` に記録されます。
+
+**リクエストボディ**:
+| フィールド | 型 | 必須 | 制約 |
+| :--- | :--- | :---: | :--- |
+| `projectId` | `number` | ○ | プロジェクトID |
+| `trackerId` | `number` | ○ | トラッカーID |
+| `statusId` | `number` | ○ | ステータスID |
+| `priorityId` | `number` | ○ | 優先度ID |
+| `parentId` | `number` | - | 親チケットID |
+| `versionId` | `number` | - | バージョンID |
+| `subject` | `string` | ○ | 題名（最大255文字） |
+| `description` | `string` | - | 説明 |
+| `assigneeId` | `number` | - | 担当者ユーザーID |
+| `startDate` | `string` | - | `YYYY-MM-DD` |
+| `dueDate` | `string` | - | `YYYY-MM-DD` |
+| `estimatedHours` | `number` | - | 予定工数 |
+| `doneRatio` | `number` | - | `0` 〜 `100` |
+| `notes` | `string` | - | 更新時のコメント |
+
+#### `DELETE /api/issues/{id}`
+チケットを削除します（`204 No Content`）。
+
+#### 履歴・コメント (`/api/issues/{id}/journals`)
+- **`GET /api/issues/{id}/journals`**: 変更履歴・コメント一覧（`IssueJournalResponse[]`、作成日時昇順）を取得 (`200 OK`)。
+- **`POST /api/issues/{id}/journals`**: コメントを投稿 (`201 Created`)。
+  - リクエスト: `{ "notes": "調査を開始しました" }`（`notes` 必須）
+
+#### 関連チケット (`/api/issues/{id}/relations`)
+- **`GET /api/issues/{id}/relations`**: 関連チケット一覧（`IssueRelationResponse[]`）を取得 (`200 OK`)。
+- **`POST /api/issues/{id}/relations`**: 関連チケットを追加 (`201 Created`)。
+  - リクエスト: `{ "issueToId": 2, "relationType": "blocks" }`（両方必須）
+- **`DELETE /api/issues/{id}/relations/{relationId}`**: 関連チケットを削除 (`204 No Content`)。
+
+#### ウォッチャー (`/api/issues/{id}/watchers`)
+- **`GET /api/issues/{id}/watchers`**: ウォッチャー一覧（`IssueWatcherResponse[]`）を取得 (`200 OK`)。
+- **`POST /api/issues/{id}/watchers/{userId}`**: ウォッチャーを追加 (`201 Created`)。
+- **`DELETE /api/issues/{id}/watchers/{userId}`**: ウォッチャーを削除 (`204 No Content`)。
+
+---
+
+### 3.7 工数管理 (`/api/time-entries`)
+
+#### `GET /api/time-entries`
+工数記録の条件検索（ページング対応、`Page<TimeEntryResponse>`）です。
+
+**クエリパラメータ**:
+- `projectId`, `issueId`, `userId`（任意、`number`）
+- `from`, `to`（任意、`YYYY-MM-DD`：作業日の範囲指定）
+- `page`, `size`, `sort`
+
+#### `GET /api/time-entries/summary`
+上記と同じ絞り込み条件で、合計作業時間と件数を集計して返却します。
+
+**レスポンス例 (`200 OK`)**:
+```json
+{
+  "totalHours": 12.50,
+  "entryCount": 5
+}
+```
+
+#### `POST /api/time-entries` / `PUT /api/time-entries/{id}`
+工数記録を登録（`201 Created`、作業者は認証ユーザー）または更新（`200 OK`）します。
+
+**リクエストボディ**:
+| フィールド | 型 | 必須 | 制約 |
+| :--- | :--- | :---: | :--- |
+| `projectId` | `number` | ○ | プロジェクトID |
+| `issueId` | `number` | - | チケットID |
+| `activityName` | `string` | ○ | 作業分類（最大64文字） |
+| `spentOn` | `string` | ○ | 作業日（`YYYY-MM-DD`） |
+| `hours` | `number` | ○ | `0.0` 以上 |
+| `comments` | `string` | - | 作業メモ（最大512文字） |
+
+#### `DELETE /api/time-entries/{id}`
+工数記録を削除します（`204 No Content`）。
