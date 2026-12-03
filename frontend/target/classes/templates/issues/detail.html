@@ -36,8 +36,13 @@
           <tr>
             <th>優先度</th>
             <td th:text="${issue.priorityName}">通常</td>
-            <th>担当者</th>
-            <td th:text="${issue.assigneeName != null} ? ${issue.assigneeName} : '未割り当て'">-</td>
+            <th>担当者 / グループ</th>
+            <td>
+              <span th:if="${issue.assigneeName != null}" th:text="${issue.assigneeName}">User</span>
+              <span th:if="${issue.assigneeName != null && issue.assigneeGroupName != null}"> / </span>
+              <span class="badge" th:if="${issue.assigneeGroupName != null}" th:text="${issue.assigneeGroupName}">Group</span>
+              <span th:if="${issue.assigneeName == null && issue.assigneeGroupName == null}">未割り当て</span>
+            </td>
           </tr>
           <tr>
             <th>開始日 / 期日</th>

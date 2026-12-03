@@ -3,7 +3,7 @@ src\main\java\org\parfait\prjmgr\backend\BackendApplication.java 2026-12-02T08:5
 src\main\java\org\parfait\prjmgr\backend\config\HttpLoggingFilter.java 2026-12-02T08:56:11.384282300Z
 src\main\java\org\parfait\prjmgr\backend\controller\AuthController.java 2026-12-02T08:53:12.523040500Z
 src\main\java\org\parfait\prjmgr\backend\controller\HealthController.java 2026-12-02T01:52:22.611991Z
-src\main\java\org\parfait\prjmgr\backend\controller\IssueController.java 2026-12-02T08:53:19.484842800Z
+src\main\java\org\parfait\prjmgr\backend\controller\IssueController.java 2026-12-02T09:04:26.919800600Z
 src\main\java\org\parfait\prjmgr\backend\controller\MasterController.java 2026-12-02T08:53:13.962795100Z
 src\main\java\org\parfait\prjmgr\backend\controller\ProjectController.java 2026-12-02T08:53:17.901631100Z
 src\main\java\org\parfait\prjmgr\backend\controller\TimeEntryController.java 2026-12-02T08:53:16.694323400Z
@@ -13,8 +13,8 @@ src\main\java\org\parfait\prjmgr\backend\dto\IssueJournalRequest.java 2026-12-02
 src\main\java\org\parfait\prjmgr\backend\dto\IssueJournalResponse.java 2026-12-02T08:54:34.708272Z
 src\main\java\org\parfait\prjmgr\backend\dto\IssueRelationRequest.java 2026-12-02T02:42:10.033095500Z
 src\main\java\org\parfait\prjmgr\backend\dto\IssueRelationResponse.java 2026-12-02T08:54:35.679756800Z
-src\main\java\org\parfait\prjmgr\backend\dto\IssueRequest.java 2026-12-02T02:42:10.172246300Z
-src\main\java\org\parfait\prjmgr\backend\dto\IssueResponse.java 2026-12-02T08:54:37.129731200Z
+src\main\java\org\parfait\prjmgr\backend\dto\IssueRequest.java 2026-12-02T09:04:08.979510800Z
+src\main\java\org\parfait\prjmgr\backend\dto\IssueResponse.java 2026-12-02T09:04:10.952442600Z
 src\main\java\org\parfait\prjmgr\backend\dto\IssueWatcherResponse.java 2026-12-02T08:54:38.586961600Z
 src\main\java\org\parfait\prjmgr\backend\dto\LoginRequest.java 2026-12-02T02:42:10.543264900Z
 src\main\java\org\parfait\prjmgr\backend\dto\MasterResponse.java 2026-12-02T08:54:31.587402400Z
@@ -29,7 +29,7 @@ src\main\java\org\parfait\prjmgr\backend\dto\TimeSummaryResponse.java 2026-12-02
 src\main\java\org\parfait\prjmgr\backend\dto\UserResponse.java 2026-12-02T08:54:46.088070900Z
 src\main\java\org\parfait\prjmgr\backend\dto\VersionRequest.java 2026-12-02T02:42:11.254059600Z
 src\main\java\org\parfait\prjmgr\backend\dto\VersionResponse.java 2026-12-02T08:54:46.991095600Z
-src\main\java\org\parfait\prjmgr\backend\entity\Issue.java 2026-12-02T08:53:53.763063500Z
+src\main\java\org\parfait\prjmgr\backend\entity\Issue.java 2026-12-02T09:04:07.957130400Z
 src\main\java\org\parfait\prjmgr\backend\entity\IssueJournal.java 2026-12-02T08:53:54.860687500Z
 src\main\java\org\parfait\prjmgr\backend\entity\IssueRelation.java 2026-12-02T08:53:56.017747400Z
 src\main\java\org\parfait\prjmgr\backend\entity\IssueStatus.java 2026-12-02T02:42:11.673365800Z
@@ -72,11 +72,11 @@ src\main\java\org\parfait\prjmgr\backend\security\SecurityConfig.java 2026-12-02
 src\main\java\org\parfait\prjmgr\backend\security\UserPrincipal.java 2026-12-02T08:53:22.549030900Z
 src\main\java\org\parfait\prjmgr\backend\service\AuthorizationService.java 2026-12-02T08:53:02.760593800Z
 src\main\java\org\parfait\prjmgr\backend\service\AuthService.java 2026-12-02T08:53:04.034780600Z
-src\main\java\org\parfait\prjmgr\backend\service\IssueService.java 2026-12-02T08:53:56.697300900Z
+src\main\java\org\parfait\prjmgr\backend\service\IssueService.java 2026-12-02T09:07:26.670264700Z
 src\main\java\org\parfait\prjmgr\backend\service\MasterService.java 2026-12-02T02:42:14.372971700Z
 src\main\java\org\parfait\prjmgr\backend\service\ProjectService.java 2026-12-02T08:53:55.809238400Z
 src\main\java\org\parfait\prjmgr\backend\service\TimeEntryService.java 2026-12-02T08:53:06.750201500Z
 src\main\java\org\parfait\prjmgr\backend\service\UserService.java 2026-12-02T08:53:05.419527800Z
-src\test\java\org\parfait\prjmgr\backend\BackendApiIntegrationTest.java 2026-12-02T02:42:14.784363700Z
+src\test\java\org\parfait\prjmgr\backend\BackendApiIntegrationTest.java 2026-12-02T09:05:10.645465500Z
 src\test\java\org\parfait\prjmgr\backend\controller\HealthControllerTest.java 2026-12-02T02:47:40.296510500Z
 src\test\java\org\parfait\prjmgr\backend\security\SecurityTest.java 2026-12-02T05:05:09.098369Z

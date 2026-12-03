@@ -1,18 +1,18 @@
 uxxspc6RfoXNIQ8+74k795OMgl2UBCq9YE9bCAZSPgs=
-src\main\java\org\parfait\prjmgr\frontend\client\BackendApiClient.java 2026-12-02T08:55:02.725647700Z
+src\main\java\org\parfait\prjmgr\frontend\client\BackendApiClient.java 2026-12-02T09:05:34.989340700Z
 src\main\java\org\parfait\prjmgr\frontend\client\BackendApiException.java 2026-12-02T08:52:59.648254100Z
 src\main\java\org\parfait\prjmgr\frontend\client\RestClientLoggingInterceptor.java 2026-12-02T08:53:00.901956200Z
 src\main\java\org\parfait\prjmgr\frontend\config\FrontendSecurityConfig.java 2026-12-02T08:53:02.012203900Z
 src\main\java\org\parfait\prjmgr\frontend\controller\AuthController.java 2026-12-02T08:53:41.003967Z
 src\main\java\org\parfait\prjmgr\frontend\controller\HomeController.java 2026-12-02T08:53:39.789921300Z
-src\main\java\org\parfait\prjmgr\frontend\controller\IssueController.java 2026-12-02T08:54:21.295999100Z
+src\main\java\org\parfait\prjmgr\frontend\controller\IssueController.java 2026-12-02T09:05:51.127131400Z
 src\main\java\org\parfait\prjmgr\frontend\controller\ProjectController.java 2026-12-02T08:53:42.760711800Z
 src\main\java\org\parfait\prjmgr\frontend\controller\TimeEntryController.java 2026-12-02T08:53:41.728348900Z
-src\main\java\org\parfait\prjmgr\frontend\dto\ApiDtos.java 2026-12-02T08:54:23.347614Z
+src\main\java\org\parfait\prjmgr\frontend\dto\ApiDtos.java 2026-12-02T09:06:01.889923700Z
 src\main\java\org\parfait\prjmgr\frontend\FrontendApplication.java 2026-12-02T08:52:58.323682500Z
 src\main\java\org\parfait\prjmgr\frontend\web\FrontendExceptionHandler.java 2026-12-02T08:53:05.260169Z
 src\main\java\org\parfait\prjmgr\frontend\web\SessionAuthHelper.java 2026-12-02T08:53:04.548226300Z
 src\main\java\org\parfait\prjmgr\frontend\web\UnauthorizedSessionException.java 2026-12-02T08:53:03.199938900Z
-src\test\java\org\parfait\prjmgr\frontend\controller\FrontendControllersTest.java 2026-12-02T06:18:28.230214800Z
+src\test\java\org\parfait\prjmgr\frontend\controller\FrontendControllersTest.java 2026-12-02T09:08:30.399478100Z
 src\test\java\org\parfait\prjmgr\frontend\controller\HomeControllerTest.java 2026-12-02T05:08:32.903895600Z
 src\test\java\org\parfait\prjmgr\frontend\security\FrontendSecurityTest.java 2026-12-02T05:22:34.324101400Z

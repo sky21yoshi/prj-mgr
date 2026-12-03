@@ -1,9 +1,9 @@
-#Wed Dec 02 17:56:48 GMT+09:00 2026
+#Wed Dec 02 18:08:15 GMT+09:00 2026
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\BackendApplication.java=1796201572305
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\config\\HttpLoggingFilter.java=1796201771384
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\controller\\AuthController.java=1796201592523
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\controller\\HealthController.java=1796176342611
-C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\controller\\IssueController.java=1796201599484
+C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\controller\\IssueController.java=1796202266919
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\controller\\MasterController.java=1796201593962
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\controller\\ProjectController.java=1796201597901
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\controller\\TimeEntryController.java=1796201596694
@@ -13,8 +13,8 @@ C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\dt
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\dto\\IssueJournalResponse.java=1796201674708
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\dto\\IssueRelationRequest.java=1796179330033
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\dto\\IssueRelationResponse.java=1796201675679
-C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\dto\\IssueRequest.java=1796179330172
-C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\dto\\IssueResponse.java=1796201677129
+C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\dto\\IssueRequest.java=1796202248979
+C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\dto\\IssueResponse.java=1796202250952
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\dto\\IssueWatcherResponse.java=1796201678586
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\dto\\LoginRequest.java=1796179330543
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\dto\\MasterResponse.java=1796201671587
@@ -29,7 +29,7 @@ C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\dt
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\dto\\UserResponse.java=1796201686088
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\dto\\VersionRequest.java=1796179331254
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\dto\\VersionResponse.java=1796201686991
-C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\entity\\Issue.java=1796201633763
+C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\entity\\Issue.java=1796202247957
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\entity\\IssueJournal.java=1796201634860
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\entity\\IssueRelation.java=1796201636017
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\entity\\IssueStatus.java=1796179331673
@@ -72,7 +72,7 @@ C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\se
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\security\\UserPrincipal.java=1796201602549
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\service\\AuthService.java=1796201584034
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\service\\AuthorizationService.java=1796201582760
-C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\service\\IssueService.java=1796201636697
+C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\service\\IssueService.java=1796202446670
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\service\\MasterService.java=1796179334372
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\service\\ProjectService.java=1796201635809
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\service\\TimeEntryService.java=1796201586750

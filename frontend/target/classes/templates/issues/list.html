@@ -80,7 +80,12 @@
             <td><span class="badge" th:text="${i.statusName}">新規</span></td>
             <td th:text="${i.priorityName}">通常</td>
             <td><a th:href="@{/issues/{id}(id=${i.id})}" th:text="${i.subject}">Subject</a></td>
-            <td th:text="${i.assigneeName != null} ? ${i.assigneeName} : '-'">-</td>
+            <td>
+              <span th:if="${i.assigneeName != null}" th:text="${i.assigneeName}">User</span>
+              <span th:if="${i.assigneeName != null && i.assigneeGroupName != null}"> / </span>
+              <span class="badge" th:if="${i.assigneeGroupName != null}" th:text="${i.assigneeGroupName}">Group</span>
+              <span th:if="${i.assigneeName == null && i.assigneeGroupName == null}">-</span>
+            </td>
             <td th:text="${i.dueDate != null} ? ${i.dueDate} : '-'">-</td>
             <td th:text="${i.doneRatio} + '%'">0%</td>
           </tr>
