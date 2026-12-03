@@ -56,7 +56,7 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(BadCredentialsException.class)
   public ResponseEntity<ErrorResponse> handleBadCredentials(BadCredentialsException ex) {
     // ユーザーの存在有無を推測されないよう、ユーザー名・パスワードどちらの誤りでも同一メッセージを返す
-    return build(HttpStatus.UNAUTHORIZED, "ユーザー名またはパスワードが正しくありません", List.of());
+    return build(HttpStatus.UNAUTHORIZED, "ユーザー名またはパスワードが違います。", List.of());
   }
 
   /**

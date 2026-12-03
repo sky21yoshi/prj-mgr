@@ -26,7 +26,7 @@ description: "認証失敗時エラーメッセージ文言修正の実装タス
 
 **Purpose**: 既存ビルド・テストベースラインの確認
 
-- [ ] T001 既存のバックエンド・フロントエンドビルドおよびテストベースラインを確認する（`backend/pom.xml`, `frontend/pom.xml`）
+- [X] T001 既存のバックエンド・フロントエンドビルドおよびテストベースラインを確認する（`backend/pom.xml`, `frontend/pom.xml`）
 
 ---
 
@@ -34,7 +34,7 @@ description: "認証失敗時エラーメッセージ文言修正の実装タス
 
 **Purpose**: 例外ハンドラとフロントエンドのメッセージ伝播経路が契約どおりであることを確認する
 
-- [ ] T002 `GlobalExceptionHandler#handleBadCredentials` 以外に旧文言（「正しくありません」）の重複定義がなく、`AuthController#login` がバックエンドのエラーメッセージをそのまま画面へ渡す構造であることを確認する（`backend/src/main/java/org/parfait/prjmgr/backend/exception/GlobalExceptionHandler.java`, `frontend/src/main/java/org/parfait/prjmgr/frontend/controller/AuthController.java`）
+- [X] T002 `GlobalExceptionHandler#handleBadCredentials` 以外に旧文言（「正しくありません」）の重複定義がなく、`AuthController#login` がバックエンドのエラーメッセージをそのまま画面へ渡す構造であることを確認する（`backend/src/main/java/org/parfait/prjmgr/backend/exception/GlobalExceptionHandler.java`, `frontend/src/main/java/org/parfait/prjmgr/frontend/controller/AuthController.java`）
 
 **Checkpoint**: 変更対象が `GlobalExceptionHandler#handleBadCredentials` の 1 箇所のみであることを確定
 
@@ -48,12 +48,12 @@ description: "認証失敗時エラーメッセージ文言修正の実装タス
 
 ### Tests for User Story 1
 
-- [ ] T003 [P] [US1] 登録済みユーザーの誤パスワード時および未登録ユーザー名時の双方で `POST /api/auth/login` が `401` と `$.message == "ユーザー名またはパスワードが違います。"` を返すことを検証するテストを追加する（`backend/src/test/java/org/parfait/prjmgr/backend/security/SecurityTest.java`）
-- [ ] T004 [P] [US1] `POST /login` でバックエンドから `401`（`"ユーザー名またはパスワードが違います。"`）が返却された際、`auth/login` を再描画し `errorMessage` 属性に同メッセージが設定されることを検証するテストを追加する（`frontend/src/test/java/org/parfait/prjmgr/frontend/controller/FrontendControllersTest.java`）
+- [X] T003 [P] [US1] 登録済みユーザーの誤パスワード時および未登録ユーザー名時の双方で `POST /api/auth/login` が `401` と `$.message == "ユーザー名またはパスワードが違います。"` を返すことを検証するテストを追加する（`backend/src/test/java/org/parfait/prjmgr/backend/security/SecurityTest.java`）
+- [X] T004 [P] [US1] `POST /login` でバックエンドから `401`（`"ユーザー名またはパスワードが違います。"`）が返却された際、`auth/login` を再描画し `errorMessage` 属性に同メッセージが設定されることを検証するテストを追加する（`frontend/src/test/java/org/parfait/prjmgr/frontend/controller/FrontendControllersTest.java`）
 
 ### Implementation for User Story 1
 
-- [ ] T005 [US1] `GlobalExceptionHandler#handleBadCredentials` の返却メッセージを `"ユーザー名またはパスワードが違います。"` へ修正する（`backend/src/main/java/org/parfait/prjmgr/backend/exception/GlobalExceptionHandler.java`）
+- [X] T005 [US1] `GlobalExceptionHandler#handleBadCredentials` の返却メッセージを `"ユーザー名またはパスワードが違います。"` へ修正する（`backend/src/main/java/org/parfait/prjmgr/backend/exception/GlobalExceptionHandler.java`）
 
 **Checkpoint**: User Story 1 が単体で動作・テスト可能な状態
 
@@ -63,8 +63,8 @@ description: "認証失敗時エラーメッセージ文言修正の実装タス
 
 **Purpose**: 関連ドキュメントの同期確認と憲法準拠の全自動チェック実行
 
-- [ ] T006 [P] `docs/` 配下の設計ドキュメントに旧文言の記載がないか確認し、必要があれば同期更新する（`docs/03_interface.md`）
-- [ ] T007 `specs/002-fix-login-error-message/quickstart.md` に従い `mvn -f backend/pom.xml spotless:apply test checkstyle:check spotless:check` および `mvn -f frontend/pom.xml spotless:apply test checkstyle:check spotless:check` を実行し、全テスト成功・Checkstyle 違反 0 件・Spotless クリーンを確認する（`backend/pom.xml`, `frontend/pom.xml`）
+- [X] T006 [P] `docs/` 配下の設計ドキュメントに旧文言の記載がないか確認し、必要があれば同期更新する（`docs/03_interface.md`）
+- [X] T007 `specs/002-fix-login-error-message/quickstart.md` に従い `mvn -f backend/pom.xml spotless:apply test checkstyle:check spotless:check` および `mvn -f frontend/pom.xml spotless:apply test checkstyle:check spotless:check` を実行し、全テスト成功・Checkstyle 違反 0 件・Spotless クリーンを確認する（`backend/pom.xml`, `frontend/pom.xml`）
 
 ---
 

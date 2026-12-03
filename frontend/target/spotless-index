@@ -13,6 +13,6 @@ src\main\java\org\parfait\prjmgr\frontend\FrontendApplication.java 2026-12-02T08
 src\main\java\org\parfait\prjmgr\frontend\web\FrontendExceptionHandler.java 2026-12-02T08:53:05.260169Z
 src\main\java\org\parfait\prjmgr\frontend\web\SessionAuthHelper.java 2026-12-02T08:53:04.548226300Z
 src\main\java\org\parfait\prjmgr\frontend\web\UnauthorizedSessionException.java 2026-12-02T08:53:03.199938900Z
-src\test\java\org\parfait\prjmgr\frontend\controller\FrontendControllersTest.java 2026-12-03T04:12:07.804477700Z
+src\test\java\org\parfait\prjmgr\frontend\controller\FrontendControllersTest.java 2026-12-03T05:36:51.926687200Z
 src\test\java\org\parfait\prjmgr\frontend\controller\HomeControllerTest.java 2026-12-02T05:08:32.903895600Z
 src\test\java\org\parfait\prjmgr\frontend\security\FrontendSecurityTest.java 2026-12-02T05:22:34.324101400Z

@@ -294,4 +294,17 @@ class FrontendControllersTest {
         .andExpect(view().name("issues/list"))
         .andExpect(content().string(containsString("該当するチケットはありません。")));
   }
+
+  @Test
+  void loginFailureDisplaysUnifiedErrorMessageOnLoginView() throws Exception {
+    when(apiClient.login(any())).thenThrow(new BackendApiException(401, "ユーザー名またはパスワードが違います。"));
+
+    mockMvc
+        .perform(
+            post("/login").with(csrf()).param("username", "alice").param("password", "wrongpass"))
+        .andExpect(status().isOk())
+        .andExpect(view().name("auth/login"))
+        .andExpect(model().attribute("errorMessage", "ユーザー名またはパスワードが違います。"))
+        .andExpect(model().attribute("username", "alice"));
+  }
 }

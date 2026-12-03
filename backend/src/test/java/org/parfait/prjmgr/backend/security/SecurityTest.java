@@ -154,6 +154,33 @@ class SecurityTest {
   }
 
   @Test
+  void loginWithWrongPasswordOrUnknownUserReturnsUnifiedErrorMessage() throws Exception {
+    registerAndGetToken("loginerr1", "loginerr1@example.com");
+
+    String wrongPasswordBody =
+        objectMapper.writeValueAsString(
+            Map.of("username", "loginerr1", "password", "WrongPassword!"));
+    mockMvc
+        .perform(
+            post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(wrongPasswordBody))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.message").value("ユーザー名またはパスワードが違います。"));
+
+    String unknownUserBody =
+        objectMapper.writeValueAsString(
+            Map.of("username", "unknown-user-xyz", "password", "Password123!"));
+    mockMvc
+        .perform(
+            post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(unknownUserBody))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.message").value("ユーザー名またはパスワードが違います。"));
+  }
+
+  @Test
   void nonMemberAndUnauthorizedRolesAreForbiddenFromIdorAccess() throws Exception {
     ensureMastersExist();
     long trackerId = trackerRepository.findAllByOrderByDisplayOrderAsc().get(0).getId();
