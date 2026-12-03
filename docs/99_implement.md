@@ -1,0 +1,89 @@
+# 実装状況一覧
+
+対象仕様: `docs/01_overview.md`  
+確認日: 2026-12-03
+
+## サマリー
+
+| 状況 | 件数 | 概要 |
+| :--- | :---: | :--- |
+| 実装済み | 5 | チケット基本機能・親子/関連、工数記録、ロール権限制御、チケットテンプレート |
+| 一部実装 | 8 | フィルタ、ロードマップ（バージョンのみ）、工数集計、REST API、検索、プロジェクト管理、グループ、マイページ |
+| 未実装 | 14 | ガントチャート、カレンダー、工数代理入力/CSV、情報共有全般（Wiki等）、外部連携全般、カスタムフィールド、拡張ボード等 |
+
+---
+
+## 機能別の実装状況
+
+### 1. チケット管理・進捗可視化
+
+| 機能 | 状況 | 実装済み内容 | 未実装・不足点 | 主な関連ファイル |
+| :--- | :--- | :--- | :--- | :--- |
+| **チケット作成・編集・履歴管理** | **実装済み** | トラッカー、ステータス、優先度、担当者（ユーザー／グループ）、開始日、期日、予定工数、進捗率、ウォッチャー、変更履歴・コメント（`issue_journals`） | — | `backend/.../entity/Issue.java`<br>`backend/.../controller/IssueController.java`<br>`frontend/.../templates/issues/detail.html` |
+| **親子チケット・関連チケット** | **実装済み** | 親子階層（`parent_id`）、親チケット番号入力時の題名プレビュー表示（`/issues/{id}/summary`）、関連チケットの追加・削除 | — | `frontend/.../templates/issues/form.html`<br>`frontend/.../templates/issues/bulk-form.html`<br>`backend/.../controller/IssueController.java` |
+| **フィルタ・一括編集・インポート／エクスポート** | **一部実装** | 複数条件での絞り込み（プロジェクト、ステータス、トラッカー、優先度、担当者、担当グループ、未設定、バージョン、キーワード） | チェックボックス選択による一括編集、CSV インポート／エクスポート | `backend/.../controller/IssueController.java`<br>`frontend/.../templates/issues/list.html` |
+| **ガントチャート** | **未実装** | — | 工程表の自動描画機能全般 | — |
+| **カレンダー** | **未実装** | — | カレンダー形式での一覧表示全般 | — |
+| **ロードマップ** | **一部実装** | バージョン（マイルストーン）の登録・一覧表示（API では更新も可） | バージョンごとのチケット達成状況・進捗率を集計表示するロードマップ画面 | `backend/.../controller/ProjectController.java`<br>`frontend/.../templates/projects/detail.html` |
+
+---
+
+### 2. 工数管理（時間管理）
+
+| 機能 | 状況 | 実装済み内容 | 未実装・不足点 | 主な関連ファイル |
+| :--- | :--- | :--- | :--- | :--- |
+| **作業時間（工数）の記録** | **実装済み** | プロジェクト・チケット・作業分類名・作業日・作業時間・コメントの記録、一覧表示、削除（API では更新も可） | — | `backend/.../controller/TimeEntryController.java`<br>`frontend/.../controller/TimeEntryController.java`<br>`frontend/.../templates/time-entries/list.html` |
+| **集計・レポート** | **一部実装** | プロジェクト・期間（API ではチケット・ユーザーも）条件での件数・合計時間集計（`GET /api/time-entries/summary`） | トラッカー単位の集計、予定工数と実績工数の比較レポート | `backend/.../service/TimeEntryService.java`<br>`frontend/.../templates/time-entries/list.html` |
+| **代理入力・CSVインポート** | **未実装** | — | 他ユーザー分の代理入力（`TimeEntryRequest` にユーザー指定なし）、CSV インポート | `backend/.../dto/TimeEntryRequest.java` |
+
+---
+
+### 3. 情報共有・ドキュメント管理
+
+| 機能 | 状況 | 実装済み内容 | 未実装・不足点 | 主な関連ファイル |
+| :--- | :--- | :--- | :--- | :--- |
+| **Wiki** | **未実装** | — | ページ作成・共同編集・履歴・差分・エクスポート全般 | — |
+| **ニュース** | **未実装** | — | お知らせ掲載・コメント機能全般 | — |
+| **フォーラム（掲示板）** | **未実装** | — | トピック・スレッド議論機能全般 | — |
+| **ファイル管理・添付ファイル** | **未実装** | — | ファイル共有、チケット／Wiki への添付・プレビュー全般 | — |
+| **活動（アクティビティ）** | **未実装** | — | プロジェクト内の更新履歴タイムライン表示全般 | — |
+
+---
+
+### 4. 開発・外部連携・通知・自動化
+
+| 機能 | 状況 | 実装済み内容 | 未実装・不足点 | 主な関連ファイル |
+| :--- | :--- | :--- | :--- | :--- |
+| **リポジトリ連携** | **未実装** | — | Git / SVN / Mercurial 連携、コミット参照・チケット紐付け全般 | — |
+| **メール通知・メール受信** | **未実装** | — | メール送信通知、受信メールからのチケット作成・更新全般 | — |
+| **REST API・Webhooks** | **一部実装** | JWT 認証付きの REST API（認証、ユーザー／グループ、プロジェクト、チケット、工数、テンプレート、マスタ） | イベント駆動の Webhooks | `backend/.../controller/*.java` |
+| **全文検索・Atomフィード** | **一部実装** | チケット一覧の `keyword` 検索 | 複数機能をまたぐ横断全文検索、Atom フィード配信 | `backend/.../service/IssueService.java` |
+
+---
+
+### 5. プロジェクト・ユーザー・権限・カスタマイズ管理
+
+| 機能 | 状況 | 実装済み内容 | 未実装・不足点 | 主な関連ファイル |
+| :--- | :--- | :--- | :--- | :--- |
+| **プロジェクト管理** | **一部実装** | 複数プロジェクト作成・編集・削除、親子プロジェクト構造（`parent_id`）、ステータス管理（`ACTIVE` / `ARCHIVED` / `CLOSED`） | テンプレート的なプロジェクトコピー機能 | `backend/.../entity/Project.java`<br>`backend/.../service/ProjectService.java`<br>`frontend/.../templates/projects/form.html` |
+| **ロール（役割）とアクセス制御** | **実装済み** | `roles` の権限識別子と `project_members` に基づくプロジェクト単位のアクセス制御、システム管理者判定 | （補足）ロール自体の管理画面はなく DB 初期データ定義ベース | `backend/.../service/AuthorizationService.java`<br>`backend/.../entity/Role.java` |
+| **グループ・認証連携・多言語対応** | **一部実装** | グループ作成・メンバー追加 API（`UserController`）、チケットの担当グループ指定・絞り込み | Frontend のグループ管理画面、LDAP／外部認証連携、多言語対応（i18n） | `backend/.../controller/UserController.java`<br>`backend/.../entity/UserGroup.java` |
+| **カスタムフィールド** | **未実装** | — | 独自項目の定義・保持・画面表示全般 | — |
+| **マイページ** | **一部実装** | トップページに「プロジェクト一覧」「最近のチケット」を表示する簡易ダッシュボード | 担当チケット・ウォッチ中チケット・最近の活動の表示、レイアウトのカスタマイズ | `frontend/.../controller/HomeController.java`<br>`frontend/.../templates/index.html` |
+
+---
+
+### 6. プラグインによる拡張（標準外の代表的機能）
+
+| 機能 | 状況 | 実装済み内容 | 未実装・不足点 | 主な関連ファイル |
+| :--- | :--- | :--- | :--- | :--- |
+| **カンバン／スクラムボード・バーンダウンチャート** | **未実装** | — | ボード表示、スプリント管理、バーンダウンチャート全般 | — |
+| **チケットテンプレート** | **実装済み** | テンプレートの CRUD およびテンプレートからの複数チケット一括起票（親チケット紐付け・プレビュー対応） | — | `backend/.../controller/IssueTemplateController.java`<br>`frontend/.../controller/IssueTemplateController.java`<br>`frontend/.../templates/issues/bulk-form.html` |
+| **チャット連携** | **未実装** | — | Slack / Teams / Google Chat / Chatwork 等への通知連携全般 | — |
+| **高度なレポート・分析** | **未実装** | — | EVM、コスト管理、リソース配分、カスタムダッシュボード全般 | — |
+
+---
+
+## 補足（`01_overview.md` 記載外の実装済み機能）
+
+- **管理者によるパスワード初期化**: システム管理者向けのユーザー一覧画面から対象ユーザーのパスワードを初期化する機能が実装済み（`frontend/.../controller/AdminUserController.java`, `backend/.../controller/UserController.java`）。

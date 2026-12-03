@@ -107,9 +107,11 @@ Authorization: Bearer <accessToken>
 ### 3.1 ヘルスチェック
 
 #### `GET /api/health`
+
 バックエンドの稼働状態を返却します。
 
 **レスポンス例 (`200 OK`)**:
+
 ```json
 {
   "status": "UP",
@@ -123,9 +125,11 @@ Authorization: Bearer <accessToken>
 ### 3.2 認証 (`/api/auth`)
 
 #### `POST /api/auth/register`
+
 新規ユーザーを登録し、JWT アクセストークンを発行します。
 
 **リクエストボディ**:
+
 | フィールド | 型 | 必須 | 制約 |
 | :--- | :--- | :---: | :--- |
 | `username` | `string` | ○ | 3〜64文字 |
@@ -135,6 +139,7 @@ Authorization: Bearer <accessToken>
 | `language` | `string` | - | 最大16文字（未指定時は `"ja"`） |
 
 **レスポンス例 (`201 Created`)**:
+
 ```json
 {
   "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
@@ -153,9 +158,11 @@ Authorization: Bearer <accessToken>
 ```
 
 #### `POST /api/auth/login`
+
 ユーザー名・パスワードで認証し、JWT アクセストークンを発行します。
 
 **リクエストボディ**:
+
 ```json
 {
   "username": "alice",
@@ -166,6 +173,7 @@ Authorization: Bearer <accessToken>
 **レスポンス (`200 OK`)**: `POST /api/auth/register` と同形式の `AuthResponse`。
 
 #### `GET /api/auth/me`
+
 認証済みユーザー自身の情報を返却します。
 
 **レスポンス (`200 OK`)**: `UserResponse` オブジェクト。
@@ -188,9 +196,11 @@ Authorization: Bearer <accessToken>
 ### 3.4 マスタデータ (`/api/masters`)
 
 #### `GET /api/masters`
+
 トラッカー・チケットステータス・優先度・ロールを表示順で一括返却します。
 
 **レスポンス例 (`200 OK`)**:
+
 ```json
 {
   "trackers": [
@@ -219,12 +229,15 @@ Authorization: Bearer <accessToken>
 ### 3.5 プロジェクト・メンバー・バージョン (`/api/projects`)
 
 #### `GET /api/projects` / `GET /api/projects/{id}`
+
 プロジェクト一覧（`ProjectResponse[]`）または詳細（`ProjectResponse`）を取得します。
 
 #### `POST /api/projects` / `PUT /api/projects/{id}`
+
 プロジェクトを作成（`201 Created`）または更新（`200 OK`）します。
 
 **リクエストボディ**:
+
 | フィールド | 型 | 必須 | 制約 |
 | :--- | :--- | :---: | :--- |
 | `parentId` | `number` | - | 親プロジェクトID |
@@ -235,15 +248,18 @@ Authorization: Bearer <accessToken>
 | `publicProject` | `boolean` | - | 公開フラグ（デフォルト `true`） |
 
 #### `DELETE /api/projects/{id}`
+
 指定プロジェクトを削除します（`204 No Content`）。
 
 #### メンバー管理
+
 - **`GET /api/projects/{projectId}/members`**: メンバー一覧（`ProjectMemberResponse[]`）を取得 (`200 OK`)。
 - **`PUT /api/projects/{projectId}/members`**: メンバーの追加またはロール更新 (`200 OK`)。
   - リクエスト: `{ "userId": 1, "roleIds": [1, 2] }`（`userId` 必須、`roleIds` 1件以上必須）
 - **`DELETE /api/projects/{projectId}/members/{userId}`**: メンバーを削除 (`204 No Content`)。
 
 #### バージョン管理
+
 - **`GET /api/projects/{projectId}/versions`**: バージョン一覧を取得 (`200 OK`)。
 - **`POST /api/projects/{projectId}/versions`**: バージョンを作成 (`201 Created`)。
 - **`PUT /api/projects/{projectId}/versions/{versionId}`**: バージョンを更新 (`200 OK`)。
@@ -254,9 +270,11 @@ Authorization: Bearer <accessToken>
 ### 3.6 チケット・履歴・関連・ウォッチャー (`/api/issues`)
 
 #### `GET /api/issues`
+
 複数条件で絞り込み可能なチケット検索（ページング対応）です。
 
 **クエリパラメータ**:
+
 - `projectId`, `statusId`, `trackerId`, `priorityId`, `assigneeId`, `assigneeGroupId`, `versionId`（すべて任意、`number`）
 - `unassignedGroup`（任意、`boolean`：`true` の場合は担当グループ未設定のチケットのみ抽出、`assigneeGroupId` より優先）
 - `keyword`（任意、`string`：題名・説明の部分一致検索）
@@ -265,13 +283,16 @@ Authorization: Bearer <accessToken>
 **レスポンス (`200 OK`)**: Spring Data の `Page<IssueResponse>` JSON（`content`, `totalElements`, `totalPages`, `number`, `size` 等）。
 
 #### `GET /api/issues/{id}`
+
 指定チケットの詳細（`IssueResponse`）を返却します。
 
 #### `POST /api/issues` / `PUT /api/issues/{id}`
+
 チケットを作成（`201 Created`、作成者は認証ユーザー）または更新（`200 OK`）します。
 更新時は `subject` / `statusId` / `assigneeId` / `doneRatio` の変更差分と `notes` が自動的に `issue_journals` に記録されます。
 
 **リクエストボディ**:
+
 | フィールド | 型 | 必須 | 制約 |
 | :--- | :--- | :---: | :--- |
 | `projectId` | `number` | ○ | プロジェクトID |
@@ -291,20 +312,24 @@ Authorization: Bearer <accessToken>
 | `notes` | `string` | - | 更新時のコメント |
 
 #### `DELETE /api/issues/{id}`
+
 チケットを削除します（`204 No Content`）。
 
 #### 履歴・コメント (`/api/issues/{id}/journals`)
+
 - **`GET /api/issues/{id}/journals`**: 変更履歴・コメント一覧（`IssueJournalResponse[]`、作成日時昇順）を取得 (`200 OK`)。
 - **`POST /api/issues/{id}/journals`**: コメントを投稿 (`201 Created`)。
   - リクエスト: `{ "notes": "調査を開始しました" }`（`notes` 必須）
 
 #### 関連チケット (`/api/issues/{id}/relations`)
+
 - **`GET /api/issues/{id}/relations`**: 関連チケット一覧（`IssueRelationResponse[]`）を取得 (`200 OK`)。
 - **`POST /api/issues/{id}/relations`**: 関連チケットを追加 (`201 Created`)。
   - リクエスト: `{ "issueToId": 2, "relationType": "blocks" }`（両方必須）
 - **`DELETE /api/issues/{id}/relations/{relationId}`**: 関連チケットを削除 (`204 No Content`)。
 
 #### ウォッチャー (`/api/issues/{id}/watchers`)
+
 - **`GET /api/issues/{id}/watchers`**: ウォッチャー一覧（`IssueWatcherResponse[]`）を取得 (`200 OK`)。
 - **`POST /api/issues/{id}/watchers/{userId}`**: ウォッチャーを追加 (`201 Created`)。
 - **`DELETE /api/issues/{id}/watchers/{userId}`**: ウォッチャーを削除 (`204 No Content`)。
@@ -314,17 +339,21 @@ Authorization: Bearer <accessToken>
 ### 3.7 工数管理 (`/api/time-entries`)
 
 #### `GET /api/time-entries`
+
 工数記録の条件検索（ページング対応、`Page<TimeEntryResponse>`）です。
 
 **クエリパラメータ**:
+
 - `projectId`, `issueId`, `userId`（任意、`number`）
 - `from`, `to`（任意、`YYYY-MM-DD`：作業日の範囲指定）
 - `page`, `size`, `sort`
 
 #### `GET /api/time-entries/summary`
+
 上記と同じ絞り込み条件で、合計作業時間と件数を集計して返却します。
 
 **レスポンス例 (`200 OK`)**:
+
 ```json
 {
   "totalHours": 12.50,
@@ -333,9 +362,11 @@ Authorization: Bearer <accessToken>
 ```
 
 #### `POST /api/time-entries` / `PUT /api/time-entries/{id}`
+
 工数記録を登録（`201 Created`、作業者は認証ユーザー）または更新（`200 OK`）します。
 
 **リクエストボディ**:
+
 | フィールド | 型 | 必須 | 制約 |
 | :--- | :--- | :---: | :--- |
 | `projectId` | `number` | ○ | プロジェクトID |
@@ -346,6 +377,7 @@ Authorization: Bearer <accessToken>
 | `comments` | `string` | - | 作業メモ（最大512文字） |
 
 #### `DELETE /api/time-entries/{id}`
+
 工数記録を削除します（`204 No Content`）。
 
 ---
