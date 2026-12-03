@@ -47,6 +47,7 @@ public class IssueController {
    * @param priorityId 優先度ID（任意）
    * @param assigneeId 担当者ユーザーID（任意）
    * @param assigneeGroupId 担当グループID（任意）
+   * @param unassignedGroup 担当グループ未設定のみ抽出する場合は true（任意）
    * @param versionId バージョンID（任意）
    * @param keyword 検索キーワード（任意）
    * @param pageable ページネーション情報
@@ -61,6 +62,7 @@ public class IssueController {
       @RequestParam(required = false) Long priorityId,
       @RequestParam(required = false) Long assigneeId,
       @RequestParam(required = false) Long assigneeGroupId,
+      @RequestParam(required = false) Boolean unassignedGroup,
       @RequestParam(required = false) Long versionId,
       @RequestParam(required = false) String keyword,
       @PageableDefault(size = 20) Pageable pageable,
@@ -73,6 +75,7 @@ public class IssueController {
             priorityId,
             assigneeId,
             assigneeGroupId,
+            unassignedGroup,
             versionId,
             keyword,
             principal.getId(),

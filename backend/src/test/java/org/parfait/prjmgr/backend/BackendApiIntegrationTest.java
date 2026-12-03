@@ -196,6 +196,131 @@ class BackendApiIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].notes").value("実装を完了しました"));
 
+    // 担当グループ未設定のチケットを追加作成し、グループ・未設定・複合検索を検証
+    String unassignedIssueBody =
+        objectMapper.writeValueAsString(
+            Map.of(
+                "projectId", projectId,
+                "trackerId", trackerId,
+                "statusId", statusNewId,
+                "priorityId", priorityId,
+                "subject", "未割当チケット",
+                "doneRatio", 0));
+    mockMvc
+        .perform(
+            post("/api/issues")
+                .header(HttpHeaders.AUTHORIZATION, bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(unassignedIssueBody))
+        .andExpect(status().isCreated());
+
+    mockMvc
+        .perform(
+            get("/api/issues")
+                .param("assigneeGroupId", String.valueOf(groupId))
+                .header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].subject").value("初期API実装（完了）"));
+
+    mockMvc
+        .perform(
+            get("/api/issues")
+                .param("unassignedGroup", "true")
+                .header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].subject").value("未割当チケット"));
+
+    mockMvc
+        .perform(
+            get("/api/issues")
+                .param("assigneeGroupId", String.valueOf(groupId))
+                .param("statusId", String.valueOf(statusNewId))
+                .header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0));
+
+    mockMvc
+        .perform(
+            get("/api/issues")
+                .param("assigneeGroupId", String.valueOf(groupId))
+                .param("statusId", String.valueOf(statusDoneId))
+                .header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].subject").value("初期API実装（完了）"));
+
+    // 非公開プロジェクトのチケットは非メンバーから担当グループ絞り込み時も見えないことを検証
+    String privateProjectBody =
+        objectMapper.writeValueAsString(
+            Map.of(
+                "identifier", "prj-secret",
+                "name", "Secret Project",
+                "publicProject", false));
+    MvcResult privateProjectResult =
+        mockMvc
+            .perform(
+                post("/api/projects")
+                    .header(HttpHeaders.AUTHORIZATION, bearer)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(privateProjectBody))
+            .andExpect(status().isCreated())
+            .andReturn();
+    long privateProjectId =
+        objectMapper
+            .readTree(privateProjectResult.getResponse().getContentAsString())
+            .get("id")
+            .asLong();
+
+    String privateIssueBody =
+        objectMapper.writeValueAsString(
+            Map.of(
+                "projectId", privateProjectId,
+                "trackerId", trackerId,
+                "statusId", statusNewId,
+                "priorityId", priorityId,
+                "assigneeGroupId", groupId,
+                "subject", "非公開グループチケット"));
+    mockMvc
+        .perform(
+            post("/api/issues")
+                .header(HttpHeaders.AUTHORIZATION, bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(privateIssueBody))
+        .andExpect(status().isCreated());
+
+    String bobRegisterBody =
+        objectMapper.writeValueAsString(
+            Map.of(
+                "username", "bob",
+                "email", "bob@example.com",
+                "password", "password123",
+                "displayName", "Bob"));
+    MvcResult bobResult =
+        mockMvc
+            .perform(
+                post("/api/auth/register")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(bobRegisterBody))
+            .andExpect(status().isCreated())
+            .andReturn();
+    String bobBearer =
+        "Bearer "
+            + objectMapper
+                .readTree(bobResult.getResponse().getContentAsString())
+                .get("accessToken")
+                .asText();
+
+    mockMvc
+        .perform(
+            get("/api/issues")
+                .param("projectId", String.valueOf(privateProjectId))
+                .param("assigneeGroupId", String.valueOf(groupId))
+                .header(HttpHeaders.AUTHORIZATION, bobBearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0));
+
     String timeBody =
         objectMapper.writeValueAsString(
             Map.of(

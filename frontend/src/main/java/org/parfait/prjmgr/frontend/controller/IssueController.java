@@ -3,12 +3,14 @@ package org.parfait.prjmgr.frontend.controller;
 import jakarta.servlet.http.HttpSession;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,6 +55,7 @@ public class IssueController {
    * @param statusId ステータス ID（任意）
    * @param trackerId トラッカー ID（任意）
    * @param priorityId 優先度 ID（任意）
+   * @param assigneeGroupId 担当グループ ID または "unassigned"（任意）
    * @param keyword 検索キーワード（任意）
    * @param page ページ番号（0 始まり）
    * @param session HTTP セッション
@@ -65,23 +68,55 @@ public class IssueController {
       @RequestParam(required = false) Long statusId,
       @RequestParam(required = false) Long trackerId,
       @RequestParam(required = false) Long priorityId,
+      @RequestParam(required = false) String assigneeGroupId,
       @RequestParam(required = false) String keyword,
       @RequestParam(defaultValue = "0") int page,
       HttpSession session,
       Model model) {
     String token = sessionAuthHelper.requireToken(session);
     MasterResponse masters = apiClient.getMasters(token);
+    Long groupIdFilter = null;
+    boolean unassignedGroup = false;
+    boolean invalidGroupFilter = false;
+    if (assigneeGroupId != null && !assigneeGroupId.isBlank()) {
+      String trimmed = assigneeGroupId.trim();
+      if ("unassigned".equals(trimmed)) {
+        unassignedGroup = true;
+      } else {
+        try {
+          groupIdFilter = Long.valueOf(trimmed);
+          if (groupIdFilter <= 0) {
+            invalidGroupFilter = true;
+          }
+        } catch (NumberFormatException ex) {
+          invalidGroupFilter = true;
+        }
+      }
+    }
+    PageDto<IssueDto> issuePage =
+        invalidGroupFilter
+            ? new PageDto<>(List.of(), page, 20, 0L, 0)
+            : apiClient.searchIssues(
+                token,
+                projectId,
+                statusId,
+                trackerId,
+                priorityId,
+                groupIdFilter,
+                unassignedGroup,
+                keyword,
+                page,
+                20);
     model.addAttribute("currentUser", sessionAuthHelper.getCurrentUser(session));
     model.addAttribute("projects", apiClient.listProjects(token));
+    model.addAttribute("groups", apiClient.listGroups(token));
     model.addAttribute("masters", masters);
-    model.addAttribute(
-        "issuePage",
-        apiClient.searchIssues(
-            token, projectId, statusId, trackerId, priorityId, keyword, page, 20));
+    model.addAttribute("issuePage", issuePage);
     model.addAttribute("projectId", projectId);
     model.addAttribute("statusId", statusId);
     model.addAttribute("trackerId", trackerId);
     model.addAttribute("priorityId", priorityId);
+    model.addAttribute("assigneeGroupId", assigneeGroupId);
     model.addAttribute("keyword", keyword);
     return "issues/list";
   }

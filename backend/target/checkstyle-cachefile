@@ -1,9 +1,9 @@
-#Wed Dec 02 18:08:15 GMT+09:00 2026
+#Thu Dec 03 13:12:58 GMT+09:00 2026
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\BackendApplication.java=1796201572305
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\config\\HttpLoggingFilter.java=1796201771384
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\controller\\AuthController.java=1796201592523
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\controller\\HealthController.java=1796176342611
-C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\controller\\IssueController.java=1796202266919
+C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\controller\\IssueController.java=1796270961543
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\controller\\MasterController.java=1796201593962
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\controller\\ProjectController.java=1796201597901
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\controller\\TimeEntryController.java=1796201596694
@@ -72,7 +72,7 @@ C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\se
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\security\\UserPrincipal.java=1796201602549
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\service\\AuthService.java=1796201584034
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\service\\AuthorizationService.java=1796201582760
-C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\service\\IssueService.java=1796202446670
+C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\service\\IssueService.java=1796270960022
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\service\\MasterService.java=1796179334372
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\service\\ProjectService.java=1796201635809
 C\:\\repos\\prj-mgr\\backend\\src\\main\\java\\org\\parfait\\prjmgr\\backend\\service\\TimeEntryService.java=1796201586750

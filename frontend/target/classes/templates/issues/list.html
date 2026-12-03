@@ -47,6 +47,15 @@
           </select>
         </div>
         <div class="form-group">
+          <label for="f-assignee-group">担当グループ</label>
+          <select id="f-assignee-group" name="assigneeGroupId" class="form-control">
+            <option value="">すべて</option>
+            <option value="unassigned" th:selected="${assigneeGroupId == 'unassigned'}">未設定</option>
+            <option th:each="g : ${groups}" th:value="${g.id}" th:text="${g.name}"
+                    th:selected="${assigneeGroupId != null && assigneeGroupId == g.id.toString()}"></option>
+          </select>
+        </div>
+        <div class="form-group">
           <label for="f-kw">キーワード</label>
           <input id="f-kw" name="keyword" type="text" class="form-control" th:value="${keyword}" placeholder="題名・説明">
         </div>
@@ -95,11 +104,11 @@
       <div class="pagination" th:if="${issuePage.totalPages > 1}">
         <a class="btn btn-sm"
            th:if="${issuePage.number > 0}"
-           th:href="@{/issues(projectId=${projectId}, statusId=${statusId}, trackerId=${trackerId}, priorityId=${priorityId}, keyword=${keyword}, page=${issuePage.number - 1})}">前へ</a>
+           th:href="@{/issues(projectId=${projectId}, statusId=${statusId}, trackerId=${trackerId}, priorityId=${priorityId}, assigneeGroupId=${assigneeGroupId}, keyword=${keyword}, page=${issuePage.number - 1})}">前へ</a>
         <span class="muted" th:text="'ページ ' + (${issuePage.number} + 1) + ' / ' + ${issuePage.totalPages}">1 / 1</span>
         <a class="btn btn-sm"
            th:if="${issuePage.number + 1 < issuePage.totalPages}"
-           th:href="@{/issues(projectId=${projectId}, statusId=${statusId}, trackerId=${trackerId}, priorityId=${priorityId}, keyword=${keyword}, page=${issuePage.number + 1})}">次へ</a>
+           th:href="@{/issues(projectId=${projectId}, statusId=${statusId}, trackerId=${trackerId}, priorityId=${priorityId}, assigneeGroupId=${assigneeGroupId}, keyword=${keyword}, page=${issuePage.number + 1})}">次へ</a>
       </div>
     </section>
   </main>

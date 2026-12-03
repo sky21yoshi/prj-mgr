@@ -1,11 +1,15 @@
 package org.parfait.prjmgr.frontend.controller;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -20,6 +24,7 @@ import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.AuthResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserGroupDto;
@@ -201,5 +206,92 @@ class FrontendControllersTest {
                 .param("subject", "子チケット"))
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/issues/11"));
+  }
+
+  @Test
+  void listIssuesSupportsAssigneeGroupFilterAndPagination() throws Exception {
+    MockHttpSession session = new MockHttpSession();
+    session.setAttribute(SessionAuthHelper.SESSION_TOKEN_KEY, "dummy-jwt-token");
+    session.setAttribute(
+        SessionAuthHelper.SESSION_USER_KEY,
+        new UserDto(
+            1L, "alice", "alice@example.com", "Alice", "ja", false, true, OffsetDateTime.now()));
+
+    IssueDto groupedIssue =
+        new IssueDto(
+            20L,
+            1L,
+            "Alpha Project",
+            1L,
+            "Feature",
+            1L,
+            "新規",
+            false,
+            2L,
+            "通常",
+            null,
+            null,
+            null,
+            "グループ絞り込み対象",
+            null,
+            1L,
+            "Alice",
+            null,
+            null,
+            2L,
+            "開発チーム",
+            null,
+            null,
+            null,
+            (short) 0,
+            OffsetDateTime.now(),
+            OffsetDateTime.now());
+    when(apiClient.getMasters("dummy-jwt-token"))
+        .thenReturn(new MasterResponse(List.of(), List.of(), List.of(), List.of()));
+    when(apiClient.listProjects("dummy-jwt-token")).thenReturn(List.of());
+    when(apiClient.listGroups("dummy-jwt-token"))
+        .thenReturn(
+            List.of(
+                new UserGroupDto(
+                    2L, "開発チーム", "開発グループ", OffsetDateTime.now(), OffsetDateTime.now())));
+    when(apiClient.searchIssues(
+            eq("dummy-jwt-token"),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            anyInt(),
+            anyInt()))
+        .thenReturn(new PageDto<>(List.of(groupedIssue), 0, 20, 25L, 2));
+
+    // 特定グループとステータスの複合絞り込み、およびページングリンクへの条件保持を検証
+    mockMvc
+        .perform(
+            get("/issues").session(session).param("assigneeGroupId", "2").param("statusId", "1"))
+        .andExpect(status().isOk())
+        .andExpect(view().name("issues/list"))
+        .andExpect(model().attributeExists("groups"))
+        .andExpect(model().attribute("assigneeGroupId", "2"))
+        .andExpect(content().string(containsString("未設定")))
+        .andExpect(content().string(containsString("assigneeGroupId=2")));
+    verify(apiClient).searchIssues("dummy-jwt-token", null, 1L, null, null, 2L, false, null, 0, 20);
+
+    // 未設定指定時は unassignedGroup=true でバックエンド検索されることを検証
+    mockMvc
+        .perform(get("/issues").session(session).param("assigneeGroupId", "unassigned"))
+        .andExpect(status().isOk())
+        .andExpect(model().attribute("assigneeGroupId", "unassigned"));
+    verify(apiClient)
+        .searchIssues("dummy-jwt-token", null, null, null, null, null, true, null, 0, 20);
+
+    // 不正文字列指定時は例外にせず安全に 0 件表示されることを検証
+    mockMvc
+        .perform(get("/issues").session(session).param("assigneeGroupId", "invalid"))
+        .andExpect(status().isOk())
+        .andExpect(view().name("issues/list"))
+        .andExpect(content().string(containsString("該当するチケットはありません。")));
   }
 }

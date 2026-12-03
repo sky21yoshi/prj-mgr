@@ -2,12 +2,6 @@
 <checkstyle version="9.3">
 <file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\controller\IssueController.java">
 </file>
-<file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\IssueRequest.java">
-</file>
-<file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\IssueResponse.java">
-</file>
-<file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\entity\Issue.java">
-</file>
 <file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\service\IssueService.java">
 </file>
 </checkstyle>

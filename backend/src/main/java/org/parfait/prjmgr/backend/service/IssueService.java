@@ -99,6 +99,7 @@ public class IssueService {
    * @param priorityId 優先度ID（任意）
    * @param assigneeId 担当者ID（任意）
    * @param assigneeGroupId 担当グループID（任意）
+   * @param unassignedGroup 担当グループ未設定のみ抽出する場合は true（任意）
    * @param versionId バージョンID（任意）
    * @param keyword 件名・説明の部分一致キーワード（任意）
    * @param userId 検索実行ユーザーのID
@@ -113,6 +114,7 @@ public class IssueService {
       Long priorityId,
       Long assigneeId,
       Long assigneeGroupId,
+      Boolean unassignedGroup,
       Long versionId,
       String keyword,
       Long userId,
@@ -147,7 +149,9 @@ public class IssueService {
     if (assigneeId != null) {
       spec = spec.and((root, query, cb) -> cb.equal(root.get("assignee").get("id"), assigneeId));
     }
-    if (assigneeGroupId != null) {
+    if (Boolean.TRUE.equals(unassignedGroup)) {
+      spec = spec.and((root, query, cb) -> cb.isNull(root.get("assigneeGroup")));
+    } else if (assigneeGroupId != null) {
       spec =
           spec.and(
               (root, query, cb) -> cb.equal(root.get("assigneeGroup").get("id"), assigneeGroupId));
