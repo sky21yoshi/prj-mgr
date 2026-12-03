@@ -3,6 +3,7 @@ package org.parfait.prjmgr.backend.controller;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import java.util.List;
+import org.parfait.prjmgr.backend.dto.PasswordResetResponse;
 import org.parfait.prjmgr.backend.dto.UserResponse;
 import org.parfait.prjmgr.backend.entity.UserGroup;
 import org.parfait.prjmgr.backend.security.UserPrincipal;
@@ -47,6 +48,19 @@ public class UserController {
   @GetMapping("/users/{id}")
   public ResponseEntity<UserResponse> getUser(@PathVariable Long id) {
     return ResponseEntity.ok(userService.findUser(id));
+  }
+
+  /**
+   * システム管理者権限により、他の有効ユーザーのパスワードをランダムな一時パスワードへ初期化します。
+   *
+   * @param id 初期化対象ユーザーID
+   * @param principal 認証済み管理者情報
+   * @return 一時パスワードを含む初期化結果レスポンス
+   */
+  @PostMapping("/users/{id}/reset-password")
+  public ResponseEntity<PasswordResetResponse> resetPassword(
+      @PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.ok(userService.resetPassword(id, principal.getId()));
   }
 
   /**

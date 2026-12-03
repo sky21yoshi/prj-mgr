@@ -95,8 +95,8 @@ public class HttpLoggingFilter extends OncePerRequestFilter {
     if (bytes == null || bytes.length == 0) {
       return "<empty>";
     }
-    // 認証系エンドポイントはパスワードや JWT トークンを含むためログ出力をマスクする
-    if (uri.startsWith("/api/auth/")) {
+    // 認証系エンドポイントおよびパスワード初期化 API は平文パスワードや JWT を含むためマスクする
+    if (uri.startsWith("/api/auth/") || uri.endsWith("/reset-password")) {
       return "<masked>";
     }
     String text = new String(bytes, StandardCharsets.UTF_8).replaceAll("\\s+", " ").trim();

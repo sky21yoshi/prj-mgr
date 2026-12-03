@@ -2,6 +2,7 @@ C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\client\Backe
 C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\client\BackendApiException.java
 C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\client\RestClientLoggingInterceptor.java
 C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\config\FrontendSecurityConfig.java
+C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\AdminUserController.java
 C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\AuthController.java
 C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\HomeController.java
 C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\IssueController.java

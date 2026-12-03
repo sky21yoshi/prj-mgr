@@ -181,6 +181,102 @@ class SecurityTest {
   }
 
   @Test
+  void adminCanResetActiveUserPasswordAndRejectsUnauthorizedOrInvalidTargets(CapturedOutput output)
+      throws Exception {
+    String admin1Token = registerAndGetToken("resetadmin1", "resetadmin1@example.com");
+    registerAndGetToken("resetadmin2", "resetadmin2@example.com");
+    String normalToken = registerAndGetToken("resettarget1", "resettarget1@example.com");
+    registerAndGetToken("resetinactive1", "resetinactive1@example.com");
+
+    User admin1 = userRepository.findByUsername("resetadmin1").orElseThrow();
+    admin1.setAdmin(true);
+    userRepository.save(admin1);
+
+    User admin2 = userRepository.findByUsername("resetadmin2").orElseThrow();
+    admin2.setAdmin(true);
+    userRepository.save(admin2);
+
+    User target = userRepository.findByUsername("resettarget1").orElseThrow();
+    User inactive = userRepository.findByUsername("resetinactive1").orElseThrow();
+    inactive.setActive(false);
+    userRepository.save(inactive);
+
+    // 管理者が有効な一般ユーザーのパスワードを初期化できること
+    MvcResult resetResult =
+        mockMvc
+            .perform(
+                post("/api/users/" + target.getId() + "/reset-password")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin1Token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.userId").value(target.getId()))
+            .andExpect(jsonPath("$.username").value("resettarget1"))
+            .andExpect(jsonPath("$.temporaryPassword").isNotEmpty())
+            .andReturn();
+
+    String tempPassword =
+        objectMapper
+            .readTree(resetResult.getResponse().getContentAsString())
+            .get("temporaryPassword")
+            .asText();
+    assertThat(tempPassword.length()).isGreaterThanOrEqualTo(12);
+    // 平文の一時パスワードがログへ出力されていないことを検証
+    assertThat(output.getOut()).doesNotContain(tempPassword);
+
+    // 旧パスワードではログインできず、新一時パスワードでログインできること
+    String oldLoginBody =
+        objectMapper.writeValueAsString(
+            Map.of("username", "resettarget1", "password", "Password123!"));
+    mockMvc
+        .perform(
+            post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(oldLoginBody))
+        .andExpect(status().isUnauthorized());
+
+    String newLoginBody =
+        objectMapper.writeValueAsString(
+            Map.of("username", "resettarget1", "password", tempPassword));
+    mockMvc
+        .perform(
+            post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(newLoginBody))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.accessToken").isNotEmpty());
+
+    // 他の有効な管理者ユーザーのパスワードも初期化できること
+    mockMvc
+        .perform(
+            post("/api/users/" + admin2.getId() + "/reset-password")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin1Token))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.username").value("resetadmin2"));
+
+    // 非管理者は 403、未認証は 401 で拒否されること
+    mockMvc
+        .perform(
+            post("/api/users/" + admin2.getId() + "/reset-password")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + normalToken))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(post("/api/users/" + target.getId() + "/reset-password"))
+        .andExpect(status().isUnauthorized());
+
+    // 管理者本人・非アクティブユーザーは 400、存在しないユーザーは 404 となること
+    mockMvc
+        .perform(
+            post("/api/users/" + admin1.getId() + "/reset-password")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin1Token))
+        .andExpect(status().isBadRequest());
+    mockMvc
+        .perform(
+            post("/api/users/" + inactive.getId() + "/reset-password")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin1Token))
+        .andExpect(status().isBadRequest());
+    mockMvc
+        .perform(
+            post("/api/users/999999/reset-password")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin1Token))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
   void nonMemberAndUnauthorizedRolesAreForbiddenFromIdorAccess() throws Exception {
     ensureMastersExist();
     long trackerId = trackerRepository.findAllByOrderByDisplayOrderAsc().get(0).getId();

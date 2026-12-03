@@ -1,6 +1,7 @@
 package org.parfait.prjmgr.frontend.controller;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -10,6 +11,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -25,6 +27,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.AuthResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.PasswordResetResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserGroupDto;
@@ -306,5 +309,81 @@ class FrontendControllersTest {
         .andExpect(view().name("auth/login"))
         .andExpect(model().attribute("errorMessage", "ユーザー名またはパスワードが違います。"))
         .andExpect(model().attribute("username", "alice"));
+  }
+
+  @Test
+  void adminUserManagementAllowsResetAndDisplaysTemporaryPasswordOnce() throws Exception {
+    MockHttpSession session = new MockHttpSession();
+    UserDto adminUser =
+        new UserDto(
+            1L, "admin", "admin@example.com", "Admin", "ja", true, true, OffsetDateTime.now());
+    UserDto targetUser =
+        new UserDto(
+            2L, "yoshi", "yoshi@example.com", "Yoshi", "ja", false, true, OffsetDateTime.now());
+    UserDto inactiveUser =
+        new UserDto(
+            3L, "old", "old@example.com", "Old User", "ja", false, false, OffsetDateTime.now());
+    session.setAttribute(SessionAuthHelper.SESSION_TOKEN_KEY, "admin-jwt-token");
+    session.setAttribute(SessionAuthHelper.SESSION_USER_KEY, adminUser);
+
+    when(apiClient.listUsers("admin-jwt-token"))
+        .thenReturn(List.of(adminUser, targetUser, inactiveUser));
+    PasswordResetResponseDto resetDto = new PasswordResetResponseDto(2L, "yoshi", "Abcd1234Efgh");
+    when(apiClient.resetUserPassword("admin-jwt-token", 2L)).thenReturn(resetDto);
+
+    mockMvc
+        .perform(get("/admin/users").session(session))
+        .andExpect(status().isOk())
+        .andExpect(view().name("admin/users"))
+        .andExpect(content().string(containsString("ユーザー管理")))
+        .andExpect(content().string(containsString("本人（対象外）")))
+        .andExpect(content().string(containsString("無効ユーザー（対象外）")))
+        .andExpect(content().string(containsString("パスワード初期化")));
+
+    mockMvc
+        .perform(post("/admin/users/2/reset-password").with(csrf()).session(session))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/admin/users"))
+        .andExpect(flash().attribute("resetResult", resetDto))
+        .andExpect(flash().attributeExists("successMessage"));
+
+    // 1回目のリダイレクト先 GET では一時パスワードが表示され、2回目（再読み込み）では消えることを検証
+    mockMvc
+        .perform(get("/admin/users").session(session))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Abcd1234Efgh")));
+
+    mockMvc
+        .perform(get("/admin/users").session(session))
+        .andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("Abcd1234Efgh"))));
+  }
+
+  @Test
+  void nonAdminCannotAccessAdminUserManagement() throws Exception {
+    MockHttpSession session = new MockHttpSession();
+    UserDto normalUser =
+        new UserDto(
+            2L, "yoshi", "yoshi@example.com", "Yoshi", "ja", false, true, OffsetDateTime.now());
+    session.setAttribute(SessionAuthHelper.SESSION_TOKEN_KEY, "user-jwt-token");
+    session.setAttribute(SessionAuthHelper.SESSION_USER_KEY, normalUser);
+    when(apiClient.listProjects("user-jwt-token")).thenReturn(List.of());
+
+    mockMvc
+        .perform(get("/projects").session(session))
+        .andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("/admin/users"))));
+
+    mockMvc
+        .perform(get("/admin/users").session(session))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/"))
+        .andExpect(flash().attributeExists("errorMessage"));
+
+    mockMvc
+        .perform(post("/admin/users/3/reset-password").with(csrf()).session(session))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/"))
+        .andExpect(flash().attributeExists("errorMessage"));
   }
 }

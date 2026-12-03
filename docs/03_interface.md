@@ -176,6 +176,8 @@ Authorization: Bearer <accessToken>
 
 - **`GET /api/users`**: 全ユーザーの一覧（`UserResponse[]`）を返却 (`200 OK`)。
 - **`GET /api/users/{id}`**: 指定 ID のユーザー（`UserResponse`）を返却 (`200 OK`)。
+- **`POST /api/users/{id}/reset-password`**: システム管理者権限で他の有効ユーザーのパスワードを 12 文字のランダム一時パスワードへ初期化 (`200 OK`)。
+  - レスポンス: `{ "userId": 2, "username": "yoshi", "temporaryPassword": "..." }`（本人・非アクティブユーザー指定時は `400 Bad Request`、非管理者は `403 Forbidden`）
 - **`GET /api/groups`**: 全グループの一覧を返却 (`200 OK`)。
 - **`POST /api/groups`**: グループを作成 (`201 Created`)。
   - リクエスト: `{ "name": "開発チーム", "description": "バックエンド担当" }`（`name` 必須）

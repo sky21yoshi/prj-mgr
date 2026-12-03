@@ -18,6 +18,7 @@
 | 8 | チケット起票・編集 | `/issues/new`, `/issues/{id}/edit` | [issues/form.html](../frontend/src/main/resources/templates/issues/form.html) | 必須 | チケットの新規起票・更新 |
 | 9 | チケット詳細 | `/issues/{id}` | [issues/detail.html](../frontend/src/main/resources/templates/issues/detail.html) | 必須 | チケット詳細、関連チケット、ウォッチャー、履歴・コメント |
 | 10 | 工数管理 | `/time-entries` | [time-entries/list.html](../frontend/src/main/resources/templates/time-entries/list.html) | 必須 | 工数検索、合計サマリー、工数記録の登録・削除 |
+| 11 | ユーザー管理 | `/admin/users` | [admin/users.html](../frontend/src/main/resources/templates/admin/users.html) | 必須（管理者） | ユーザー一覧表示および他ユーザーのパスワード初期化 |
 
 ---
 
@@ -138,3 +139,9 @@ flowchart LR
   - 一覧テーブル列: `作業日` / `プロジェクト` / `チケット`（詳細リンク）/ `作業者` / `作業分類` / `時間` / `メモ` / `操作`（削除ボタン）。
 - **登録カード「工数記録を追加」**:
   - 2 カラムグリッドで入力項目を配置: `プロジェクト *`、`チケットID（任意）`、`作業分類 *`（開発 / 設計 / 調査 / レビュー / テスト）、`作業日 *`（デフォルト当日）、`作業時間 *`、`メモ`。
+
+### 4.6 ユーザー管理 (`/admin/users`)
+
+- **アクセス制御**: システム管理者（`admin`）のみヘッダーに「ユーザー管理」リンクを表示し、画面アクセスを許可。
+- **一時パスワード表示カード**: 初期化実行直後に Flash 属性経由で `1 回限り` 表示（ページ再読み込み時は非表示）。
+- **一覧テーブル列**: `ID` / `ユーザー名` / `表示名` / `メールアドレス` / `権限` / `状態` / `操作`（他の有効ユーザー行のみ「パスワード初期化」ボタンを表示）。

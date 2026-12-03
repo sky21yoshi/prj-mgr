@@ -15,6 +15,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueWatcherDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.LoginRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.PasswordResetResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectMemberDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectMemberRequest;
@@ -157,6 +158,24 @@ public class BackendApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(new ParameterizedTypeReference<List<UserDto>>() {}));
+  }
+
+  /**
+   * 管理者権限により、指定ユーザーのパスワードを一時パスワードへ初期化します。
+   *
+   * @param token JWT アクセストークン
+   * @param userId 初期化対象ユーザー ID
+   * @return 初期化結果（一時パスワードを含む）
+   */
+  public PasswordResetResponseDto resetUserPassword(String token, Long userId) {
+    return execute(
+        () ->
+            restClient
+                .post()
+                .uri("/api/users/{id}/reset-password", userId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(PasswordResetResponseDto.class));
   }
 
   /**

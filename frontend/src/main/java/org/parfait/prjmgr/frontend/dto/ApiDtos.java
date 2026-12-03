@@ -213,4 +213,7 @@ public final class ApiDtos {
 
   /** 作業時間集計結果 DTO。 */
   public record TimeSummaryDto(BigDecimal totalHours, long entryCount) {}
+
+  /** 管理者によるパスワード初期化レスポンス DTO。 */
+  public record PasswordResetResponseDto(Long userId, String username, String temporaryPassword) {}
 }

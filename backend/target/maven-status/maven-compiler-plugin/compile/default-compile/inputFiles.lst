@@ -17,6 +17,7 @@ C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\IssueRespo
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\IssueWatcherResponse.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\LoginRequest.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\MasterResponse.java
+C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\PasswordResetResponse.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\ProjectMemberRequest.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\ProjectMemberResponse.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\ProjectRequest.java

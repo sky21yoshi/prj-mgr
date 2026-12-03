@@ -65,8 +65,8 @@ public class RestClientLoggingInterceptor implements ClientHttpRequestIntercepto
     if (bytes == null || bytes.length == 0) {
       return "<empty>";
     }
-    // ログイン・登録 API にはパスワードや発行された JWT が含まれるため、機密情報漏洩防止のためマスクする
-    if (path != null && path.startsWith("/api/auth/")) {
+    // 認証系・パスワード初期化 API は平文パスワードや JWT が含まれるため、機密情報漏洩防止のためマスクする
+    if (path != null && (path.startsWith("/api/auth/") || path.endsWith("/reset-password"))) {
       return "<masked>";
     }
     String text = new String(bytes, StandardCharsets.UTF_8).replaceAll("\\s+", " ").trim();

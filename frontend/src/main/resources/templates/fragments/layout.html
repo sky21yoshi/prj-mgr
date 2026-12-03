@@ -13,6 +13,7 @@
       <a th:if="${currentUser != null}" th:href="@{/projects}">プロジェクト</a>
       <a th:if="${currentUser != null}" th:href="@{/issues}">チケット</a>
       <a th:if="${currentUser != null}" th:href="@{/time-entries}">工数管理</a>
+      <a th:if="${currentUser != null && currentUser.admin}" th:href="@{/admin/users}">ユーザー管理</a>
     </div>
     <div class="topbar-user">
       <th:block th:if="${currentUser != null}">
