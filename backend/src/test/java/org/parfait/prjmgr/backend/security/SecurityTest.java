@@ -277,6 +277,169 @@ class SecurityTest {
   }
 
   @Test
+  void issueTemplateAndBulkCreateRespectPermissionsAndScope() throws Exception {
+    ensureMastersExist();
+    long trackerId = trackerRepository.findAllByOrderByDisplayOrderAsc().get(0).getId();
+    long statusId = issueStatusRepository.findAllByOrderByDisplayOrderAsc().get(0).getId();
+    long priorityId = priorityRepository.findAllByOrderByDisplayOrderAsc().get(0).getId();
+
+    String sysAdminToken = "Bearer " + registerAndGetToken("tpladmin", "tpladmin@example.com");
+    User sysAdmin = userRepository.findByUsername("tpladmin").orElseThrow();
+    sysAdmin.setAdmin(true);
+    userRepository.save(sysAdmin);
+
+    String normalToken = "Bearer " + registerAndGetToken("tpluser", "tpluser@example.com");
+
+    MvcResult prjARes =
+        mockMvc
+            .perform(
+                post("/api/projects")
+                    .header(HttpHeaders.AUTHORIZATION, sysAdminToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        objectMapper.writeValueAsString(
+                            Map.of("identifier", "tpl-prj-a", "name", "Template Prj A"))))
+            .andExpect(status().isCreated())
+            .andReturn();
+    long prjAId =
+        objectMapper.readTree(prjARes.getResponse().getContentAsString()).get("id").asLong();
+
+    MvcResult prjBRes =
+        mockMvc
+            .perform(
+                post("/api/projects")
+                    .header(HttpHeaders.AUTHORIZATION, sysAdminToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        objectMapper.writeValueAsString(
+                            Map.of("identifier", "tpl-prj-b", "name", "Template Prj B"))))
+            .andExpect(status().isCreated())
+            .andReturn();
+    long prjBId =
+        objectMapper.readTree(prjBRes.getResponse().getContentAsString()).get("id").asLong();
+
+    String globalTemplateBody =
+        objectMapper.writeValueAsString(
+            Map.of(
+                "name",
+                "共通テンプレート",
+                "active",
+                true,
+                "items",
+                java.util.List.of(
+                    Map.of(
+                        "trackerId", trackerId,
+                        "statusId", statusId,
+                        "priorityId", priorityId,
+                        "subject", "共通タスク"))));
+
+    // 一般ユーザーはグローバルテンプレートを作成できないこと (403)
+    mockMvc
+        .perform(
+            post("/api/issue-templates")
+                .header(HttpHeaders.AUTHORIZATION, normalToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(globalTemplateBody))
+        .andExpect(status().isForbidden());
+
+    // システム管理者はグローバルテンプレートを作成できること (201)
+    MvcResult globalRes =
+        mockMvc
+            .perform(
+                post("/api/issue-templates")
+                    .header(HttpHeaders.AUTHORIZATION, sysAdminToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(globalTemplateBody))
+            .andExpect(status().isCreated())
+            .andReturn();
+    long globalTemplateId =
+        objectMapper.readTree(globalRes.getResponse().getContentAsString()).get("id").asLong();
+
+    // 起票権限のない一般ユーザーは一括起票できないこと (403)
+    mockMvc
+        .perform(
+            post("/api/issue-templates/" + globalTemplateId + "/bulk-create")
+                .header(HttpHeaders.AUTHORIZATION, normalToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("projectId", prjAId))))
+        .andExpect(status().isForbidden());
+
+    // プロジェクトA専用テンプレートを作成し、プロジェクトBへの一括起票は拒否されること (403)
+    String prjATemplateBody =
+        objectMapper.writeValueAsString(
+            Map.of(
+                "projectId",
+                prjAId,
+                "name",
+                "A専用テンプレート",
+                "active",
+                true,
+                "items",
+                java.util.List.of(
+                    Map.of(
+                        "trackerId", trackerId,
+                        "statusId", statusId,
+                        "priorityId", priorityId,
+                        "subject", "A専用タスク"))));
+    MvcResult prjATplRes =
+        mockMvc
+            .perform(
+                post("/api/issue-templates")
+                    .header(HttpHeaders.AUTHORIZATION, sysAdminToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(prjATemplateBody))
+            .andExpect(status().isCreated())
+            .andReturn();
+    long prjATplId =
+        objectMapper.readTree(prjATplRes.getResponse().getContentAsString()).get("id").asLong();
+
+    mockMvc
+        .perform(
+            post("/api/issue-templates/" + prjATplId + "/bulk-create")
+                .header(HttpHeaders.AUTHORIZATION, sysAdminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("projectId", prjBId))))
+        .andExpect(status().isForbidden());
+
+    // 無効テンプレートでの一括起票は 400 で拒否されること
+    String inactiveTemplateBody =
+        objectMapper.writeValueAsString(
+            Map.of(
+                "projectId",
+                prjAId,
+                "name",
+                "無効テンプレート",
+                "active",
+                false,
+                "items",
+                java.util.List.of(
+                    Map.of(
+                        "trackerId", trackerId,
+                        "statusId", statusId,
+                        "priorityId", priorityId,
+                        "subject", "無効タスク"))));
+    MvcResult inactiveRes =
+        mockMvc
+            .perform(
+                post("/api/issue-templates")
+                    .header(HttpHeaders.AUTHORIZATION, sysAdminToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(inactiveTemplateBody))
+            .andExpect(status().isCreated())
+            .andReturn();
+    long inactiveTplId =
+        objectMapper.readTree(inactiveRes.getResponse().getContentAsString()).get("id").asLong();
+
+    mockMvc
+        .perform(
+            post("/api/issue-templates/" + inactiveTplId + "/bulk-create")
+                .header(HttpHeaders.AUTHORIZATION, sysAdminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("projectId", prjAId))))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
   void nonMemberAndUnauthorizedRolesAreForbiddenFromIdorAccess() throws Exception {
     ensureMastersExist();
     long trackerId = trackerRepository.findAllByOrderByDisplayOrderAsc().get(0).getId();

@@ -6,11 +6,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.AuthResponse;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ErrorResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueJournalDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueRelationDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueWatcherDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.LoginRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
@@ -176,6 +180,130 @@ public class BackendApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(PasswordResetResponseDto.class));
+  }
+
+  /**
+   * 閲覧可能なチケットテンプレート一覧を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId 対象プロジェクト ID（任意）
+   * @param activeOnly 有効なもののみ取得する場合は {@code true}
+   * @return テンプレート一覧
+   */
+  public List<IssueTemplateDto> listIssueTemplates(
+      String token, Long projectId, boolean activeOnly) {
+    UriComponentsBuilder builder =
+        UriComponentsBuilder.fromPath("/api/issue-templates").queryParam("activeOnly", activeOnly);
+    Optional.ofNullable(projectId).ifPresent(v -> builder.queryParam("projectId", v));
+    String uri = builder.toUriString();
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri(uri)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(new ParameterizedTypeReference<List<IssueTemplateDto>>() {}));
+  }
+
+  /**
+   * 指定 ID のチケットテンプレート詳細を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param id テンプレート ID
+   * @return テンプレート詳細
+   */
+  public IssueTemplateDto getIssueTemplate(String token, Long id) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri("/api/issue-templates/{id}", id)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(IssueTemplateDto.class));
+  }
+
+  /**
+   * 新しいチケットテンプレートを作成します。
+   *
+   * @param token JWT アクセストークン
+   * @param request 作成リクエスト
+   * @return 作成されたテンプレート
+   */
+  public IssueTemplateDto createIssueTemplate(String token, IssueTemplateRequest request) {
+    return execute(
+        () ->
+            restClient
+                .post()
+                .uri("/api/issue-templates")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(IssueTemplateDto.class));
+  }
+
+  /**
+   * 既存のチケットテンプレートを更新します。
+   *
+   * @param token JWT アクセストークン
+   * @param id テンプレート ID
+   * @param request 更新リクエスト
+   * @return 更新後のテンプレート
+   */
+  public IssueTemplateDto updateIssueTemplate(String token, Long id, IssueTemplateRequest request) {
+    return execute(
+        () ->
+            restClient
+                .put()
+                .uri("/api/issue-templates/{id}", id)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(IssueTemplateDto.class));
+  }
+
+  /**
+   * 指定されたチケットテンプレートを削除します。
+   *
+   * @param token JWT アクセストークン
+   * @param id テンプレート ID
+   */
+  public void deleteIssueTemplate(String token, Long id) {
+    execute(
+        () -> {
+          restClient
+              .delete()
+              .uri("/api/issue-templates/{id}", id)
+              .header(HttpHeaders.AUTHORIZATION, bearer(token))
+              .retrieve()
+              .toBodilessEntity();
+          return null;
+        });
+  }
+
+  /**
+   * テンプレートから複数チケットを一括起票します。
+   *
+   * @param token JWT アクセストークン
+   * @param templateId テンプレート ID
+   * @param request 一括起票リクエスト
+   * @return 作成結果
+   */
+  public BulkIssueCreateResponseDto bulkCreateIssues(
+      String token, Long templateId, BulkIssueCreateRequest request) {
+    return execute(
+        () ->
+            restClient
+                .post()
+                .uri("/api/issue-templates/{id}/bulk-create", templateId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(BulkIssueCreateResponseDto.class));
   }
 
   /**

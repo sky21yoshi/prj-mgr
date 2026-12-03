@@ -24,7 +24,10 @@ import org.junit.jupiter.api.Test;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.AuthResponse;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateItemDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PasswordResetResponseDto;
@@ -385,5 +388,130 @@ class FrontendControllersTest {
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/"))
         .andExpect(flash().attributeExists("errorMessage"));
+  }
+
+  @Test
+  void issueTemplatesAndBulkCreateWorkEndToEnd() throws Exception {
+    MockHttpSession session = new MockHttpSession();
+    UserDto adminUser =
+        new UserDto(
+            1L, "admin", "admin@example.com", "Admin", "ja", true, true, OffsetDateTime.now());
+    session.setAttribute(SessionAuthHelper.SESSION_TOKEN_KEY, "tpl-jwt-token");
+    session.setAttribute(SessionAuthHelper.SESSION_USER_KEY, adminUser);
+
+    ProjectDto project =
+        new ProjectDto(
+            1L,
+            null,
+            "prj-alpha",
+            "Alpha Project",
+            "説明",
+            "ACTIVE",
+            true,
+            OffsetDateTime.now(),
+            OffsetDateTime.now());
+    IssueTemplateItemDto itemDto =
+        new IssueTemplateItemDto(1L, 1, 1L, "Feature", 1L, "新規", 2L, "通常", "基本設計", "詳細", null);
+    IssueTemplateDto templateDto =
+        new IssueTemplateDto(
+            100L,
+            1L,
+            "Alpha Project",
+            "開発セット",
+            "説明",
+            true,
+            1L,
+            "Admin",
+            List.of(itemDto),
+            OffsetDateTime.now(),
+            OffsetDateTime.now());
+
+    when(apiClient.listProjects("tpl-jwt-token")).thenReturn(List.of(project));
+    when(apiClient.getMasters("tpl-jwt-token"))
+        .thenReturn(new MasterResponse(List.of(), List.of(), List.of(), List.of()));
+    when(apiClient.listIssueTemplates("tpl-jwt-token", null, false))
+        .thenReturn(List.of(templateDto));
+    when(apiClient.listIssueTemplates("tpl-jwt-token", 1L, true)).thenReturn(List.of(templateDto));
+    when(apiClient.listVersions("tpl-jwt-token", 1L)).thenReturn(List.of());
+    when(apiClient.listUsers("tpl-jwt-token")).thenReturn(List.of(adminUser));
+    when(apiClient.listGroups("tpl-jwt-token")).thenReturn(List.of());
+    when(apiClient.createIssueTemplate(eq("tpl-jwt-token"), any())).thenReturn(templateDto);
+
+    mockMvc
+        .perform(get("/issue-templates").session(session))
+        .andExpect(status().isOk())
+        .andExpect(view().name("issue-templates/list"))
+        .andExpect(content().string(containsString("開発セット")));
+
+    mockMvc
+        .perform(get("/issue-templates/new").session(session))
+        .andExpect(status().isOk())
+        .andExpect(view().name("issue-templates/form"));
+
+    mockMvc
+        .perform(
+            post("/issue-templates")
+                .with(csrf())
+                .session(session)
+                .param("projectId", "1")
+                .param("name", "開発セット")
+                .param("active", "true")
+                .param("itemTrackerId", "1")
+                .param("itemStatusId", "1")
+                .param("itemPriorityId", "2")
+                .param("itemSubject", "基本設計"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/issue-templates"));
+
+    IssueDto createdIssue =
+        new IssueDto(
+            55L,
+            1L,
+            "Alpha Project",
+            1L,
+            "Feature",
+            1L,
+            "新規",
+            false,
+            2L,
+            "通常",
+            10L,
+            null,
+            null,
+            "基本設計",
+            "詳細",
+            1L,
+            "Admin",
+            null,
+            null,
+            2L,
+            "開発チーム",
+            null,
+            null,
+            null,
+            (short) 0,
+            OffsetDateTime.now(),
+            OffsetDateTime.now());
+    BulkIssueCreateResponseDto bulkResp = new BulkIssueCreateResponseDto(1, List.of(createdIssue));
+    when(apiClient.bulkCreateIssues(eq("tpl-jwt-token"), eq(100L), any())).thenReturn(bulkResp);
+
+    mockMvc
+        .perform(get("/issues/bulk-new").session(session))
+        .andExpect(status().isOk())
+        .andExpect(view().name("issues/bulk-form"))
+        .andExpect(content().string(containsString("開発セット")));
+
+    mockMvc
+        .perform(
+            post("/issues/bulk-new")
+                .with(csrf())
+                .session(session)
+                .param("projectId", "1")
+                .param("templateId", "100")
+                .param("parentId", "10"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/issues/bulk-new?projectId=1&templateId=100"))
+        .andExpect(flash().attribute("bulkResult", bulkResp))
+        .andExpect(flash().attributeExists("successMessage"));
   }
 }

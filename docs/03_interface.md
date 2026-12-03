@@ -347,3 +347,14 @@ Authorization: Bearer <accessToken>
 
 #### `DELETE /api/time-entries/{id}`
 工数記録を削除します（`204 No Content`）。
+
+---
+
+### 3.8 チケットテンプレート・一括起票 (`/api/issue-templates`)
+
+- **`GET /api/issue-templates`**: 閲覧可能なテンプレート一覧を取得 (`200 OK`)。クエリパラメータ `projectId`（任意）、`activeOnly`（既定 `false`）。
+- **`GET /api/issue-templates/{id}`**: テンプレート詳細を取得 (`200 OK`)。
+- **`POST /api/issue-templates` / `PUT /api/issue-templates/{id}`**: テンプレートを登録 (`201 Created`) または更新 (`200 OK`)。グローバル（`projectId == null`）はシステム管理者のみ、プロジェクト専用は `PROJECT_MANAGE` 権限が必要。
+- **`DELETE /api/issue-templates/{id}`**: テンプレートを削除 (`204 No Content`)。
+- **`POST /api/issue-templates/{id}/bulk-create`**: テンプレート内の全明細から対象プロジェクトへ複数チケットを一括起票 (`201 Created`, `BulkIssueCreateResponse`)。`ISSUE_CREATE` 権限必須、途中エラー時は全件ロールバック。
+  - リクエスト: `{ "projectId": 1, "versionId": 2, "assigneeId": 3, "assigneeGroupId": 4, "parentId": 10 }`（`projectId` のみ必須）

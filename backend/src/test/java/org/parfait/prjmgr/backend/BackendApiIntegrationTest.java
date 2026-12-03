@@ -321,6 +321,101 @@ class BackendApiIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(0));
 
+    // チケットテンプレート登録・更新・一括起票・ロールバック・削除を検証
+    String templateBody =
+        objectMapper.writeValueAsString(
+            Map.of(
+                "projectId",
+                projectId,
+                "name",
+                "開発タスク一式",
+                "description",
+                "設計から単体テストまで",
+                "active",
+                true,
+                "items",
+                java.util.List.of(
+                    Map.of(
+                        "trackerId",
+                        trackerId,
+                        "statusId",
+                        statusNewId,
+                        "priorityId",
+                        priorityId,
+                        "subject",
+                        "基本設計書作成",
+                        "estimatedHours",
+                        4.0),
+                    Map.of(
+                        "trackerId",
+                        trackerId,
+                        "statusId",
+                        statusNewId,
+                        "priorityId",
+                        priorityId,
+                        "subject",
+                        "単体テスト実施",
+                        "estimatedHours",
+                        3.5))));
+    MvcResult templateResult =
+        mockMvc
+            .perform(
+                post("/api/issue-templates")
+                    .header(HttpHeaders.AUTHORIZATION, bearer)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(templateBody))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.name").value("開発タスク一式"))
+            .andExpect(jsonPath("$.items.length()").value(2))
+            .andReturn();
+    long templateId =
+        objectMapper.readTree(templateResult.getResponse().getContentAsString()).get("id").asLong();
+
+    mockMvc
+        .perform(
+            get("/api/issue-templates")
+                .param("projectId", String.valueOf(projectId))
+                .header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].id").value(templateId));
+
+    String bulkBody =
+        objectMapper.writeValueAsString(
+            Map.of(
+                "projectId", projectId,
+                "assigneeGroupId", groupId,
+                "parentId", issueId));
+    mockMvc
+        .perform(
+            post("/api/issue-templates/" + templateId + "/bulk-create")
+                .header(HttpHeaders.AUTHORIZATION, bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(bulkBody))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.createdCount").value(2))
+        .andExpect(jsonPath("$.issues[0].subject").value("基本設計書作成"))
+        .andExpect(jsonPath("$.issues[0].parentId").value(issueId))
+        .andExpect(jsonPath("$.issues[0].assigneeGroupId").value(groupId))
+        .andExpect(jsonPath("$.issues[1].subject").value("単体テスト実施"));
+
+    // 存在しない親チケット指定時は一括登録全体が失敗し、チケットが増えないこと
+    String invalidBulkBody =
+        objectMapper.writeValueAsString(Map.of("projectId", projectId, "parentId", 999999L));
+    mockMvc
+        .perform(
+            post("/api/issue-templates/" + templateId + "/bulk-create")
+                .header(HttpHeaders.AUTHORIZATION, bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(invalidBulkBody))
+        .andExpect(status().isNotFound());
+
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                    "/api/issue-templates/" + templateId)
+                .header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isNoContent());
+
     String timeBody =
         objectMapper.writeValueAsString(
             Map.of(

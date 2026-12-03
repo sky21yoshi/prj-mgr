@@ -37,7 +37,15 @@ class FrontendSecurityTest {
   @Test
   void protectedPagesRedirectToLoginWhenUnauthenticated() throws Exception {
     List<String> protectedPaths =
-        List.of("/projects", "/projects/new", "/issues", "/issues/new", "/time-entries");
+        List.of(
+            "/projects",
+            "/projects/new",
+            "/issues",
+            "/issues/new",
+            "/issues/bulk-new",
+            "/issue-templates",
+            "/issue-templates/new",
+            "/time-entries");
     for (String path : protectedPaths) {
       mockMvc
           .perform(get(path))

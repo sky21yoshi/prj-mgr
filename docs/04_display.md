@@ -19,6 +19,8 @@
 | 9 | チケット詳細 | `/issues/{id}` | [issues/detail.html](../frontend/src/main/resources/templates/issues/detail.html) | 必須 | チケット詳細、関連チケット、ウォッチャー、履歴・コメント |
 | 10 | 工数管理 | `/time-entries` | [time-entries/list.html](../frontend/src/main/resources/templates/time-entries/list.html) | 必須 | 工数検索、合計サマリー、工数記録の登録・削除 |
 | 11 | ユーザー管理 | `/admin/users` | [admin/users.html](../frontend/src/main/resources/templates/admin/users.html) | 必須（管理者） | ユーザー一覧表示および他ユーザーのパスワード初期化 |
+| 12 | テンプレート一覧・登録・編集 | `/issue-templates`, `/issue-templates/new`, `/issue-templates/{id}/edit` | [issue-templates/list.html](../frontend/src/main/resources/templates/issue-templates/list.html), [form.html](../frontend/src/main/resources/templates/issue-templates/form.html) | 必須 | チケットテンプレート（複数明細）の登録・編集・削除 |
+| 13 | テンプレート一括チケット起票 | `/issues/bulk-new` | [issues/bulk-form.html](../frontend/src/main/resources/templates/issues/bulk-form.html) | 必須 | 選択テンプレートと共通条件からの一括チケット起票 |
 
 ---
 
@@ -145,3 +147,9 @@ flowchart LR
 - **アクセス制御**: システム管理者（`admin`）のみヘッダーに「ユーザー管理」リンクを表示し、画面アクセスを許可。
 - **一時パスワード表示カード**: 初期化実行直後に Flash 属性経由で `1 回限り` 表示（ページ再読み込み時は非表示）。
 - **一覧テーブル列**: `ID` / `ユーザー名` / `表示名` / `メールアドレス` / `権限` / `状態` / `操作`（他の有効ユーザー行のみ「パスワード初期化」ボタンを表示）。
+
+### 4.7 チケットテンプレート管理 (`/issue-templates`)・一括起票 (`/issues/bulk-new`)
+
+- **テンプレート一覧 (`/issue-templates`)**: 適用プロジェクト絞り込み、テンプレート名・適用範囲（`全プロジェクト共通` / プロジェクト名）・明細数・状態・操作（`一括起票`、`編集`、`削除`）。
+- **テンプレート登録・編集 (`/issue-templates/new`, `/issue-templates/{id}/edit`)**: テンプレート名、対象プロジェクト（空時は全プロジェクト共通）、説明、有効フラグ、および動的追加/削除可能な定型チケット明細（トラッカー・ステータス・優先度・題名・説明・予定工数）。
+- **一括チケット起票 (`/issues/bulk-new`)**: 対象プロジェクト、利用可能な有効テンプレート、共通任意条件（対象バージョン、親チケット番号プレビュー、担当者ユーザー、担当グループ）、および作成結果（作成件数・各チケットリンク）。

@@ -6,6 +6,7 @@ C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\A
 C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\AuthController.java
 C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\HomeController.java
 C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\IssueController.java
+C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\IssueTemplateController.java
 C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\ProjectController.java
 C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\controller\TimeEntryController.java
 C:\repos\prj-mgr\frontend\src\main\java\org\parfait\prjmgr\frontend\dto\ApiDtos.java

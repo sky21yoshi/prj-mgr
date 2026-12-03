@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('テンプレート一括チケット起票')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card" th:if="${bulkResult != null}" style="border-left: 4px solid #2b6cb0; margin-bottom: 1.25rem;">
+      <h2>一括登録結果（<span th:text="${bulkResult.createdCount}">0</span> 件作成）</h2>
+      <ul>
+        <li th:each="ci : ${bulkResult.issues}">
+          <a th:href="@{/issues/{id}(id=${ci.id})}" th:text="'#' + ${ci.id} + ' ' + ${ci.subject}">#1 Subject</a>
+          <span class="badge" th:text="${ci.trackerName}">Feature</span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <div class="page-header">
+        <h1>テンプレートから一括チケット起票</h1>
+        <a th:href="@{/issues(projectId=${selectedProjectId})}" class="btn">チケット一覧へ戻る</a>
+      </div>
+
+      <div th:if="${templates == null || templates.isEmpty()}" style="margin-bottom:1rem;">
+        <p class="muted">このプロジェクトで利用可能な有効テンプレートがありません。</p>
+        <a th:href="@{/issue-templates/new(projectId=${selectedProjectId})}" class="btn btn-primary">テンプレートを登録する</a>
+      </div>
+
+      <form th:if="${templates != null && !templates.isEmpty()}" th:action="@{/issues/bulk-new}" method="post">
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+          <div class="form-group">
+            <label for="b-project">対象プロジェクト *</label>
+            <select id="b-project" name="projectId" class="form-control" required
+                    onchange="location.href='/issues/bulk-new?projectId=' + encodeURIComponent(this.value);">
+              <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
+                      th:selected="${selectedProjectId == p.id}"></option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="b-template">チケットテンプレート *</label>
+            <select id="b-template" name="templateId" class="form-control" required>
+              <option th:each="t : ${templates}" th:value="${t.id}"
+                      th:text="${t.name + '（' + (t.items != null ? t.items.size() : 0) + '件 / ' + (t.projectId == null ? '共通' : t.projectName) + '）'}"
+                      th:selected="${selectedTemplateId == t.id}"></option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+          <div class="form-group">
+            <label for="b-version">対象バージョン（共通・任意）</label>
+            <select id="b-version" name="versionId" class="form-control">
+              <option value="">指定なし</option>
+              <option th:each="v : ${versions}" th:value="${v.id}" th:text="${v.name}"></option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="b-parent">親チケット番号（共通・任意）</label>
+            <input id="b-parent" name="parentId" type="number" min="1" class="form-control"
+                   placeholder="例: 10" oninput="fetchParentSummary(this.value)">
+            <small id="parent-summary-preview" class="muted"></small>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+          <div class="form-group">
+            <label for="b-assignee">担当者（ユーザー・共通・任意）</label>
+            <select id="b-assignee" name="assigneeId" class="form-control">
+              <option value="">未割り当て</option>
+              <option th:each="u : ${users}" th:value="${u.id}" th:text="${u.displayName + ' (@' + u.username + ')'}"></option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="b-assignee-group">担当グループ（共通・任意）</label>
+            <select id="b-assignee-group" name="assigneeGroupId" class="form-control">
+              <option value="">未割り当て</option>
+              <option th:each="g : ${groups}" th:value="${g.id}" th:text="${g.name}"></option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:0.5rem;">
+          <button type="submit" class="btn btn-primary">一括登録を実行</button>
+          <a th:href="@{/issues(projectId=${selectedProjectId})}" class="btn">キャンセル</a>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    let parentTimer = null;
+    function fetchParentSummary(val) {
+      clearTimeout(parentTimer);
+      const preview = document.getElementById('parent-summary-preview');
+      if (!val || val.trim() === '') {
+        preview.textContent = '';
+        return;
+      }
+      parentTimer = setTimeout(() => {
+        fetch('/issues/' + encodeURIComponent(val.trim()) + '/summary')
+          .then(res => res.ok ? res.json() : Promise.reject())
+          .then(data => {
+            preview.textContent = '親チケット: #' + data.id + ' ' + data.subject + ' (' + data.projectName + ')';
+          })
+          .catch(() => {
+            preview.textContent = '該当するチケットが見つかりません。';
+          });
+      }, 250);
+    }
+  </script>
+</body>
+</html>

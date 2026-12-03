@@ -216,4 +216,57 @@ public final class ApiDtos {
 
   /** 管理者によるパスワード初期化レスポンス DTO。 */
   public record PasswordResetResponseDto(Long userId, String username, String temporaryPassword) {}
+
+  /** チケットテンプレート明細 DTO。 */
+  public record IssueTemplateItemDto(
+      Long id,
+      int displayOrder,
+      Long trackerId,
+      String trackerName,
+      Long statusId,
+      String statusName,
+      Long priorityId,
+      String priorityName,
+      String subject,
+      String description,
+      BigDecimal estimatedHours) {}
+
+  /** チケットテンプレート情報 DTO。 */
+  public record IssueTemplateDto(
+      Long id,
+      Long projectId,
+      String projectName,
+      String name,
+      String description,
+      boolean active,
+      Long createdById,
+      String createdByName,
+      List<IssueTemplateItemDto> items,
+      OffsetDateTime createdAt,
+      OffsetDateTime updatedAt) {}
+
+  /** チケットテンプレート明細作成・更新リクエスト DTO。 */
+  public record IssueTemplateItemRequest(
+      Integer displayOrder,
+      Long trackerId,
+      Long statusId,
+      Long priorityId,
+      String subject,
+      String description,
+      BigDecimal estimatedHours) {}
+
+  /** チケットテンプレート作成・更新リクエスト DTO。 */
+  public record IssueTemplateRequest(
+      Long projectId,
+      String name,
+      String description,
+      Boolean active,
+      List<IssueTemplateItemRequest> items) {}
+
+  /** テンプレート一括起票リクエスト DTO。 */
+  public record BulkIssueCreateRequest(
+      Long projectId, Long versionId, Long assigneeId, Long assigneeGroupId, Long parentId) {}
+
+  /** テンプレート一括起票レスポンス DTO。 */
+  public record BulkIssueCreateResponseDto(int createdCount, List<IssueDto> issues) {}
 }

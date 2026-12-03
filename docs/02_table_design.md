@@ -27,6 +27,8 @@
 | 14 | `issue_watchers` | チケットウォッチャー | チケット | チケットの更新通知対象ユーザー |
 | 15 | `issue_journals` | チケット変更履歴・コメント | チケット | 注記（コメント）および変更差分履歴 |
 | 16 | `time_entries` | 作業時間記録 | 工数管理 | プロジェクト／チケットごとの実績工数 |
+| 17 | `issue_templates` | チケットテンプレート | チケット | 定型チケット群の雛形定義（グローバル／プロジェクト単位） |
+| 18 | `issue_template_items` | チケットテンプレート明細 | チケット | テンプレート内の個別定型チケット定義 |
 
 ---
 
@@ -325,3 +327,10 @@ erDiagram
 | 開発者 | チケットの作成・編集・工数記録が可能なロール | `["ISSUE_VIEW", "ISSUE_CREATE", "ISSUE_EDIT", "TIME_LOG"]` | 2 |
 | 報告者 | チケットの閲覧・起票が可能なロール | `["ISSUE_VIEW", "ISSUE_CREATE"]` | 3 |
 | 閲覧者 | プロジェクト情報の閲覧のみ可能なロール | `["ISSUE_VIEW"]` | 4 |
+
+---
+
+## 補足テーブル: チケットテンプレート関連（マイグレーション: [03_create_issue_templates.sql](../DDL/03_create_issue_templates.sql)）
+
+- **`issue_templates`**: `id`, `project_id`（nullable FK -> `projects.id`）, `name`, `description`, `is_active`, `created_by`（FK -> `users.id`）, `created_at`, `updated_at`
+- **`issue_template_items`**: `id`, `template_id`（FK -> `issue_templates.id` `ON DELETE CASCADE`）, `display_order`, `tracker_id`, `status_id`, `priority_id`, `subject`, `description`, `estimated_hours`

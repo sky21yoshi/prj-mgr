@@ -7,10 +7,14 @@ import java.util.List;
 import java.util.Map;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -137,6 +141,82 @@ public class IssueController {
     model.addAttribute("isEdit", false);
     model.addAttribute("selectedProjectId", projectId);
     return "issues/form";
+  }
+
+  /**
+   * テンプレートを用いた一括チケット起票画面を表示します。
+   *
+   * @param projectId 対象プロジェクト ID（任意）
+   * @param templateId 初期選択テンプレート ID（任意）
+   * @param session HTTP セッション
+   * @param model 画面テンプレートへ渡すモデル
+   * @return 一括チケット起票画面テンプレート名
+   */
+  @GetMapping("/bulk-new")
+  public String bulkCreateForm(
+      @RequestParam(required = false) Long projectId,
+      @RequestParam(required = false) Long templateId,
+      HttpSession session,
+      Model model) {
+    String token = sessionAuthHelper.requireToken(session);
+    List<ProjectDto> projects = apiClient.listProjects(token);
+    Long effectiveProjectId =
+        projectId != null ? projectId : (projects.isEmpty() ? null : projects.get(0).id());
+    List<IssueTemplateDto> templates =
+        apiClient.listIssueTemplates(token, effectiveProjectId, true);
+    model.addAttribute("currentUser", sessionAuthHelper.getCurrentUser(session));
+    model.addAttribute("projects", projects);
+    model.addAttribute("templates", templates);
+    model.addAttribute(
+        "versions",
+        effectiveProjectId != null ? apiClient.listVersions(token, effectiveProjectId) : List.of());
+    model.addAttribute("users", apiClient.listUsers(token));
+    model.addAttribute("groups", apiClient.listGroups(token));
+    model.addAttribute("selectedProjectId", effectiveProjectId);
+    model.addAttribute("selectedTemplateId", templateId);
+    return "issues/bulk-form";
+  }
+
+  /**
+   * 選択されたテンプレートと共通条件をもとに複数チケットを一括起票します。
+   *
+   * @param projectId 対象プロジェクト ID
+   * @param templateId テンプレート ID
+   * @param versionId 対象バージョン ID（任意）
+   * @param assigneeId 担当者ユーザー ID（任意）
+   * @param assigneeGroupId 担当グループ ID（任意）
+   * @param parentId 親チケット ID（任意）
+   * @param session HTTP セッション
+   * @param redirectAttributes フラッシュ属性
+   * @return リダイレクト先
+   */
+  @PostMapping("/bulk-new")
+  public String bulkCreate(
+      @RequestParam Long projectId,
+      @RequestParam Long templateId,
+      @RequestParam(required = false) Long versionId,
+      @RequestParam(required = false) Long assigneeId,
+      @RequestParam(required = false) Long assigneeGroupId,
+      @RequestParam(required = false) Long parentId,
+      HttpSession session,
+      RedirectAttributes redirectAttributes) {
+    String token = sessionAuthHelper.requireToken(session);
+    try {
+      BulkIssueCreateResponseDto result =
+          apiClient.bulkCreateIssues(
+              token,
+              templateId,
+              new BulkIssueCreateRequest(
+                  projectId, versionId, assigneeId, assigneeGroupId, parentId));
+      redirectAttributes.addFlashAttribute("bulkResult", result);
+      redirectAttributes.addFlashAttribute(
+          "successMessage", result.createdCount() + " 件のチケットを一括登録しました。");
+    } catch (BackendApiException ex) {
+      redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+    }
+    redirectAttributes.addAttribute("projectId", projectId);
+    redirectAttributes.addAttribute("templateId", templateId);
+    return "redirect:/issues/bulk-new";
   }
 
   /**
