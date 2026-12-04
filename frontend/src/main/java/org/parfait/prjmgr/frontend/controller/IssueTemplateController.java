@@ -10,6 +10,8 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateItemRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -59,17 +61,46 @@ public class IssueTemplateController {
   }
 
   /**
-   * 新規テンプレート登録フォームを表示します。
+   * 新規テンプレート登録フォームを表示します。複製元 ID 指定時は元テンプレートの内容を初期値に展開します。
    *
    * @param projectId 初期選択プロジェクト ID（任意）
+   * @param copyFrom 複製元テンプレート ID（任意）
    * @param session HTTP セッション
    * @param model 画面テンプレートへ渡すモデル
    * @return フォーム画面テンプレート名
    */
   @GetMapping("/new")
   public String newForm(
-      @RequestParam(required = false) Long projectId, HttpSession session, Model model) {
+      @RequestParam(required = false) Long projectId,
+      @RequestParam(required = false) Long copyFrom,
+      HttpSession session,
+      Model model) {
     String token = sessionAuthHelper.requireToken(session);
+    if (copyFrom != null) {
+      IssueTemplateDto source = apiClient.getIssueTemplate(token, copyFrom);
+      UserDto currentUser = sessionAuthHelper.getCurrentUser(session);
+      List<ProjectDto> projects = apiClient.listProjects(token);
+      Long effectiveProjectId = source.projectId();
+      if (effectiveProjectId == null && (currentUser == null || !currentUser.admin())) {
+        effectiveProjectId =
+            projectId != null ? projectId : (projects.isEmpty() ? null : projects.get(0).id());
+      }
+      IssueTemplateDto copied =
+          new IssueTemplateDto(
+              null,
+              effectiveProjectId,
+              source.projectName(),
+              source.name() + " (コピー)",
+              source.description(),
+              source.active(),
+              null,
+              null,
+              source.items(),
+              null,
+              null);
+      populateFormModel(token, session, model, copied, effectiveProjectId);
+      return "issue-templates/form";
+    }
     populateFormModel(token, session, model, null, projectId);
     return "issue-templates/form";
   }

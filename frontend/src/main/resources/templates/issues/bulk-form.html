@@ -40,7 +40,8 @@
           </div>
           <div class="form-group">
             <label for="b-template">チケットテンプレート *</label>
-            <select id="b-template" name="templateId" class="form-control" required>
+            <select id="b-template" name="templateId" class="form-control" required
+                    onchange="onTemplateChange()">
               <option th:each="t : ${templates}" th:value="${t.id}"
                       th:text="${t.name + '（' + (t.items != null ? t.items.size() : 0) + '件 / ' + (t.projectId == null ? '共通' : t.projectName) + '）'}"
                       th:selected="${selectedTemplateId == t.id}"></option>
@@ -81,6 +82,42 @@
           </div>
         </div>
 
+        <div class="form-group" style="margin-bottom: 1.25rem;">
+          <label style="display:inline-flex; align-items:center; gap:0.5rem; cursor:pointer;">
+            <input type="checkbox" id="b-parent-child-set" name="createParentChildSet" value="true">
+            1件目の有効な明細を親チケット、2件目以降の明細をその子チケットとして同時に作成する
+          </label>
+          <div class="muted" style="font-size:0.85rem; margin-top:0.2rem;">
+            ※ 上部の「親チケット番号」を併用した場合、1件目の親に指定番号が設定され、2件目以降の親に1件目が設定されます。
+          </div>
+        </div>
+
+        <div id="template-variables-section" class="card" style="display:none; background:#f8fafc; margin-bottom:1.25rem; padding:1rem;">
+          <h3 style="margin-top:0; margin-bottom:0.5rem; font-size:1rem;">変数（プレースホルダー）の入力</h3>
+          <p class="muted" style="font-size:0.85rem; margin-bottom:0.75rem;">
+            入力した値が全明細の題名・説明に一括展開されます（未入力の変数は空文字に置換されます）。
+          </p>
+          <div id="template-variables-inputs" style="display:grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;"></div>
+        </div>
+
+        <div id="template-preview-section" style="margin-bottom: 1.25rem;">
+          <h3 style="margin-top:0; margin-bottom:0.5rem; font-size:1rem;">起票明細プレビュー・個別調整</h3>
+          <div style="overflow-x:auto;">
+            <table id="bulk-preview-table">
+              <thead>
+                <tr>
+                  <th style="width:55px;">対象</th>
+                  <th style="width:180px;">分類・優先度</th>
+                  <th style="min-width:220px;">題名 / 説明プレビュー</th>
+                  <th style="width:170px;">個別担当者</th>
+                  <th style="width:100px;">予定工数</th>
+                </tr>
+              </thead>
+              <tbody id="bulk-preview-body"></tbody>
+            </table>
+          </div>
+        </div>
+
         <div style="display:flex; gap:0.5rem;">
           <button type="submit" class="btn btn-primary">一括登録を実行</button>
           <a th:href="@{/issues(projectId=${selectedProjectId})}" class="btn">キャンセル</a>
@@ -89,7 +126,11 @@
     </section>
   </main>
 
-  <script>
+  <script th:inline="javascript">
+    const BULK_TEMPLATES = /*[[${templates}]]*/ [];
+    const BULK_USERS = /*[[${users}]]*/ [];
+    const VAR_REGEX = /\{\{\s*([^\s{}]+)\s*\}\}/g;
+
     let parentTimer = null;
     function fetchParentSummary(val) {
       clearTimeout(parentTimer);
@@ -109,6 +150,201 @@
           });
       }, 250);
     }
+
+    function extractVariables(items) {
+      const seen = new Set();
+      const vars = [];
+      (items || []).forEach(item => {
+        [item.subject, item.description].forEach(text => {
+          if (!text) return;
+          let m;
+          const re = new RegExp(VAR_REGEX.source, 'g');
+          while ((m = re.exec(text)) !== null) {
+            if (!seen.has(m[1])) {
+              seen.add(m[1]);
+              vars.push(m[1]);
+            }
+          }
+        });
+      });
+      return vars;
+    }
+
+    function getCurrentVariableMap() {
+      const map = {};
+      const names = document.querySelectorAll('#template-variables-inputs input[name="varName"]');
+      const values = document.querySelectorAll('#template-variables-inputs input[name="varValue"]');
+      names.forEach((n, idx) => {
+        map[n.value] = values[idx] ? values[idx].value : '';
+      });
+      return map;
+    }
+
+    function applyVariables(text, varMap, keepEmptyAsBlank) {
+      if (!text) return '';
+      return text.replace(new RegExp(VAR_REGEX.source, 'g'), (_, key) => {
+        const v = varMap[key];
+        if (v !== undefined && v !== null && v !== '') {
+          return v;
+        }
+        return keepEmptyAsBlank ? '' : '{{' + key + '}}';
+      });
+    }
+
+    function refreshPreviewExpansion() {
+      const varMap = getCurrentVariableMap();
+      const rows = document.querySelectorAll('#bulk-preview-body tr');
+      rows.forEach(tr => {
+        const subjectInput = tr.querySelector('input[name="itemSubject"]');
+        if (subjectInput && subjectInput.dataset.manualEdited !== 'true') {
+          subjectInput.value = applyVariables(subjectInput.dataset.rawSubject || '', varMap, false);
+        }
+        const descDiv = tr.querySelector('.preview-desc');
+        if (descDiv) {
+          descDiv.textContent = applyVariables(descDiv.dataset.rawDescription || '', varMap, false);
+        }
+      });
+    }
+
+    function renderVariables(vars) {
+      const section = document.getElementById('template-variables-section');
+      const container = document.getElementById('template-variables-inputs');
+      container.innerHTML = '';
+      if (!vars || vars.length === 0) {
+        section.style.display = 'none';
+        return;
+      }
+      section.style.display = 'block';
+      vars.forEach(v => {
+        const wrap = document.createElement('div');
+        wrap.className = 'form-group';
+        wrap.style.marginBottom = '0';
+
+        const label = document.createElement('label');
+        label.textContent = '{{' + v + '}}';
+
+        const hiddenName = document.createElement('input');
+        hiddenName.type = 'hidden';
+        hiddenName.name = 'varName';
+        hiddenName.value = v;
+
+        const inputVal = document.createElement('input');
+        inputVal.type = 'text';
+        inputVal.name = 'varValue';
+        inputVal.className = 'form-control';
+        inputVal.placeholder = v + ' を入力';
+        inputVal.addEventListener('input', refreshPreviewExpansion);
+
+        wrap.appendChild(label);
+        wrap.appendChild(hiddenName);
+        wrap.appendChild(inputVal);
+        container.appendChild(wrap);
+      });
+    }
+
+    function renderPreviewRows(items) {
+      const tbody = document.getElementById('bulk-preview-body');
+      tbody.innerHTML = '';
+      (items || []).forEach(item => {
+        const tr = document.createElement('tr');
+
+        const tdCheck = document.createElement('td');
+        const hiddenId = document.createElement('input');
+        hiddenId.type = 'hidden';
+        hiddenId.name = 'itemTemplateItemId';
+        hiddenId.value = item.id;
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.name = 'itemIncludedId';
+        cb.value = item.id;
+        cb.checked = true;
+        cb.addEventListener('change', () => {
+          tr.style.opacity = cb.checked ? '1' : '0.5';
+        });
+        tdCheck.appendChild(hiddenId);
+        tdCheck.appendChild(cb);
+
+        const tdMeta = document.createElement('td');
+        const metaText = [item.trackerName, item.statusName, item.priorityName]
+          .filter(Boolean)
+          .join(' / ');
+        const metaSpan = document.createElement('span');
+        metaSpan.className = 'badge';
+        metaSpan.textContent = metaText;
+        tdMeta.appendChild(metaSpan);
+
+        const tdContent = document.createElement('td');
+        const subjectInput = document.createElement('input');
+        subjectInput.type = 'text';
+        subjectInput.name = 'itemSubject';
+        subjectInput.className = 'form-control';
+        subjectInput.required = true;
+        subjectInput.maxLength = 255;
+        subjectInput.dataset.rawSubject = item.subject || '';
+        subjectInput.value = item.subject || '';
+        subjectInput.addEventListener('input', () => {
+          subjectInput.dataset.manualEdited = 'true';
+        });
+        tdContent.appendChild(subjectInput);
+
+        if (item.description && item.description.trim() !== '') {
+          const descDiv = document.createElement('div');
+          descDiv.className = 'muted preview-desc';
+          descDiv.style.fontSize = '0.82rem';
+          descDiv.style.marginTop = '0.35rem';
+          descDiv.style.whiteSpace = 'pre-wrap';
+          descDiv.dataset.rawDescription = item.description;
+          descDiv.textContent = item.description;
+          tdContent.appendChild(descDiv);
+        }
+
+        const tdAssignee = document.createElement('td');
+        const sel = document.createElement('select');
+        sel.name = 'itemAssigneeId';
+        sel.className = 'form-control';
+        const defaultOpt = document.createElement('option');
+        defaultOpt.value = '';
+        defaultOpt.textContent = '共通設定に従う';
+        sel.appendChild(defaultOpt);
+        (BULK_USERS || []).forEach(u => {
+          const opt = document.createElement('option');
+          opt.value = u.id;
+          opt.textContent = u.displayName + ' (@' + u.username + ')';
+          sel.appendChild(opt);
+        });
+        tdAssignee.appendChild(sel);
+
+        const tdHours = document.createElement('td');
+        const hoursInput = document.createElement('input');
+        hoursInput.type = 'number';
+        hoursInput.step = '0.25';
+        hoursInput.min = '0';
+        hoursInput.name = 'itemEstimatedHours';
+        hoursInput.className = 'form-control';
+        hoursInput.value = item.estimatedHours !== null && item.estimatedHours !== undefined ? item.estimatedHours : '';
+        tdHours.appendChild(hoursInput);
+
+        tr.appendChild(tdCheck);
+        tr.appendChild(tdMeta);
+        tr.appendChild(tdContent);
+        tr.appendChild(tdAssignee);
+        tr.appendChild(tdHours);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function onTemplateChange() {
+      const sel = document.getElementById('b-template');
+      if (!sel) return;
+      const selectedId = Number(sel.value);
+      const tpl = (BULK_TEMPLATES || []).find(t => Number(t.id) === selectedId);
+      if (!tpl) return;
+      renderVariables(extractVariables(tpl.items));
+      renderPreviewRows(tpl.items);
+      refreshPreviewExpansion();
+    }
+
+    document.addEventListener('DOMContentLoaded', onTemplateChange);
   </script>
 </body>
 </html>

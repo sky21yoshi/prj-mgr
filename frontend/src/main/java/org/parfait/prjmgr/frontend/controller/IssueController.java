@@ -1,14 +1,20 @@
 package org.parfait.prjmgr.frontend.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateResponseDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueItemOverride;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateDto;
@@ -138,6 +144,13 @@ public class IssueController {
       @RequestParam(required = false) Long projectId, HttpSession session, Model model) {
     String token = sessionAuthHelper.requireToken(session);
     populateFormModel(token, session, model, projectId);
+    @SuppressWarnings("unchecked")
+    List<ProjectDto> projects = (List<ProjectDto>) model.getAttribute("projects");
+    Long effectiveProjectId =
+        projectId != null
+            ? projectId
+            : (projects != null && !projects.isEmpty() ? projects.get(0).id() : null);
+    model.addAttribute("templates", apiClient.listIssueTemplates(token, effectiveProjectId, true));
     model.addAttribute("isEdit", false);
     model.addAttribute("selectedProjectId", projectId);
     return "issues/form";
@@ -186,6 +199,8 @@ public class IssueController {
    * @param assigneeId 担当者ユーザー ID（任意）
    * @param assigneeGroupId 担当グループ ID（任意）
    * @param parentId 親チケット ID（任意）
+   * @param createParentChildSet 1件目を親、2件目以降を子として作成するフラグ
+   * @param httpRequest 明細オーバーライド・変数入力を含む HTTP リクエスト
    * @param session HTTP セッション
    * @param redirectAttributes フラッシュ属性
    * @return リダイレクト先
@@ -198,25 +213,103 @@ public class IssueController {
       @RequestParam(required = false) Long assigneeId,
       @RequestParam(required = false) Long assigneeGroupId,
       @RequestParam(required = false) Long parentId,
+      @RequestParam(defaultValue = "false") boolean createParentChildSet,
+      HttpServletRequest httpRequest,
       HttpSession session,
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     try {
+      Map<String, String> variables = extractVariables(httpRequest);
+      List<BulkIssueItemOverride> itemOverrides = extractItemOverrides(httpRequest);
       BulkIssueCreateResponseDto result =
           apiClient.bulkCreateIssues(
               token,
               templateId,
               new BulkIssueCreateRequest(
-                  projectId, versionId, assigneeId, assigneeGroupId, parentId));
+                  projectId,
+                  versionId,
+                  assigneeId,
+                  assigneeGroupId,
+                  parentId,
+                  createParentChildSet,
+                  variables,
+                  itemOverrides));
       redirectAttributes.addFlashAttribute("bulkResult", result);
       redirectAttributes.addFlashAttribute(
           "successMessage", result.createdCount() + " 件のチケットを一括登録しました。");
-    } catch (BackendApiException ex) {
+    } catch (IllegalArgumentException | BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
     redirectAttributes.addAttribute("projectId", projectId);
     redirectAttributes.addAttribute("templateId", templateId);
     return "redirect:/issues/bulk-new";
+  }
+
+  /** リクエストパラメータからプレースホルダー変数マップを抽出します。 */
+  private Map<String, String> extractVariables(HttpServletRequest request) {
+    String[] varNames = request.getParameterValues("varName");
+    String[] varValues = request.getParameterValues("varValue");
+    if (varNames == null || varNames.length == 0) {
+      return null;
+    }
+    Map<String, String> variables = new HashMap<>();
+    for (int i = 0; i < varNames.length; i++) {
+      String name = varNames[i] != null ? varNames[i].trim() : "";
+      if (!name.isEmpty()) {
+        String value =
+            (varValues != null && i < varValues.length && varValues[i] != null) ? varValues[i] : "";
+        variables.put(name, value);
+      }
+    }
+    return variables.isEmpty() ? null : variables;
+  }
+
+  /** リクエストパラメータから明細ごとの起票対象・個別上書き設定を抽出します。 */
+  private List<BulkIssueItemOverride> extractItemOverrides(HttpServletRequest request) {
+    String[] itemIds = request.getParameterValues("itemTemplateItemId");
+    if (itemIds == null || itemIds.length == 0) {
+      return null;
+    }
+    Set<Long> includedIds = new HashSet<>();
+    String[] includedRaw = request.getParameterValues("itemIncludedId");
+    if (includedRaw != null) {
+      for (String rawId : includedRaw) {
+        if (rawId != null && !rawId.isBlank()) {
+          includedIds.add(Long.valueOf(rawId.trim()));
+        }
+      }
+    }
+    String[] subjects = request.getParameterValues("itemSubject");
+    String[] assigneeIds = request.getParameterValues("itemAssigneeId");
+    String[] estimatedHours = request.getParameterValues("itemEstimatedHours");
+
+    List<BulkIssueItemOverride> overrides = new ArrayList<>(itemIds.length);
+    for (int i = 0; i < itemIds.length; i++) {
+      Long itemId = Long.valueOf(itemIds[i].trim());
+      boolean included = includedIds.contains(itemId);
+      String subject = (subjects != null && i < subjects.length) ? subjects[i] : null;
+      Long rowAssigneeId = null;
+      if (assigneeIds != null
+          && i < assigneeIds.length
+          && assigneeIds[i] != null
+          && !assigneeIds[i].isBlank()) {
+        rowAssigneeId = Long.valueOf(assigneeIds[i].trim());
+      }
+      BigDecimal rowEstimatedHours = null;
+      if (estimatedHours != null
+          && i < estimatedHours.length
+          && estimatedHours[i] != null
+          && !estimatedHours[i].isBlank()) {
+        try {
+          rowEstimatedHours = new BigDecimal(estimatedHours[i].trim());
+        } catch (NumberFormatException ex) {
+          throw new IllegalArgumentException("予定工数は数値で入力してください");
+        }
+      }
+      overrides.add(
+          new BulkIssueItemOverride(itemId, included, subject, rowAssigneeId, rowEstimatedHours));
+    }
+    return overrides;
   }
 
   /**

@@ -78,7 +78,7 @@
 | 機能 | 状況 | 実装済み内容 | 未実装・不足点 | 主な関連ファイル |
 | :--- | :--- | :--- | :--- | :--- |
 | **カンバン／スクラムボード・バーンダウンチャート** | **未実装** | — | ボード表示、スプリント管理、バーンダウンチャート全般 | — |
-| **チケットテンプレート** | **実装済み** | テンプレートの CRUD およびテンプレートからの複数チケット一括起票（親チケット紐付け・プレビュー対応） | — | `backend/.../controller/IssueTemplateController.java`<br>`frontend/.../controller/IssueTemplateController.java`<br>`frontend/.../templates/issues/bulk-form.html` |
+| **チケットテンプレート** | **実装済み** | テンプレートの CRUD・複製・複数行説明・明細上下並び替え、一括起票（明細プレビュー・個別調整・親子セット起票・`{{変数名}}` 展開）、通常新規起票（`/issues/new`）からのテンプレート適用 | — | `backend/.../controller/IssueTemplateController.java`<br>`backend/.../service/IssueTemplateService.java`<br>`frontend/.../controller/IssueTemplateController.java`<br>`frontend/.../templates/issues/bulk-form.html` |
 | **チャット連携** | **未実装** | — | Slack / Teams / Google Chat / Chatwork 等への通知連携全般 | — |
 | **高度なレポート・分析** | **未実装** | — | EVM、コスト管理、リソース配分、カスタムダッシュボード全般 | — |
 

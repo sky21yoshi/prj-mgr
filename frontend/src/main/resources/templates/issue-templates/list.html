@@ -68,6 +68,7 @@
                    th:href="@{/issues/bulk-new(projectId=${t.projectId}, templateId=${t.id})}"
                    class="btn btn-sm btn-primary">一括起票</a>
                 <a th:href="@{/issue-templates/{id}/edit(id=${t.id})}" class="btn btn-sm">編集</a>
+                <a th:href="@{/issue-templates/new(copyFrom=${t.id}, projectId=${projectId})}" class="btn btn-sm">複製して新規作成</a>
                 <form th:action="@{/issue-templates/{id}/delete(id=${t.id})}"
                       method="post"
                       style="margin:0;"

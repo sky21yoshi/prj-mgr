@@ -396,5 +396,9 @@ Authorization: Bearer <accessToken>
 - **`GET /api/issue-templates/{id}`**: テンプレート詳細を取得 (`200 OK`)。
 - **`POST /api/issue-templates` / `PUT /api/issue-templates/{id}`**: テンプレートを登録 (`201 Created`) または更新 (`200 OK`)。グローバル（`projectId == null`）はシステム管理者のみ、プロジェクト専用は `PROJECT_MANAGE` 権限が必要。
 - **`DELETE /api/issue-templates/{id}`**: テンプレートを削除 (`204 No Content`)。
-- **`POST /api/issue-templates/{id}/bulk-create`**: テンプレート内の全明細から対象プロジェクトへ複数チケットを一括起票 (`201 Created`, `BulkIssueCreateResponse`)。`ISSUE_CREATE` 権限必須、途中エラー時は全件ロールバック。
+- **`POST /api/issue-templates/{id}/bulk-create`**: テンプレート内の明細から対象プロジェクトへ複数チケットを一括起票 (`201 Created`, `BulkIssueCreateResponse`)。`ISSUE_CREATE` 権限必須、途中エラー時は全件ロールバック。
+  - 拡張パラメータ（任意・後方互換）:
+    - `createParentChildSet` (`boolean`): `true` の場合、チェック ON の先頭明細を親チケット、2 件目以降をその子チケットとして紐づけて作成（`parentId` 併用時は 1 件目の親に `parentId` を設定）。
+    - `variables` (`Map<String, String>`): 題名・説明内の `{{変数名}}` プレースホルダー置換マップ（未指定キーは空文字 `""` に置換）。
+    - `items` (`List<BulkIssueItemOverride>`): 明細単位の `templateItemId`、`included`（起票対象 ON/OFF）、`subject`、`assigneeId`、`estimatedHours` 上書き指定（0 件選択や不正明細 ID は `400 Bad Request`）。
   - リクエスト: `{ "projectId": 1, "versionId": 2, "assigneeId": 3, "assigneeGroupId": 4, "parentId": 10 }`（`projectId` のみ必須）

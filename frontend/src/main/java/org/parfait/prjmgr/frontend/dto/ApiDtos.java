@@ -263,9 +263,31 @@ public final class ApiDtos {
       Boolean active,
       List<IssueTemplateItemRequest> items) {}
 
+  /** テンプレート一括起票明細オーバーライド DTO。 */
+  public record BulkIssueItemOverride(
+      Long templateItemId,
+      Boolean included,
+      String subject,
+      Long assigneeId,
+      BigDecimal estimatedHours) {}
+
   /** テンプレート一括起票リクエスト DTO。 */
   public record BulkIssueCreateRequest(
-      Long projectId, Long versionId, Long assigneeId, Long assigneeGroupId, Long parentId) {}
+      Long projectId,
+      Long versionId,
+      Long assigneeId,
+      Long assigneeGroupId,
+      Long parentId,
+      Boolean createParentChildSet,
+      Map<String, String> variables,
+      List<BulkIssueItemOverride> items) {
+
+    /** 既存呼び出し元との後方互換用コンストラクタ。 */
+    public BulkIssueCreateRequest(
+        Long projectId, Long versionId, Long assigneeId, Long assigneeGroupId, Long parentId) {
+      this(projectId, versionId, assigneeId, assigneeGroupId, parentId, null, null, null);
+    }
+  }
 
   /** テンプレート一括起票レスポンス DTO。 */
   public record BulkIssueCreateResponseDto(int createdCount, List<IssueDto> issues) {}

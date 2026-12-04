@@ -19,7 +19,7 @@
 | 9 | チケット詳細 | `/issues/{id}` | [issues/detail.html](../frontend/src/main/resources/templates/issues/detail.html) | 必須 | チケット詳細、関連チケット、ウォッチャー、履歴・コメント |
 | 10 | 工数管理 | `/time-entries` | [time-entries/list.html](../frontend/src/main/resources/templates/time-entries/list.html) | 必須 | 工数検索、合計サマリー、工数記録の登録・削除 |
 | 11 | ユーザー管理 | `/admin/users` | [admin/users.html](../frontend/src/main/resources/templates/admin/users.html) | 必須（管理者） | ユーザー一覧表示および他ユーザーのパスワード初期化 |
-| 12 | テンプレート一覧・登録・編集 | `/issue-templates`, `/issue-templates/new`, `/issue-templates/{id}/edit` | [issue-templates/list.html](../frontend/src/main/resources/templates/issue-templates/list.html), [form.html](../frontend/src/main/resources/templates/issue-templates/form.html) | 必須 | チケットテンプレート（複数明細）の登録・編集・削除 |
+| 12 | テンプレート一覧・登録・編集 | `/issue-templates`, `/issue-templates/new`（`?copyFrom={id}` 対応）, `/issue-templates/{id}/edit` | [issue-templates/list.html](../frontend/src/main/resources/templates/issue-templates/list.html), [form.html](../frontend/src/main/resources/templates/issue-templates/form.html) | 必須 | チケットテンプレート（複数明細・複製・並び替え）の登録・編集・削除 |
 | 13 | テンプレート一括チケット起票 | `/issues/bulk-new` | [issues/bulk-form.html](../frontend/src/main/resources/templates/issues/bulk-form.html) | 必須 | 選択テンプレートと共通条件からの一括チケット起票 |
 | 14 | ユーザー情報変更 | `/profile` | [profile/edit.html](../frontend/src/main/resources/templates/profile/edit.html) | 必須 | 自分の基本情報・システム権限降格・パスワード変更・参加プロジェクト下位ロール追加 |
 
@@ -129,6 +129,7 @@ flowchart LR
 
 #### チケット起票・編集 (`/issues/new`, `/issues/{id}/edit`)
 
+- 新規起票時（`/issues/new`）のみ、上部に「テンプレートから入力」セレクトボックスを表示し、選択した有効テンプレートの先頭（1 件目）明細のトラッカー・ステータス・優先度・題名・説明・予定工数を自動セット（`{{変数名}}` 検出時は変数入力欄を表示しリアルタイム展開・未入力時は空文字置換、プロジェクト変更時は再読込）。
 - 2 カラムグリッドでマスタ項目（`プロジェクト *`、`トラッカー *`、`ステータス *`、`優先度 *`）を配置。
 - `題名 *`、`説明`。
 - 2 カラムグリッドでスケジュール・担当項目（`担当者（ユーザー）`、`担当グループ`、`対象バージョン`、`開始日`、`期日`、`予定工数`、`進捗率（%）`）を配置。
@@ -159,9 +160,9 @@ flowchart LR
 
 ### 4.7 チケットテンプレート管理 (`/issue-templates`)・一括起票 (`/issues/bulk-new`)
 
-- **テンプレート一覧 (`/issue-templates`)**: 適用プロジェクト絞り込み、テンプレート名・適用範囲（`全プロジェクト共通` / プロジェクト名）・明細数・状態・操作（`一括起票`、`編集`、`削除`）。
-- **テンプレート登録・編集 (`/issue-templates/new`, `/issue-templates/{id}/edit`)**: テンプレート名、対象プロジェクト（空時は全プロジェクト共通）、説明、有効フラグ、および動的追加/削除可能な定型チケット明細（トラッカー・ステータス・優先度・題名・説明・予定工数）。
-- **一括チケット起票 (`/issues/bulk-new`)**: 対象プロジェクト、利用可能な有効テンプレート、共通任意条件（対象バージョン、親チケット番号プレビュー、担当者ユーザー、担当グループ）、および作成結果（作成件数・各チケットリンク）。
+- **テンプレート一覧 (`/issue-templates`)**: 適用プロジェクト絞り込み、テンプレート名・適用範囲（`全プロジェクト共通` / プロジェクト名）・明細数・状態・操作（`一括起票`、`編集`、`複製して新規作成`、`削除`）。
+- **テンプレート登録・編集 (`/issue-templates/new`, `/issue-templates/{id}/edit`)**: テンプレート名、対象プロジェクト（空時は全プロジェクト共通・システム管理者のみ選択可）、説明、有効フラグ、および動的追加/削除・上下移動（`↑`/`↓`）可能な定型チケット明細（トラッカー・ステータス・優先度・題名・複数行 `textarea` 説明・予定工数）。`?copyFrom={id}` 指定時は複製元内容を初期入力して新規作成画面を表示。
+- **一括チケット起票 (`/issues/bulk-new`)**: 対象プロジェクト、利用可能な有効テンプレート、共通任意条件（対象バージョン、親チケット番号プレビュー、担当者ユーザー、担当グループ）、親子セット同時起票チェック（1 件目を親・2 件目以降を子として作成）、プレースホルダー変数（`{{変数名}}`）一括入力欄、明細プレビュー表（起票対象 ON/OFF・題名/担当者/予定工数の個別上書き・説明プレビュー）、および作成結果（作成件数・各チケットリンク）。
 
 ### 4.8 ユーザー情報変更 (`/profile`)
 

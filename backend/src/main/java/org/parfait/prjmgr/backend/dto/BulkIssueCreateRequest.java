@@ -1,6 +1,9 @@
 package org.parfait.prjmgr.backend.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import java.util.List;
+import java.util.Map;
 
 /**
  * テンプレートを用いた一括チケット登録リクエスト DTO。
@@ -9,11 +12,24 @@ import jakarta.validation.constraints.NotNull;
  * @param versionId 対象バージョン ID（任意）
  * @param assigneeId 共通担当者ユーザー ID（任意）
  * @param assigneeGroupId 共通担当グループ ID（任意）
- * @param parentId 親チケット ID（任意）
+ * @param parentId 共通親チケット ID（任意）
+ * @param createParentChildSet 1件目を親、2件目以降を子として作成するフラグ（任意）
+ * @param variables プレースホルダー変数マップ（任意）
+ * @param items 明細単位の選択・上書きリスト（任意）
  */
 public record BulkIssueCreateRequest(
     @NotNull(message = "対象プロジェクトは必須です") Long projectId,
     Long versionId,
     Long assigneeId,
     Long assigneeGroupId,
-    Long parentId) {}
+    Long parentId,
+    Boolean createParentChildSet,
+    Map<String, String> variables,
+    @Valid List<BulkIssueItemOverride> items) {
+
+  /** 既存呼び出し元との後方互換用コンストラクタ。 */
+  public BulkIssueCreateRequest(
+      Long projectId, Long versionId, Long assigneeId, Long assigneeGroupId, Long parentId) {
+    this(projectId, versionId, assigneeId, assigneeGroupId, parentId, null, null, null);
+  }
+}

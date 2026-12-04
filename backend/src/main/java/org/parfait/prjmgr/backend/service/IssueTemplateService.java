@@ -1,10 +1,18 @@
 package org.parfait.prjmgr.backend.service;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.parfait.prjmgr.backend.dto.BulkIssueCreateRequest;
 import org.parfait.prjmgr.backend.dto.BulkIssueCreateResponse;
+import org.parfait.prjmgr.backend.dto.BulkIssueItemOverride;
 import org.parfait.prjmgr.backend.dto.IssueRequest;
 import org.parfait.prjmgr.backend.dto.IssueResponse;
 import org.parfait.prjmgr.backend.dto.IssueTemplateItemRequest;
@@ -38,6 +46,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class IssueTemplateService {
 
   private static final Logger log = LoggerFactory.getLogger(IssueTemplateService.class);
+  private static final Pattern VARIABLE_PATTERN =
+      Pattern.compile("\\{\\{\\s*([^\\s{}]+)\\s*\\}\\}");
 
   private final IssueTemplateRepository templateRepository;
   private final ProjectRepository projectRepository;
@@ -216,26 +226,68 @@ public class IssueTemplateService {
       throw new ResourceNotFoundException("親チケットが見つかりません: " + request.parentId());
     }
 
-    List<IssueResponse> created = new ArrayList<>();
+    Map<Long, BulkIssueItemOverride> overrideMap = buildOverrideMap(template, request.items());
+    List<IssueTemplateItem> targetItems = new ArrayList<>();
     for (IssueTemplateItem item : template.getItems()) {
+      BulkIssueItemOverride override = overrideMap.get(item.getId());
+      if (override == null || !Boolean.FALSE.equals(override.included())) {
+        targetItems.add(item);
+      }
+    }
+    if (request.items() != null && targetItems.isEmpty()) {
+      throw new IllegalArgumentException("起票対象の明細を1件以上選択してください");
+    }
+
+    boolean createParentChildSet = Boolean.TRUE.equals(request.createParentChildSet());
+    Long firstCreatedIssueId = null;
+    List<IssueResponse> created = new ArrayList<>();
+    for (IssueTemplateItem item : targetItems) {
+      BulkIssueItemOverride override = overrideMap.get(item.getId());
+      String rawSubject = item.getSubject();
+      if (override != null && override.subject() != null) {
+        if (override.subject().isBlank()) {
+          throw new IllegalArgumentException("起票対象の題名は必須です");
+        }
+        rawSubject = override.subject();
+      }
+      String resolvedSubject = replaceVariables(rawSubject, request.variables()).trim();
+      if (resolvedSubject.isEmpty()) {
+        throw new IllegalArgumentException("変数展開後の題名が空になる明細があります");
+      }
+      String resolvedDescription = replaceVariables(item.getDescription(), request.variables());
+      Long resolvedAssigneeId =
+          (override != null && override.assigneeId() != null)
+              ? override.assigneeId()
+              : request.assigneeId();
+      BigDecimal resolvedEstimatedHours =
+          override != null ? override.estimatedHours() : item.getEstimatedHours();
+      Long resolvedParentId =
+          (createParentChildSet && firstCreatedIssueId != null)
+              ? firstCreatedIssueId
+              : request.parentId();
+
       IssueRequest issueReq =
           new IssueRequest(
               request.projectId(),
               item.getTracker().getId(),
               item.getStatus().getId(),
               item.getPriority().getId(),
-              request.parentId(),
+              resolvedParentId,
               request.versionId(),
-              item.getSubject(),
-              item.getDescription(),
-              request.assigneeId(),
+              resolvedSubject,
+              resolvedDescription,
+              resolvedAssigneeId,
               request.assigneeGroupId(),
               null,
               null,
-              item.getEstimatedHours(),
+              resolvedEstimatedHours,
               (short) 0,
               null);
-      created.add(issueService.createIssue(issueReq, operatorUserId));
+      IssueResponse createdIssue = issueService.createIssue(issueReq, operatorUserId);
+      if (firstCreatedIssueId == null) {
+        firstCreatedIssueId = createdIssue.id();
+      }
+      created.add(createdIssue);
     }
     log.info(
         "テンプレートから一括チケット登録を完了しました: templateId={}, projectId={}, createdCount={}, operatorUserId={}",
@@ -244,6 +296,41 @@ public class IssueTemplateService {
         created.size(),
         operatorUserId);
     return new BulkIssueCreateResponse(created.size(), created);
+  }
+
+  /** 明細オーバーライド指定の妥当性を検証し、明細IDをキーとしたマップを構築します。 */
+  private Map<Long, BulkIssueItemOverride> buildOverrideMap(
+      IssueTemplate template, List<BulkIssueItemOverride> overrides) {
+    if (overrides == null) {
+      return Map.of();
+    }
+    Set<Long> validItemIds =
+        template.getItems().stream().map(IssueTemplateItem::getId).collect(Collectors.toSet());
+    Map<Long, BulkIssueItemOverride> map = new HashMap<>();
+    for (BulkIssueItemOverride override : overrides) {
+      if (!validItemIds.contains(override.templateItemId())) {
+        throw new IllegalArgumentException(
+            "指定されたテンプレート明細が対象テンプレートに存在しません: " + override.templateItemId());
+      }
+      map.put(override.templateItemId(), override);
+    }
+    return map;
+  }
+
+  /** 文字列内の {@code {{変数名}}} プレースホルダーを指定マップの値（未指定時は空文字）で置換します。 */
+  private String replaceVariables(String text, Map<String, String> variables) {
+    if (text == null || text.isEmpty()) {
+      return text;
+    }
+    Matcher matcher = VARIABLE_PATTERN.matcher(text);
+    StringBuilder sb = new StringBuilder();
+    while (matcher.find()) {
+      String key = matcher.group(1);
+      String value = (variables != null && variables.get(key) != null) ? variables.get(key) : "";
+      matcher.appendReplacement(sb, Matcher.quoteReplacement(value));
+    }
+    matcher.appendTail(sb);
+    return sb.toString();
   }
 
   private void requireTemplateManagePermission(Long projectId, Long operatorUserId) {

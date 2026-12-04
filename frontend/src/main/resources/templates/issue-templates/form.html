@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ja" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${template != null ? 'テンプレート編集' : '新規テンプレート登録'})}"></head>
+<head th:replace="~{fragments/layout :: head(${template != null && template.id != null ? 'テンプレート編集' : '新規テンプレート登録'})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
 
@@ -9,11 +9,11 @@
 
     <section class="card">
       <div class="page-header">
-        <h1 th:text="${template != null ? 'チケットテンプレート編集' : '新規チケットテンプレート登録'}">テンプレート登録</h1>
+        <h1 th:text="${template != null && template.id != null ? 'チケットテンプレート編集' : '新規チケットテンプレート登録'}">テンプレート登録</h1>
         <a th:href="@{/issue-templates}" class="btn">一覧へ戻る</a>
       </div>
 
-      <form th:action="${template != null} ? @{/issue-templates/{id}(id=${template.id})} : @{/issue-templates}" method="post">
+      <form th:action="${template != null && template.id != null} ? @{/issue-templates/{id}(id=${template.id})} : @{/issue-templates}" method="post">
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
           <div class="form-group">
             <label for="t-name">テンプレート名 *</label>
@@ -23,7 +23,8 @@
           <div class="form-group">
             <label for="t-project">対象プロジェクト</label>
             <select id="t-project" name="projectId" class="form-control">
-              <option value="" th:selected="${selectedProjectId == null}">全プロジェクト共通（システム管理者のみ）</option>
+              <option value="" th:if="${currentUser != null && currentUser.admin}"
+                      th:selected="${selectedProjectId == null}">全プロジェクト共通（システム管理者のみ）</option>
               <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
                       th:selected="${selectedProjectId == p.id}"></option>
             </select>
@@ -82,13 +83,17 @@
                 <input name="itemSubject" type="text" class="form-control" required maxlength="255" placeholder="チケット題名">
               </td>
               <td>
-                <input name="itemDescription" type="text" class="form-control" placeholder="説明（任意）">
+                <textarea name="itemDescription" class="form-control" rows="2" placeholder="説明（任意・複数行可）"></textarea>
               </td>
               <td>
                 <input name="itemEstimatedHours" type="number" step="0.25" min="0" class="form-control" style="width:90px;">
               </td>
               <td>
-                <button type="button" class="btn btn-sm" onclick="removeTemplateRow(this)">削除</button>
+                <div style="display:flex; gap:0.25rem; flex-wrap:nowrap;">
+                  <button type="button" class="btn btn-sm move-up-btn" onclick="moveTemplateRow(this, -1)" title="上へ移動">↑</button>
+                  <button type="button" class="btn btn-sm move-down-btn" onclick="moveTemplateRow(this, 1)" title="下へ移動">↓</button>
+                  <button type="button" class="btn btn-sm" onclick="removeTemplateRow(this)">削除</button>
+                </div>
               </td>
             </tr>
             <tr th:each="it : ${template != null ? template.items : null}" class="template-item-row">
@@ -114,14 +119,18 @@
                 <input name="itemSubject" type="text" class="form-control" required maxlength="255" th:value="${it.subject}">
               </td>
               <td>
-                <input name="itemDescription" type="text" class="form-control" th:value="${it.description}">
+                <textarea name="itemDescription" class="form-control" rows="2" th:text="${it.description}"></textarea>
               </td>
               <td>
                 <input name="itemEstimatedHours" type="number" step="0.25" min="0" class="form-control" style="width:90px;"
                        th:value="${it.estimatedHours}">
               </td>
               <td>
-                <button type="button" class="btn btn-sm" onclick="removeTemplateRow(this)">削除</button>
+                <div style="display:flex; gap:0.25rem; flex-wrap:nowrap;">
+                  <button type="button" class="btn btn-sm move-up-btn" onclick="moveTemplateRow(this, -1)" title="上へ移動">↑</button>
+                  <button type="button" class="btn btn-sm move-down-btn" onclick="moveTemplateRow(this, 1)" title="下へ移動">↓</button>
+                  <button type="button" class="btn btn-sm" onclick="removeTemplateRow(this)">削除</button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -136,13 +145,36 @@
   </main>
 
   <script>
+    function updateMoveButtons() {
+      const rows = document.querySelectorAll('#template-items-body .template-item-row');
+      rows.forEach((row, index) => {
+        const upBtn = row.querySelector('.move-up-btn');
+        const downBtn = row.querySelector('.move-down-btn');
+        if (upBtn) upBtn.disabled = index === 0;
+        if (downBtn) downBtn.disabled = index === rows.length - 1;
+      });
+    }
+
     function addTemplateRow() {
       const tbody = document.getElementById('template-items-body');
       const firstRow = tbody.querySelector('.template-item-row');
       if (!firstRow) return;
       const clone = firstRow.cloneNode(true);
-      clone.querySelectorAll('input').forEach(input => { input.value = ''; });
+      clone.querySelectorAll('input, textarea').forEach(el => { el.value = ''; });
       tbody.appendChild(clone);
+      updateMoveButtons();
+    }
+
+    function moveTemplateRow(btn, direction) {
+      const tbody = document.getElementById('template-items-body');
+      const row = btn.closest('tr');
+      if (!row || !tbody) return;
+      if (direction < 0 && row.previousElementSibling) {
+        tbody.insertBefore(row, row.previousElementSibling);
+      } else if (direction > 0 && row.nextElementSibling) {
+        tbody.insertBefore(row.nextElementSibling, row);
+      }
+      updateMoveButtons();
     }
 
     function removeTemplateRow(btn) {
@@ -152,7 +184,10 @@
         return;
       }
       btn.closest('tr').remove();
+      updateMoveButtons();
     }
+
+    document.addEventListener('DOMContentLoaded', updateMoveButtons);
   </script>
 </body>
 </html>

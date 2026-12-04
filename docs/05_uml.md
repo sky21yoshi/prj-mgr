@@ -205,14 +205,14 @@ sequenceDiagram
   API_Client-->>FE_Issue: IssueDto
   FE_Issue-->>Browser: JSON (id, subject, projectId)
 
-  Note over User,DB: テンプレート一括起票の実行
-  User->>FE_Issue: POST /issues/bulk-new (templateId, projectId, parentId, ...)
+  Note over User,DB: テンプレート一括起票の実行（個別調整・変数展開・親子セット対応）
+  User->>FE_Issue: POST /issues/bulk-new (templateId, projectId, createParentChildSet, variables, items)
   FE_Issue->>API_Client: bulkCreateIssues(token, templateId, request)
   API_Client->>BE_Tpl: POST /api/issue-templates/{id}/bulk-create
-  BE_Tpl->>TplSvc: bulkCreate(templateId, request, userId)
-  TplSvc->>Authz: requireProjectPermission(projectId, userId, "create_issues")
+  BE_Tpl->>TplSvc: bulkCreateIssues(templateId, request, userId)
+  TplSvc->>Authz: requireProjectPermission(projectId, userId, "ISSUE_CREATE")
   Authz->>DB: メンバー・ロール権限確認
-  TplSvc->>DB: テンプレート明細・親チケット検証 & Issue 一括 INSERT
+  TplSvc->>DB: 明細フィルタ・変数置換・親チケット連鎖設定 & Issue 一括 INSERT
   DB-->>TplSvc: 作成済み Issue リスト
   TplSvc-->>BE_Tpl: BulkIssueCreateResponse
   BE_Tpl-->>API_Client: 201 Created
