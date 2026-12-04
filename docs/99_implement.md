@@ -87,3 +87,4 @@
 ## 補足（`01_overview.md` 記載外の実装済み機能）
 
 - **管理者によるパスワード初期化**: システム管理者向けのユーザー一覧画面から対象ユーザーのパスワードを初期化する機能が実装済み（`frontend/.../controller/AdminUserController.java`, `backend/.../controller/UserController.java`）。
+- **ユーザー自身のプロフィール・パスワード・下位ロール変更**: ヘッダーのユーザー名リンク（`/profile`）から基本情報編集、パスワード変更、システム権限の自己降格、および参加プロジェクトの同等以下ロール追加を行う機能が実装済み（`frontend/.../controller/ProfileController.java`, `backend/.../controller/UserController.java`）。

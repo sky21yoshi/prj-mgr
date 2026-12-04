@@ -3,7 +3,12 @@ package org.parfait.prjmgr.backend.controller;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import java.util.List;
+import org.parfait.prjmgr.backend.dto.AddProjectRoleRequest;
+import org.parfait.prjmgr.backend.dto.ChangePasswordRequest;
 import org.parfait.prjmgr.backend.dto.PasswordResetResponse;
+import org.parfait.prjmgr.backend.dto.UpdateProfileRequest;
+import org.parfait.prjmgr.backend.dto.UserProfileResponse;
+import org.parfait.prjmgr.backend.dto.UserProfileResponse.ProjectRoleSummary;
 import org.parfait.prjmgr.backend.dto.UserResponse;
 import org.parfait.prjmgr.backend.entity.UserGroup;
 import org.parfait.prjmgr.backend.security.UserPrincipal;
@@ -14,6 +19,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,6 +33,64 @@ public class UserController {
 
   public UserController(UserService userService) {
     this.userService = userService;
+  }
+
+  /**
+   * ログイン中ユーザー自身のプロフィールおよび参加プロジェクトのロール情報を取得します。
+   *
+   * @param principal 認証済みユーザー情報
+   * @return プロフィール統合レスポンス
+   */
+  @GetMapping("/users/me/profile")
+  public ResponseEntity<UserProfileResponse> getMyProfile(
+      @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.ok(userService.getUserProfile(principal.getId()));
+  }
+
+  /**
+   * ログイン中ユーザー自身の基本情報およびシステム権限（降格のみ）を更新します。
+   *
+   * @param request プロフィール更新リクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 更新後のユーザー情報
+   */
+  @PutMapping("/users/me")
+  public ResponseEntity<UserResponse> updateMyProfile(
+      @Valid @RequestBody UpdateProfileRequest request,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.ok(userService.updateProfile(principal.getId(), request));
+  }
+
+  /**
+   * ログイン中ユーザー自身のパスワードを変更します。
+   *
+   * @param request パスワード変更リクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 空のレスポンス（204 No Content）
+   */
+  @PutMapping("/users/me/password")
+  public ResponseEntity<Void> changeMyPassword(
+      @Valid @RequestBody ChangePasswordRequest request,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    userService.changePassword(principal.getId(), request);
+    return ResponseEntity.noContent().build();
+  }
+
+  /**
+   * ログイン中ユーザーの参加プロジェクトに対して下位または同等のロールを追加します。
+   *
+   * @param projectId 対象プロジェクトID
+   * @param request ロール追加リクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 更新後のプロジェクトロールサマリ
+   */
+  @PostMapping("/users/me/projects/{projectId}/roles")
+  public ResponseEntity<ProjectRoleSummary> addMyProjectRole(
+      @PathVariable Long projectId,
+      @Valid @RequestBody AddProjectRoleRequest request,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.ok(
+        userService.addProjectRole(principal.getId(), projectId, request.roleId()));
   }
 
   /**

@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <checkstyle version="9.3">
-<file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\config\HttpLoggingFilter.java">
-</file>
 <file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\controller\IssueTemplateController.java">
 </file>
 <file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\controller\UserController.java">
 </file>
+<file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\AddProjectRoleRequest.java">
+</file>
 <file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\BulkIssueCreateRequest.java">
 </file>
 <file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\BulkIssueCreateResponse.java">
+</file>
+<file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\ChangePasswordRequest.java">
 </file>
 <file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\IssueTemplateItemRequest.java">
 </file>
@@ -18,7 +20,9 @@
 </file>
 <file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\IssueTemplateResponse.java">
 </file>
-<file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\PasswordResetResponse.java">
+<file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\UpdateProfileRequest.java">
+</file>
+<file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\UserProfileResponse.java">
 </file>
 <file name="C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\entity\IssueTemplate.java">
 </file>

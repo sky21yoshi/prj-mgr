@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('ユーザー情報変更')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="page-header">
+      <h1>ユーザー情報変更</h1>
+      <a th:href="@{/}" class="btn">ホームへ戻る</a>
+    </div>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>基本情報・システム権限</h2>
+        <form th:action="@{/profile}" method="post">
+          <div class="form-group">
+            <label for="username">ユーザー名（変更不可）</label>
+            <input id="username" type="text" class="form-control"
+                   th:value="${profile.user.username}" readonly disabled>
+          </div>
+          <div class="form-group">
+            <label for="displayName">表示名</label>
+            <input id="displayName" name="displayName" type="text" class="form-control"
+                   th:value="${profile.user.displayName}" maxlength="128" required>
+          </div>
+          <div class="form-group">
+            <label for="email">メールアドレス</label>
+            <input id="email" name="email" type="email" class="form-control"
+                   th:value="${profile.user.email}" maxlength="255" required>
+          </div>
+          <div class="form-group">
+            <label for="language">言語設定</label>
+            <select id="language" name="language" class="form-control" required>
+              <option value="ja" th:selected="${profile.user.language == 'ja'}">日本語 (ja)</option>
+              <option value="en" th:selected="${profile.user.language == 'en'}">English (en)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="admin">システム権限</label>
+            <th:block th:if="${profile.user.admin}">
+              <select id="admin" name="admin" class="form-control">
+                <option value="true" selected>システム管理者（現状維持）</option>
+                <option value="false">一般ユーザーへ降格</option>
+              </select>
+              <small class="muted">降格すると管理者機能は利用できなくなります（自己昇格はできません）。</small>
+            </th:block>
+            <th:block th:if="${!profile.user.admin}">
+              <input id="admin" type="text" class="form-control" value="一般ユーザー（昇格不可）" readonly disabled>
+            </th:block>
+          </div>
+          <button type="submit" class="btn btn-primary">基本情報を保存</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>パスワード変更</h2>
+        <form th:action="@{/profile/password}" method="post">
+          <div class="form-group">
+            <label for="currentPassword">現在のパスワード</label>
+            <input id="currentPassword" name="currentPassword" type="password" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label for="newPassword">新しいパスワード（8文字以上）</label>
+            <input id="newPassword" name="newPassword" type="password" class="form-control"
+                   minlength="8" maxlength="128" required>
+          </div>
+          <div class="form-group">
+            <label for="confirmPassword">新しいパスワード（確認用）</label>
+            <input id="confirmPassword" name="confirmPassword" type="password" class="form-control"
+                   minlength="8" maxlength="128" required>
+          </div>
+          <button type="submit" class="btn btn-primary">パスワードを変更</button>
+        </form>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top: 1.5rem;">
+      <h2>参加プロジェクトのロール設定</h2>
+      <p class="muted">現在保持している最上位ロールと同等以下の下位ロールのみ追加できます（既存ロールの削除はできません）。</p>
+      <p class="muted" th:if="${profile.projectRoles == null || profile.projectRoles.isEmpty()}">
+        参加しているプロジェクトはありません。
+      </p>
+      <table th:if="${profile.projectRoles != null && !profile.projectRoles.isEmpty()}">
+        <thead>
+          <tr>
+            <th>プロジェクト</th>
+            <th>現在のロール</th>
+            <th>下位ロールの追加</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="pr : ${profile.projectRoles}">
+            <td>
+              <a th:href="@{/projects/{id}(id=${pr.projectId})}" th:text="${pr.projectName}">Project</a>
+              <span class="muted" th:text="'(' + ${pr.projectIdentifier} + ')'"></span>
+            </td>
+            <td>
+              <span class="badge" th:each="r : ${pr.currentRoles}" th:text="${r.name}"
+                    style="margin-right: 0.25rem;">ロール</span>
+            </td>
+            <td>
+              <form th:if="${pr.addableRoles != null && !pr.addableRoles.isEmpty()}"
+                    th:action="@{/profile/projects/{projectId}/roles(projectId=${pr.projectId})}"
+                    method="post" style="display:flex; gap:0.5rem; align-items:center;">
+                <select name="roleId" class="form-control" style="max-width: 220px;" required>
+                  <option th:each="ar : ${pr.addableRoles}" th:value="${ar.id}" th:text="${ar.name}">Role</option>
+                </select>
+                <button type="submit" class="btn btn-sm btn-primary">追加</button>
+              </form>
+              <span class="muted" th:if="${pr.addableRoles == null || pr.addableRoles.isEmpty()}">
+                追加可能な下位ロールはありません
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

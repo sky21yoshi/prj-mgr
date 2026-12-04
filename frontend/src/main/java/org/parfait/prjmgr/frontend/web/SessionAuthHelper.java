@@ -65,6 +65,16 @@ public class SessionAuthHelper {
   }
 
   /**
+   * HTTP セッションに保持されているログイン中のユーザー情報を更新します。
+   *
+   * @param session HTTP セッション
+   * @param user 更新後のユーザー情報
+   */
+  public void updateCurrentUser(HttpSession session, UserDto user) {
+    session.setAttribute(SESSION_USER_KEY, user);
+  }
+
+  /**
    * HTTP セッションに保持されているログイン中のユーザー情報を取得します。
    *
    * @param session HTTP セッション

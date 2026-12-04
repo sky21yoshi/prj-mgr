@@ -23,6 +23,7 @@ flowchart LR
       UC_Reg["ユーザー登録"]
       UC_Login["ログイン / ログアウト"]
       UC_Dash["ダッシュボード閲覧\n(プロジェクト・最近チケット)"]
+      UC_Profile["ユーザー情報・パスワード変更\n(自己降格 / 下位ロール追加)"]
     end
 
     subgraph ProjectUC["プロジェクト管理"]
@@ -59,6 +60,7 @@ flowchart LR
 
   Member --> UC_Login
   Member --> UC_Dash
+  Member --> UC_Profile
   Member --> UC_ProjView
   Member --> UC_ProjEdit
   Member --> UC_Member
@@ -393,8 +395,8 @@ flowchart TB
 
   subgraph FrontendContainer["frontend コンテナ (Spring Boot + Thymeleaf)"]
     FE_Sec["FrontendSecurityConfig\nSessionAuthHelper"]
-    FE_Views["Thymeleaf Templates\n(index / projects / issues /\nissue-templates / time-entries / admin)"]
-    FE_Ctrl["Frontend Controllers\n(Home / Auth / Project / Issue /\nIssueTemplate / TimeEntry / AdminUser)"]
+    FE_Views["Thymeleaf Templates\n(index / projects / issues /\nissue-templates / time-entries / profile / admin)"]
+    FE_Ctrl["Frontend Controllers\n(Home / Auth / Profile / Project / Issue /\nIssueTemplate / TimeEntry / AdminUser)"]
     FE_Client["BackendApiClient\n(RestClient + LoggingInterceptor)"]
 
     FE_Views <--> FE_Ctrl

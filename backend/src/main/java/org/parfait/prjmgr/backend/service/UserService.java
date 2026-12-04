@@ -3,20 +3,34 @@ package org.parfait.prjmgr.backend.service;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.parfait.prjmgr.backend.dto.ChangePasswordRequest;
 import org.parfait.prjmgr.backend.dto.PasswordResetResponse;
+import org.parfait.prjmgr.backend.dto.UpdateProfileRequest;
+import org.parfait.prjmgr.backend.dto.UserProfileResponse;
+import org.parfait.prjmgr.backend.dto.UserProfileResponse.ProjectRoleSummary;
+import org.parfait.prjmgr.backend.dto.UserProfileResponse.RoleSummary;
 import org.parfait.prjmgr.backend.dto.UserResponse;
+import org.parfait.prjmgr.backend.entity.ProjectMember;
+import org.parfait.prjmgr.backend.entity.Role;
 import org.parfait.prjmgr.backend.entity.User;
 import org.parfait.prjmgr.backend.entity.UserGroup;
 import org.parfait.prjmgr.backend.entity.UserGroupMember;
 import org.parfait.prjmgr.backend.entity.UserGroupMemberId;
 import org.parfait.prjmgr.backend.exception.ConflictException;
 import org.parfait.prjmgr.backend.exception.ResourceNotFoundException;
+import org.parfait.prjmgr.backend.repository.ProjectMemberRepository;
+import org.parfait.prjmgr.backend.repository.RoleRepository;
 import org.parfait.prjmgr.backend.repository.UserGroupMemberRepository;
 import org.parfait.prjmgr.backend.repository.UserGroupRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +49,8 @@ public class UserService {
   private final UserRepository userRepository;
   private final UserGroupRepository userGroupRepository;
   private final UserGroupMemberRepository userGroupMemberRepository;
+  private final ProjectMemberRepository projectMemberRepository;
+  private final RoleRepository roleRepository;
   private final AuthorizationService authorizationService;
   private final PasswordEncoder passwordEncoder;
   private final SecureRandom secureRandom = new SecureRandom();
@@ -43,11 +59,15 @@ public class UserService {
       UserRepository userRepository,
       UserGroupRepository userGroupRepository,
       UserGroupMemberRepository userGroupMemberRepository,
+      ProjectMemberRepository projectMemberRepository,
+      RoleRepository roleRepository,
       AuthorizationService authorizationService,
       PasswordEncoder passwordEncoder) {
     this.userRepository = userRepository;
     this.userGroupRepository = userGroupRepository;
     this.userGroupMemberRepository = userGroupMemberRepository;
+    this.projectMemberRepository = projectMemberRepository;
+    this.roleRepository = roleRepository;
     this.authorizationService = authorizationService;
     this.passwordEncoder = passwordEncoder;
   }
@@ -167,6 +187,358 @@ public class UserService {
     log.info(
         "管理者がユーザーのパスワードを初期化しました: operatorUserId={}, targetUserId={}", operatorUserId, targetUserId);
     return new PasswordResetResponse(target.getId(), target.getUsername(), temporaryPassword);
+  }
+
+  /**
+   * ログイン中ユーザー自身のプロフィールおよび参加プロジェクトのロール情報を取得します。
+   *
+   * @param userId 認証済みユーザーID
+   * @return プロフィール統合レスポンス
+   */
+  @Transactional(readOnly = true)
+  public UserProfileResponse getUserProfile(Long userId) {
+    User user =
+        userRepository
+            .findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+    List<Role> allRoles = roleRepository.findAllByOrderByDisplayOrderAsc();
+    List<ProjectRoleSummary> projectRoles =
+        projectMemberRepository.findByUserId(userId).stream()
+            .sorted(Comparator.comparing(m -> m.getProject().getId()))
+            .map(member -> buildProjectRoleSummary(member, user.isAdmin(), allRoles))
+            .toList();
+    return new UserProfileResponse(UserResponse.from(user), projectRoles);
+  }
+
+  /**
+   * ログイン中ユーザー自身の基本情報およびシステム権限（降格のみ）を更新します。
+   *
+   * @param userId 認証済みユーザーID
+   * @param request 更新リクエスト
+   * @return 更新後のユーザー情報
+   */
+  @Transactional
+  public UserResponse updateProfile(Long userId, UpdateProfileRequest request) {
+    User user =
+        userRepository
+            .findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+
+    // システム管理者権限への昇格は禁止し、管理者自身の降格または現状維持のみ許可する
+    if (Boolean.TRUE.equals(request.admin()) && !user.isAdmin()) {
+      throw new AccessDeniedException("システム管理者権限への昇格は許可されていません");
+    }
+    if (Boolean.FALSE.equals(request.admin()) && user.isAdmin()) {
+      user.setAdmin(false);
+    }
+
+    String normalizedEmail = request.email().trim();
+    userRepository
+        .findByEmail(normalizedEmail)
+        .ifPresent(
+            other -> {
+              if (!other.getId().equals(userId)) {
+                throw new ConflictException("メールアドレスは既に使用されています: " + normalizedEmail);
+              }
+            });
+
+    user.setDisplayName(request.displayName().trim());
+    user.setEmail(normalizedEmail);
+    user.setLanguage(request.language().trim());
+    return UserResponse.from(userRepository.save(user));
+  }
+
+  /**
+   * ログイン中ユーザー自身のパスワードを変更します。
+   *
+   * @param userId 認証済みユーザーID
+   * @param request パスワード変更リクエスト
+   */
+  @Transactional
+  public void changePassword(Long userId, ChangePasswordRequest request) {
+    User user =
+        userRepository
+            .findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+    if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+      throw new IllegalArgumentException("現在のパスワードが正しくありません");
+    }
+    if (!request.newPassword().equals(request.confirmPassword())) {
+      throw new IllegalArgumentException("新しいパスワードと確認用パスワードが一致しません");
+    }
+    user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+    userRepository.save(user);
+    log.info("ユーザーが自身のパスワードを変更しました: userId={}", userId);
+  }
+
+  /**
+   * 参加プロジェクトに対して、現在保持している最上位ロールと同等以下の下位ロールを追加します。
+   *
+   * @param userId 認証済みユーザーID
+   * @param projectId 対象プロジェクトID
+   * @param roleId 追加するロールID
+   * @return 更新後のプロジェクトロールサマリ
+   */
+  @Transactional
+  public ProjectRoleSummary addProjectRole(Long userId, Long projectId, Long roleId) {
+    User user =
+        userRepository
+            .findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+    ProjectMember member =
+        projectMemberRepository
+            .findByProjectIdAndUserId(projectId, userId)
+            .orElseThrow(() -> new AccessDeniedException("このプロジェクトのメンバーではありません"));
+    Role targetRole =
+        roleRepository
+            .findById(roleId)
+            .orElseThrow(() -> new ResourceNotFoundException("ロールが見つかりません: " + roleId));
+
+    // 一般ユーザーは現在保持する最上位ロール（最小 displayOrder）より上位のロール追加を禁止する
+    if (!user.isAdmin()) {
+      if (member.getRoles().isEmpty()) {
+        throw new AccessDeniedException("現在のロールが存在しないためロールを追加できません");
+      }
+      int minOrder =
+          member.getRoles().stream()
+              .mapToInt(Role::getDisplayOrder)
+              .min()
+              .orElse(Integer.MAX_VALUE);
+      if (targetRole.getDisplayOrder() < minOrder) {
+        throw new AccessDeniedException("現在の権限より上位のロールは追加できません");
+      }
+    }
+
+    // 既存ロールは削除せず、未保持の場合のみ追加する（冪等性の確保）
+    boolean alreadyAssigned =
+        member.getRoles().stream().anyMatch(role -> role.getId().equals(targetRole.getId()));
+    if (!alreadyAssigned) {
+      Set<Role> updatedRoles = new HashSet<>(member.getRoles());
+      updatedRoles.add(targetRole);
+      member.setRoles(updatedRoles);
+      projectMemberRepository.save(member);
+    }
+
+    List<Role> allRoles = roleRepository.findAllByOrderByDisplayOrderAsc();
+    return buildProjectRoleSummary(member, user.isAdmin(), allRoles);
+  }
+
+  /** 参加プロジェクトメンバー情報から保持ロールと追加可能ロールのサマリを構築します。 */
+  private ProjectRoleSummary buildProjectRoleSummary(
+      ProjectMember member, boolean isSystemAdmin, List<Role> allRoles) {
+    List<RoleSummary> currentRoles =
+        member.getRoles().stream()
+            .sorted(Comparator.comparingInt(Role::getDisplayOrder).thenComparingLong(Role::getId))
+            .map(r -> new RoleSummary(r.getId(), r.getName(), r.getDisplayOrder()))
+            .toList();
+
+    Set<Long> ownedRoleIds =
+        member.getRoles().stream().map(Role::getId).collect(Collectors.toSet());
+
+    List<RoleSummary> addableRoles;
+    if (isSystemAdmin) {
+      addableRoles =
+          allRoles.stream()
+              .filter(r -> !ownedRoleIds.contains(r.getId()))
+              .map(r -> new RoleSummary(r.getId(), r.getName(), r.getDisplayOrder()))
+              .toList();
+    } else if (member.getRoles().isEmpty()) {
+      addableRoles = List.of();
+    } else {
+      int minOrder =
+          member.getRoles().stream()
+              .mapToInt(Role::getDisplayOrder)
+              .min()
+              .orElse(Integer.MAX_VALUE);
+      addableRoles =
+          allRoles.stream()
+              .filter(r -> !ownedRoleIds.contains(r.getId()) && r.getDisplayOrder() >= minOrder)
+              .map(r -> new RoleSummary(r.getId(), r.getName(), r.getDisplayOrder()))
+              .toList();
+    }
+
+    return new ProjectRoleSummary(
+        member.getProject().getId(),
+        member.getProject().getName(),
+        member.getProject().getIdentifier(),
+        currentRoles,
+        addableRoles);
+  }
+
+  /**
+   * ログイン中ユーザー自身のプロフィールおよび参加プロジェクトのロール情報を取得します。
+   *
+   * @param userId 認証済みユーザーID
+   * @return プロフィール統合レスポンス
+   */
+  @Transactional(readOnly = true)
+  public UserProfileResponse getUserProfile(Long userId) {
+    User user =
+        userRepository
+            .findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+    List<Role> allRoles = roleRepository.findAllByOrderByDisplayOrderAsc();
+    List<ProjectRoleSummary> projectRoles =
+        projectMemberRepository.findByUserId(userId).stream()
+            .sorted(Comparator.comparing(m -> m.getProject().getId()))
+            .map(member -> buildProjectRoleSummary(member, user.isAdmin(), allRoles))
+            .toList();
+    return new UserProfileResponse(UserResponse.from(user), projectRoles);
+  }
+
+  /**
+   * ログイン中ユーザー自身の基本情報およびシステム権限（降格のみ）を更新します。
+   *
+   * @param userId 認証済みユーザーID
+   * @param request 更新リクエスト
+   * @return 更新後のユーザー情報
+   */
+  @Transactional
+  public UserResponse updateProfile(Long userId, UpdateProfileRequest request) {
+    User user =
+        userRepository
+            .findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+
+    // システム管理者権限への昇格は禁止し、管理者自身の降格または現状維持のみ許可する
+    if (Boolean.TRUE.equals(request.admin()) && !user.isAdmin()) {
+      throw new AccessDeniedException("システム管理者権限への昇格は許可されていません");
+    }
+    if (Boolean.FALSE.equals(request.admin()) && user.isAdmin()) {
+      user.setAdmin(false);
+    }
+
+    String normalizedEmail = request.email().trim();
+    userRepository
+        .findByEmail(normalizedEmail)
+        .ifPresent(
+            other -> {
+              if (!other.getId().equals(userId)) {
+                throw new ConflictException("メールアドレスは既に使用されています: " + normalizedEmail);
+              }
+            });
+
+    user.setDisplayName(request.displayName().trim());
+    user.setEmail(normalizedEmail);
+    user.setLanguage(request.language().trim());
+    return UserResponse.from(userRepository.save(user));
+  }
+
+  /**
+   * ログイン中ユーザー自身のパスワードを変更します。
+   *
+   * @param userId 認証済みユーザーID
+   * @param request パスワード変更リクエスト
+   */
+  @Transactional
+  public void changePassword(Long userId, ChangePasswordRequest request) {
+    User user =
+        userRepository
+            .findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+    if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+      throw new IllegalArgumentException("現在のパスワードが正しくありません");
+    }
+    if (!request.newPassword().equals(request.confirmPassword())) {
+      throw new IllegalArgumentException("新しいパスワードと確認用パスワードが一致しません");
+    }
+    user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+    userRepository.save(user);
+    log.info("ユーザーが自身のパスワードを変更しました: userId={}", userId);
+  }
+
+  /**
+   * 参加プロジェクトに対して、現在保持している最上位ロールと同等以下の下位ロールを追加します。
+   *
+   * @param userId 認証済みユーザーID
+   * @param projectId 対象プロジェクトID
+   * @param roleId 追加するロールID
+   * @return 更新後のプロジェクトロールサマリ
+   */
+  @Transactional
+  public ProjectRoleSummary addProjectRole(Long userId, Long projectId, Long roleId) {
+    User user =
+        userRepository
+            .findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+    ProjectMember member =
+        projectMemberRepository
+            .findByProjectIdAndUserId(projectId, userId)
+            .orElseThrow(() -> new AccessDeniedException("このプロジェクトのメンバーではありません"));
+    Role targetRole =
+        roleRepository
+            .findById(roleId)
+            .orElseThrow(() -> new ResourceNotFoundException("ロールが見つかりません: " + roleId));
+
+    // 一般ユーザーは現在保持する最上位ロール（最小 displayOrder）より上位のロール追加を禁止する
+    if (!user.isAdmin()) {
+      if (member.getRoles().isEmpty()) {
+        throw new AccessDeniedException("現在のロールが存在しないためロールを追加できません");
+      }
+      int minOrder =
+          member.getRoles().stream()
+              .mapToInt(Role::getDisplayOrder)
+              .min()
+              .orElse(Integer.MAX_VALUE);
+      if (targetRole.getDisplayOrder() < minOrder) {
+        throw new AccessDeniedException("現在の権限より上位のロールは追加できません");
+      }
+    }
+
+    // 既存ロールは削除せず、未保持の場合のみ追加する（冪等性の確保）
+    boolean alreadyAssigned =
+        member.getRoles().stream().anyMatch(role -> role.getId().equals(targetRole.getId()));
+    if (!alreadyAssigned) {
+      Set<Role> updatedRoles = new HashSet<>(member.getRoles());
+      updatedRoles.add(targetRole);
+      member.setRoles(updatedRoles);
+      projectMemberRepository.save(member);
+    }
+
+    List<Role> allRoles = roleRepository.findAllByOrderByDisplayOrderAsc();
+    return buildProjectRoleSummary(member, user.isAdmin(), allRoles);
+  }
+
+  /** 参加プロジェクトメンバー情報から保持ロールと追加可能ロールのサマリを構築します。 */
+  private ProjectRoleSummary buildProjectRoleSummary(
+      ProjectMember member, boolean isSystemAdmin, List<Role> allRoles) {
+    List<RoleSummary> currentRoles =
+        member.getRoles().stream()
+            .sorted(Comparator.comparingInt(Role::getDisplayOrder).thenComparingLong(Role::getId))
+            .map(r -> new RoleSummary(r.getId(), r.getName(), r.getDisplayOrder()))
+            .toList();
+
+    Set<Long> ownedRoleIds =
+        member.getRoles().stream().map(Role::getId).collect(Collectors.toSet());
+
+    List<RoleSummary> addableRoles;
+    if (isSystemAdmin) {
+      addableRoles =
+          allRoles.stream()
+              .filter(r -> !ownedRoleIds.contains(r.getId()))
+              .map(r -> new RoleSummary(r.getId(), r.getName(), r.getDisplayOrder()))
+              .toList();
+    } else if (member.getRoles().isEmpty()) {
+      addableRoles = List.of();
+    } else {
+      int minOrder =
+          member.getRoles().stream()
+              .mapToInt(Role::getDisplayOrder)
+              .min()
+              .orElse(Integer.MAX_VALUE);
+      addableRoles =
+          allRoles.stream()
+              .filter(r -> !ownedRoleIds.contains(r.getId()) && r.getDisplayOrder() >= minOrder)
+              .map(r -> new RoleSummary(r.getId(), r.getName(), r.getDisplayOrder()))
+              .toList();
+    }
+
+    return new ProjectRoleSummary(
+        member.getProject().getId(),
+        member.getProject().getName(),
+        member.getProject().getIdentifier(),
+        currentRoles,
+        addableRoles);
   }
 
   /**

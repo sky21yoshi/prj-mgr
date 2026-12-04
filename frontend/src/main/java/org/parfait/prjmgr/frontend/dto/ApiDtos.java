@@ -269,4 +269,29 @@ public final class ApiDtos {
 
   /** テンプレート一括起票レスポンス DTO。 */
   public record BulkIssueCreateResponseDto(int createdCount, List<IssueDto> issues) {}
+
+  /** ロール簡易情報 DTO。 */
+  public record RoleSummaryDto(Long id, String name, int displayOrder) {}
+
+  /** 参加プロジェクト単位のロールサマリ DTO。 */
+  public record ProjectRoleSummaryDto(
+      Long projectId,
+      String projectName,
+      String projectIdentifier,
+      List<RoleSummaryDto> currentRoles,
+      List<RoleSummaryDto> addableRoles) {}
+
+  /** ユーザープロフィール統合レスポンス DTO。 */
+  public record UserProfileResponseDto(UserDto user, List<ProjectRoleSummaryDto> projectRoles) {}
+
+  /** プロフィール基本情報更新リクエスト DTO。 */
+  public record UpdateProfileRequest(
+      String displayName, String email, String language, Boolean admin) {}
+
+  /** パスワード変更リクエスト DTO。 */
+  public record ChangePasswordRequest(
+      String currentPassword, String newPassword, String confirmPassword) {}
+
+  /** 参加プロジェクト下位ロール追加リクエスト DTO。 */
+  public record AddProjectRoleRequest(Long roleId) {}
 }

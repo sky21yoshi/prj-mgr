@@ -5,9 +5,11 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.AddProjectRoleRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.AuthResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateResponseDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.ChangePasswordRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ErrorResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueJournalDto;
@@ -24,12 +26,15 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectMemberDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectMemberRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectRoleSummaryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.RegisterRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeEntryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeEntryRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeSummaryDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.UpdateProfileRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserGroupDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.UserProfileResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionRequest;
 import org.springframework.beans.factory.annotation.Value;
@@ -931,6 +936,84 @@ public class BackendApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .toBodilessEntity());
+  }
+
+  /**
+   * ログイン中ユーザー自身のプロフィールおよび参加プロジェクトのロール情報を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @return プロフィール統合レスポンス
+   */
+  public UserProfileResponseDto getUserProfile(String token) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri("/api/users/me/profile")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(UserProfileResponseDto.class));
+  }
+
+  /**
+   * ログイン中ユーザー自身の基本情報およびシステム権限（降格のみ）を更新します。
+   *
+   * @param token JWT アクセストークン
+   * @param request プロフィール更新リクエスト
+   * @return 更新後のユーザー情報
+   */
+  public UserDto updateProfile(String token, UpdateProfileRequest request) {
+    return execute(
+        () ->
+            restClient
+                .put()
+                .uri("/api/users/me")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(UserDto.class));
+  }
+
+  /**
+   * ログイン中ユーザー自身のパスワードを変更します。
+   *
+   * @param token JWT アクセストークン
+   * @param request パスワード変更リクエスト
+   */
+  public void changePassword(String token, ChangePasswordRequest request) {
+    executeVoid(
+        () ->
+            restClient
+                .put()
+                .uri("/api/users/me/password")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .toBodilessEntity());
+  }
+
+  /**
+   * ログイン中ユーザーの参加プロジェクトに対して下位または同等のロールを追加します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId 対象プロジェクトID
+   * @param request ロール追加リクエスト
+   * @return 更新後のプロジェクトロールサマリ
+   */
+  public ProjectRoleSummaryDto addMyProjectRole(
+      String token, Long projectId, AddProjectRoleRequest request) {
+    return execute(
+        () ->
+            restClient
+                .post()
+                .uri("/api/users/me/projects/{projectId}/roles", projectId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(ProjectRoleSummaryDto.class));
   }
 
   /** Bearer 認証ヘッダ値を生成します。 */

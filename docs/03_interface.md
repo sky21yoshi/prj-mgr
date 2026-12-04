@@ -66,6 +66,10 @@ Authorization: Bearer <accessToken>
 | 認証 | `GET` | `/api/auth/me` | 必須 | ログイン中ユーザー情報取得 |
 | ユーザー | `GET` | `/api/users` | 必須 | ユーザー一覧取得 |
 | ユーザー | `GET` | `/api/users/{id}` | 必須 | ユーザー詳細取得 |
+| ユーザー | `GET` | `/api/users/me/profile` | 必須 | ログイン中ユーザーのプロフィール・参加プロジェクトロール取得 |
+| ユーザー | `PUT` | `/api/users/me` | 必須 | ログイン中ユーザーの基本情報・システム権限（降格のみ）更新 |
+| ユーザー | `PUT` | `/api/users/me/password` | 必須 | ログイン中ユーザーのパスワード変更 |
+| ユーザー | `POST` | `/api/users/me/projects/{projectId}/roles` | 必須 | 参加プロジェクトへの下位または同等のロール追加 |
 | グループ | `GET` | `/api/groups` | 必須 | グループ一覧取得 |
 | グループ | `POST` | `/api/groups` | 必須 | グループ作成 |
 | グループ | `POST` | `/api/groups/{groupId}/members/{userId}` | 必須 | グループへユーザー追加 |
@@ -184,6 +188,10 @@ Authorization: Bearer <accessToken>
 
 - **`GET /api/users`**: 全ユーザーの一覧（`UserResponse[]`）を返却 (`200 OK`)。
 - **`GET /api/users/{id}`**: 指定 ID のユーザー（`UserResponse`）を返却 (`200 OK`)。
+- **`GET /api/users/me/profile`**: ログイン中ユーザーの基本情報と参加プロジェクトごとの保持ロール・追加可能下位ロール一覧（`UserProfileResponse`）を返却 (`200 OK`)。
+- **`PUT /api/users/me`**: ログイン中ユーザー自身の基本情報（`displayName`, `email`, `language`）およびシステム権限（管理者自身の降格のみ可、昇格は `403 Forbidden`）を更新 (`200 OK`)。
+- **`PUT /api/users/me/password`**: 現在のパスワード照合の上でログイン中ユーザー自身のパスワード（8〜128文字）を変更 (`204 No Content`)。
+- **`POST /api/users/me/projects/{projectId}/roles`**: 参加プロジェクトに対して現在保持している最上位ロールと同等以下（システム管理者は全ロール可）のロールを追加 (`200 OK`、上位ロールや未参加プロジェクトは `403 Forbidden`)。
 - **`POST /api/users/{id}/reset-password`**: システム管理者権限で他の有効ユーザーのパスワードを 12 文字のランダム一時パスワードへ初期化 (`200 OK`)。
   - レスポンス: `{ "userId": 2, "username": "yoshi", "temporaryPassword": "..." }`（本人・非アクティブユーザー指定時は `400 Bad Request`、非管理者は `403 Forbidden`）
 - **`GET /api/groups`**: 全グループの一覧を返却 (`200 OK`)。

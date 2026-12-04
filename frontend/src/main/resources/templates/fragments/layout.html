@@ -18,7 +18,9 @@
     </div>
     <div class="topbar-user">
       <th:block th:if="${currentUser != null}">
-        <span th:text="${currentUser.displayName} + ' (@' + ${currentUser.username} + ')'">User</span>
+        <a th:href="@{/profile}"
+           th:text="${currentUser.displayName} + ' (@' + ${currentUser.username} + ')'"
+           title="ユーザー情報変更">User</a>
         <form th:action="@{/logout}" method="post" style="margin:0;">
           <button type="submit" class="btn btn-sm">ログアウト</button>
         </form>

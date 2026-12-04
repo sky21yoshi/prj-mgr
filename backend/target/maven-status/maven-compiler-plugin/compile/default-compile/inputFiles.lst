@@ -8,9 +8,11 @@ C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\controller\Mas
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\controller\ProjectController.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\controller\TimeEntryController.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\controller\UserController.java
+C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\AddProjectRoleRequest.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\AuthResponse.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\BulkIssueCreateRequest.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\BulkIssueCreateResponse.java
+C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\ChangePasswordRequest.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\IssueJournalRequest.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\IssueJournalResponse.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\IssueRelationRequest.java
@@ -33,6 +35,8 @@ C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\RegisterRe
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\TimeEntryRequest.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\TimeEntryResponse.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\TimeSummaryResponse.java
+C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\UpdateProfileRequest.java
+C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\UserProfileResponse.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\UserResponse.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\VersionRequest.java
 C:\repos\prj-mgr\backend\src\main\java\org\parfait\prjmgr\backend\dto\VersionResponse.java
