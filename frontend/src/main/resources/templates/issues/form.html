@@ -71,8 +71,16 @@
 
         <div class="form-group">
           <label for="description">説明</label>
-          <textarea id="description" name="description" class="form-control"
-                    th:text="${issue != null} ? ${issue.description} : ''"></textarea>
+          <div class="md-editor" data-markdown-editor>
+            <div class="md-tabs" role="tablist">
+              <button type="button" class="md-tab is-active" data-md-tab="write" role="tab" aria-selected="true">編集</button>
+              <button type="button" class="md-tab" data-md-tab="preview" role="tab" aria-selected="false">プレビュー</button>
+            </div>
+            <textarea id="description" name="description" class="form-control" data-md-input
+                      placeholder="マークダウン記法で記述できます"
+                      th:text="${issue != null} ? ${issue.description} : ''"></textarea>
+            <div class="md-preview-pane markdown-body" data-md-preview hidden></div>
+          </div>
         </div>
 
         <div class="grid-2">
@@ -203,6 +211,7 @@
       }
       if (descEl) {
         descEl.value = applySingleVars(activeTemplateRawDescription, varMap, emptyAsBlank);
+        descEl.dispatchEvent(new CustomEvent('md:refresh'));
       }
     }
 
@@ -233,6 +242,10 @@
       setVal('priorityId', firstItem.priorityId);
       setVal('subject', firstItem.subject || '');
       setVal('description', firstItem.description || '');
+      const descRefreshEl = document.getElementById('description');
+      if (descRefreshEl) {
+        descRefreshEl.dispatchEvent(new CustomEvent('md:refresh'));
+      }
       const hoursEl = document.getElementById('estimatedHours');
       if (hoursEl) {
         hoursEl.value = firstItem.estimatedHours !== null && firstItem.estimatedHours !== undefined
@@ -341,5 +354,6 @@
       }
     })();
   </script>
+  <script th:src="@{/js/markdown-preview.js}"></script>
 </body>
 </html>

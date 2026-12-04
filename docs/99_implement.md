@@ -19,7 +19,7 @@
 
 | 機能 | 状況 | 実装済み内容 | 未実装・不足点 | 主な関連ファイル |
 | :--- | :--- | :--- | :--- | :--- |
-| **チケット作成・編集・履歴管理** | **実装済み** | トラッカー、ステータス、優先度、担当者（ユーザー／グループ）、開始日、期日、予定工数、進捗率、ウォッチャー、変更履歴・コメント（`issue_journals`） | — | `backend/.../entity/Issue.java`<br>`backend/.../controller/IssueController.java`<br>`frontend/.../templates/issues/detail.html` |
+| **チケット作成・編集・履歴管理** | **実装済み** | トラッカー、ステータス、優先度、担当者（ユーザー／グループ）、開始日、期日、予定工数、進捗率、ウォッチャー、変更履歴・コメント（`issue_journals`）、説明欄・コメント欄のマークダウン描画および編集/プレビュー切替（`commonmark` + `jsoup` 許可リストサニタイズ、`POST /markdown/preview`） | — | `backend/.../entity/Issue.java`<br>`backend/.../controller/IssueController.java`<br>`frontend/.../service/MarkdownRenderer.java`<br>`frontend/.../controller/MarkdownPreviewController.java`<br>`frontend/.../templates/issues/detail.html`<br>`frontend/.../templates/issues/form.html` |
 | **親子チケット・関連チケット** | **実装済み** | 親子階層（`parent_id`）、親チケット番号入力時の題名プレビュー表示（`/issues/{id}/summary`）、関連チケットの追加・削除 | — | `frontend/.../templates/issues/form.html`<br>`frontend/.../templates/issues/bulk-form.html`<br>`backend/.../controller/IssueController.java` |
 | **フィルタ・一括編集・インポート／エクスポート** | **一部実装** | 複数条件での絞り込み（プロジェクト、ステータス、トラッカー、優先度、担当者、担当グループ、未設定、バージョン、キーワード） | チェックボックス選択による一括編集、CSV インポート／エクスポート | `backend/.../controller/IssueController.java`<br>`frontend/.../templates/issues/list.html` |
 | **ガントチャート** | **未実装** | — | 工程表の自動描画機能全般 | — |

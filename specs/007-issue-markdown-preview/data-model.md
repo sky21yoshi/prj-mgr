@@ -42,7 +42,7 @@
 | 空文字 / `null` / 空白のみ | 空文字 `""` を返却 | FR-008 |
 | 単一改行（ソフトブレーク） | `<br />` へ変換し既存プレーンテキストの改行を維持 | FR-002, FR-010 |
 | GFM 拡張記法 | 見出し・強調・取り消し線・リスト・タスクリスト・コード・引用・表・水平線・リンクを HTML 変換 | FR-002 |
-| 許可 HTML タグ（生 HTML） | 許可リストに含まれる要素（`<br>`, `<details>`, `<summary>` 等）のみ有効化し、危険な要素（`<script>`, `<iframe>`, `<style>` 等）およびイベントハンドラ属性は除去 | FR-009 |
+| 許可 HTML タグ（生 HTML） | `Safelist.none()` 起点で次の許可タグのみ有効化: `h1`〜`h6`, `p`, `br`, `hr`, `strong`, `b`, `em`, `i`, `del`, `s`, `code`, `pre`, `blockquote`, `ul`, `ol`, `li`, `table`, `thead`, `tbody`, `tr`, `th`, `td`, `a`, `img`, `input`（チェックボックス限定）, `details`（`open` 属性可）, `summary`。これら以外の危険な要素（`<script>`, `<iframe>`, `<style>` 等）およびイベントハンドラ属性・`style` 属性は除去 | FR-009 |
 | タスクリスト `<input>` | `type="checkbox"` のみ許可し、`disabled` を強制付与 | FR-002, Assumptions |
 | リンク `<a href>` | `http://`, `https://`, `mailto:`, または安全な相対パスのみ許可。不正スキーム（`javascript:`, `data:` 等）は `href` を除去。有効リンクには `target="_blank"` と `rel="noopener noreferrer"` を強制付与 | FR-009, FR-014 |
 | 画像 `<img src>` | 同一サイト内相対パス（スキーム無し・`//` 開始不可）のみ許可し `loading="lazy"` を付与。外部 URL（`http://`, `https://`, `//...`）および危険スキームの `<img>` は除去 | FR-013 |

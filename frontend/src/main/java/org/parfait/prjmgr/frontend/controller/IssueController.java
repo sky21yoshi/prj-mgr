@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -16,11 +17,13 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueItemOverride;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueJournalDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
+import org.parfait.prjmgr.frontend.service.MarkdownRenderer;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,16 +49,22 @@ public class IssueController {
 
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
+  private final MarkdownRenderer markdownRenderer;
 
   /**
    * コンストラクタ。
    *
    * @param apiClient バックエンド API クライアント
    * @param sessionAuthHelper セッション認証ヘルパー
+   * @param markdownRenderer マークダウン変換・サニタイズサービス
    */
-  public IssueController(BackendApiClient apiClient, SessionAuthHelper sessionAuthHelper) {
+  public IssueController(
+      BackendApiClient apiClient,
+      SessionAuthHelper sessionAuthHelper,
+      MarkdownRenderer markdownRenderer) {
     this.apiClient = apiClient;
     this.sessionAuthHelper = sessionAuthHelper;
+    this.markdownRenderer = markdownRenderer;
   }
 
   /**
@@ -395,9 +404,21 @@ public class IssueController {
   public String detail(@PathVariable Long id, HttpSession session, Model model) {
     String token = sessionAuthHelper.requireToken(session);
     IssueDto issue = apiClient.getIssue(token, id);
+    List<IssueJournalDto> journals = apiClient.listJournals(token, id);
+    String renderedDescription = markdownRenderer.render(issue.description());
+    Map<Long, String> renderedJournalNotes = new LinkedHashMap<>();
+    if (journals != null) {
+      for (IssueJournalDto journal : journals) {
+        if (journal.id() != null && journal.notes() != null && !journal.notes().isBlank()) {
+          renderedJournalNotes.put(journal.id(), markdownRenderer.render(journal.notes()));
+        }
+      }
+    }
     model.addAttribute("currentUser", sessionAuthHelper.getCurrentUser(session));
     model.addAttribute("issue", issue);
-    model.addAttribute("journals", apiClient.listJournals(token, id));
+    model.addAttribute("renderedDescription", renderedDescription);
+    model.addAttribute("journals", journals);
+    model.addAttribute("renderedJournalNotes", renderedJournalNotes);
     model.addAttribute("relations", apiClient.listRelations(token, id));
     model.addAttribute("watchers", apiClient.listWatchers(token, id));
     model.addAttribute("users", apiClient.listUsers(token));

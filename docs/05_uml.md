@@ -396,11 +396,13 @@ flowchart TB
   subgraph FrontendContainer["frontend コンテナ (Spring Boot + Thymeleaf)"]
     FE_Sec["FrontendSecurityConfig\nSessionAuthHelper"]
     FE_Views["Thymeleaf Templates\n(index / projects / issues /\nissue-templates / time-entries / profile / admin)"]
-    FE_Ctrl["Frontend Controllers\n(Home / Auth / Profile / Project / Issue /\nIssueTemplate / TimeEntry / AdminUser)"]
+    FE_Ctrl["Frontend Controllers\n(Home / Auth / Profile / Project / Issue /\nIssueTemplate / TimeEntry / AdminUser / MarkdownPreview)"]
+    FE_Svc["Frontend Services\n(MarkdownRenderer: commonmark + jsoup)"]
     FE_Client["BackendApiClient\n(RestClient + LoggingInterceptor)"]
 
     FE_Views <--> FE_Ctrl
     FE_Ctrl --> FE_Sec
+    FE_Ctrl --> FE_Svc
     FE_Ctrl --> FE_Client
   end
 

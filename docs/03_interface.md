@@ -402,3 +402,17 @@ Authorization: Bearer <accessToken>
     - `variables` (`Map<String, String>`): 題名・説明内の `{{変数名}}` プレースホルダー置換マップ（未指定キーは空文字 `""` に置換）。
     - `items` (`List<BulkIssueItemOverride>`): 明細単位の `templateItemId`、`included`（起票対象 ON/OFF）、`subject`、`assigneeId`、`estimatedHours` 上書き指定（0 件選択や不正明細 ID は `400 Bad Request`）。
   - リクエスト: `{ "projectId": 1, "versionId": 2, "assigneeId": 3, "assigneeGroupId": 4, "parentId": 10 }`（`projectId` のみ必須）
+
+---
+
+### 3.9 フロントエンド補助エンドポイント（`frontend` ポート 8081）
+
+※ バックエンド REST API（`/api/issues`, `/api/issues/{id}/journals`）の `description` / `notes` はマークダウン原文テキストのまま送受信し、スキーマ・契約に変更はありません。
+
+#### `POST /markdown/preview`
+
+- **用途**: チケット説明欄（`/issues/new`, `/issues/{id}/edit`）およびコメント投稿欄（`/issues/{id}`）のプレビュー表示向けに、マークダウン原文を詳細画面と同一の規則で安全な HTML へ変換して返却します。
+- **認証 / 保護**: ログインセッション必須（未認証時は `401 Unauthorized`）、Spring Security CSRF トークン必須（欠落・不一致時は `403 Forbidden`）。
+- **リクエスト (`application/json`)**: `{ "text": "## 見出し\\n- **強調**" }`
+- **レスポンス (`200 OK`, `application/json`)**: `{ "html": "<h2>見出し</h2>\\n<ul>\\n<li><strong>強調</strong></li>\\n</ul>" }`（空・空白入力時は `""`）
+- **変換・サニタイズ規則**: GFM 拡張（見出し・強調・取り消し線・リスト・タスクリスト閲覧専用・コード・引用・表・水平線・リンク・単一改行保持）、安全な一部 HTML タグ（`<br>`, `<details>`, `<summary>`）のみ許可リストで有効化、XSS・イベント属性・危険スキーム除去、同一サイト相対パス画像のみ許可（外部画像除去）、安全リンクすべてに `target="_blank" rel="noopener noreferrer"` を付与。

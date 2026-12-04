@@ -67,8 +67,11 @@
       </table>
 
       <h3>説明</h3>
-      <p style="white-space:pre-wrap;"
-         th:text="${issue.description != null && !issue.description.isBlank()} ? ${issue.description} : '説明はありません。'"></p>
+      <div class="markdown-body"
+           th:if="${renderedDescription != null && !renderedDescription.isEmpty()}"
+           th:utext="${renderedDescription}"></div>
+      <p class="muted"
+         th:if="${renderedDescription == null || renderedDescription.isEmpty()}">説明はありません。</p>
     </section>
 
     <div class="grid-2">
@@ -139,17 +142,29 @@
           <li th:each="d : ${j.details}"
               th:text="${d['field']} + ': ' + ${d['oldValue']} + ' → ' + ${d['newValue']}">diff</li>
         </ul>
-        <p th:if="${j.notes != null && !j.notes.isBlank()}" th:text="${j.notes}" style="margin:0.35rem 0 0; white-space:pre-wrap;"></p>
+        <div class="markdown-body"
+             th:if="${renderedJournalNotes != null && renderedJournalNotes[j.id] != null && !renderedJournalNotes[j.id].isEmpty()}"
+             th:utext="${renderedJournalNotes[j.id]}"
+             style="margin:0.35rem 0 0;"></div>
       </div>
 
       <form th:action="@{/issues/{id}/journals(id=${issue.id})}" method="post" style="margin-top:1rem;">
         <div class="form-group">
           <label for="j-notes">コメントを投稿</label>
-          <textarea id="j-notes" name="notes" class="form-control" required></textarea>
+          <div class="md-editor" data-markdown-editor>
+            <div class="md-tabs" role="tablist">
+              <button type="button" class="md-tab is-active" data-md-tab="write" role="tab" aria-selected="true">編集</button>
+              <button type="button" class="md-tab" data-md-tab="preview" role="tab" aria-selected="false">プレビュー</button>
+            </div>
+            <textarea id="j-notes" name="notes" class="form-control" data-md-input
+                      placeholder="マークダウン記法で記述できます" required></textarea>
+            <div class="md-preview-pane markdown-body" data-md-preview hidden></div>
+          </div>
         </div>
         <button type="submit" class="btn btn-primary">投稿する</button>
       </form>
     </section>
   </main>
+  <script th:src="@{/js/markdown-preview.js}"></script>
 </body>
 </html>
