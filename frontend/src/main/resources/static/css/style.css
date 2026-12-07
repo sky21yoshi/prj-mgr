@@ -322,6 +322,10 @@ textarea.form-control {
   display: block;
 }
 
+.md-editor [hidden] {
+  display: none !important;
+}
+
 .md-editor textarea.form-control:focus {
   outline: none;
   box-shadow: inset 0 0 0 2px rgba(37, 99, 235, 0.2);

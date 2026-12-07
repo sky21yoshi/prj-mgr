@@ -156,6 +156,15 @@ class IssueMarkdownViewTest {
         .andExpect(content().string(containsString("data-markdown-editor")));
   }
 
+  @Test
+  void styleCssHidesHiddenMarkdownEditorElements() throws Exception {
+    mockMvc
+        .perform(get("/css/style.css"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString(".md-editor [hidden]")))
+        .andExpect(content().string(containsString("display: none !important;")));
+  }
+
   private IssueDto sampleIssue(Long id, String description) {
     return new IssueDto(
         id,
