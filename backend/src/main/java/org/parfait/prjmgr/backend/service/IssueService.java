@@ -95,6 +95,7 @@ public class IssueService {
    *
    * @param projectId プロジェクトID（任意）
    * @param statusId ステータスID（任意）
+   * @param openOnly 未クローズのチケットのみ抽出する場合は true（任意）
    * @param trackerId トラッカーID（任意）
    * @param priorityId 優先度ID（任意）
    * @param assigneeId 担当者ID（任意）
@@ -110,6 +111,7 @@ public class IssueService {
   public Page<IssueResponse> searchIssues(
       Long projectId,
       Long statusId,
+      Boolean openOnly,
       Long trackerId,
       Long priorityId,
       Long assigneeId,
@@ -139,6 +141,10 @@ public class IssueService {
     }
     if (statusId != null) {
       spec = spec.and((root, query, cb) -> cb.equal(root.get("status").get("id"), statusId));
+    }
+    if (Boolean.TRUE.equals(openOnly)) {
+      // ステータス名称ではなくマスタの is_closed 属性に基づき未クローズのみを動的に抽出する
+      spec = spec.and((root, query, cb) -> cb.isFalse(root.get("status").get("closed")));
     }
     if (trackerId != null) {
       spec = spec.and((root, query, cb) -> cb.equal(root.get("tracker").get("id"), trackerId));

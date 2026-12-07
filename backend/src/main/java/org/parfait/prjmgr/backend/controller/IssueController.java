@@ -43,6 +43,7 @@ public class IssueController {
    *
    * @param projectId プロジェクトID（任意）
    * @param statusId ステータスID（任意）
+   * @param openOnly 未クローズのチケットのみ抽出する場合は true（任意）
    * @param trackerId トラッカーID（任意）
    * @param priorityId 優先度ID（任意）
    * @param assigneeId 担当者ユーザーID（任意）
@@ -58,6 +59,7 @@ public class IssueController {
   public ResponseEntity<Page<IssueResponse>> listIssues(
       @RequestParam(required = false) Long projectId,
       @RequestParam(required = false) Long statusId,
+      @RequestParam(required = false) Boolean openOnly,
       @RequestParam(required = false) Long trackerId,
       @RequestParam(required = false) Long priorityId,
       @RequestParam(required = false) Long assigneeId,
@@ -71,6 +73,7 @@ public class IssueController {
         issueService.searchIssues(
             projectId,
             statusId,
+            openOnly,
             trackerId,
             priorityId,
             assigneeId,

@@ -71,7 +71,7 @@ public class IssueController {
    * 検索条件およびページングに応じてチケット一覧画面を表示します。
    *
    * @param projectId プロジェクト ID（任意）
-   * @param statusId ステータス ID（任意）
+   * @param statusId ステータス条件（"open" / "all" / ステータス ID、未指定時は既定 "open"）
    * @param trackerId トラッカー ID（任意）
    * @param priorityId 優先度 ID（任意）
    * @param assigneeGroupId 担当グループ ID または "unassigned"（任意）
@@ -84,7 +84,7 @@ public class IssueController {
   @GetMapping
   public String list(
       @RequestParam(required = false) Long projectId,
-      @RequestParam(required = false) Long statusId,
+      @RequestParam(required = false) String statusId,
       @RequestParam(required = false) Long trackerId,
       @RequestParam(required = false) Long priorityId,
       @RequestParam(required = false) String assigneeGroupId,
@@ -94,6 +94,32 @@ public class IssueController {
       Model model) {
     String token = sessionAuthHelper.requireToken(session);
     MasterResponse masters = apiClient.getMasters(token);
+    Long statusIdFilter = null;
+    Boolean openOnly = null;
+    boolean invalidStatusFilter = false;
+    String effectiveStatusId;
+    if (statusId == null || statusId.isBlank()) {
+      // 画面初期表示・他画面からの遷移・リセット時はデフォルトで未クローズを表示する
+      effectiveStatusId = "open";
+      openOnly = Boolean.TRUE;
+    } else {
+      String trimmedStatus = statusId.trim();
+      effectiveStatusId = trimmedStatus;
+      if ("open".equals(trimmedStatus)) {
+        openOnly = Boolean.TRUE;
+      } else if ("all".equals(trimmedStatus)) {
+        openOnly = null;
+      } else {
+        try {
+          statusIdFilter = Long.valueOf(trimmedStatus);
+          if (statusIdFilter <= 0) {
+            invalidStatusFilter = true;
+          }
+        } catch (NumberFormatException ex) {
+          invalidStatusFilter = true;
+        }
+      }
+    }
     Long groupIdFilter = null;
     boolean unassignedGroup = false;
     boolean invalidGroupFilter = false;
@@ -113,12 +139,13 @@ public class IssueController {
       }
     }
     PageDto<IssueDto> issuePage =
-        invalidGroupFilter
+        (invalidStatusFilter || invalidGroupFilter)
             ? new PageDto<>(List.of(), page, 20, 0L, 0)
             : apiClient.searchIssues(
                 token,
                 projectId,
-                statusId,
+                statusIdFilter,
+                openOnly,
                 trackerId,
                 priorityId,
                 groupIdFilter,
@@ -132,7 +159,7 @@ public class IssueController {
     model.addAttribute("masters", masters);
     model.addAttribute("issuePage", issuePage);
     model.addAttribute("projectId", projectId);
-    model.addAttribute("statusId", statusId);
+    model.addAttribute("statusId", effectiveStatusId);
     model.addAttribute("trackerId", trackerId);
     model.addAttribute("priorityId", priorityId);
     model.addAttribute("assigneeGroupId", assigneeGroupId);

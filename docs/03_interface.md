@@ -284,6 +284,7 @@ Authorization: Bearer <accessToken>
 **クエリパラメータ**:
 
 - `projectId`, `statusId`, `trackerId`, `priorityId`, `assigneeId`, `assigneeGroupId`, `versionId`（すべて任意、`number`）
+- `openOnly`（任意、`boolean`：`true` の場合は `issue_statuses.is_closed = false` の未クローズチケットのみ抽出。未指定または `false` の場合はクローズ状態による絞り込みなし）
 - `unassignedGroup`（任意、`boolean`：`true` の場合は担当グループ未設定のチケットのみ抽出、`assigneeGroupId` より優先）
 - `keyword`（任意、`string`：題名・説明の部分一致検索）
 - `page`（デフォルト `0`）、`size`（デフォルト `20`）、`sort`（例: `updatedAt,desc`）

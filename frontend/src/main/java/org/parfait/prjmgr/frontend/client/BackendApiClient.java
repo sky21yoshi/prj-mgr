@@ -587,6 +587,48 @@ public class BackendApiClient {
       String keyword,
       int page,
       int size) {
+    return searchIssues(
+        token,
+        projectId,
+        statusId,
+        null,
+        trackerId,
+        priorityId,
+        assigneeGroupId,
+        unassignedGroup,
+        keyword,
+        page,
+        size);
+  }
+
+  /**
+   * 指定条件（未クローズ条件・担当グループ条件を含む）でチケットをページング検索します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID（任意）
+   * @param statusId ステータス ID（任意）
+   * @param openOnly 未クローズのチケットのみ抽出する場合は true（任意）
+   * @param trackerId トラッカー ID（任意）
+   * @param priorityId 優先度 ID（任意）
+   * @param assigneeGroupId 担当グループ ID（任意）
+   * @param unassignedGroup 担当グループ未設定のみ抽出する場合は true（任意）
+   * @param keyword 検索キーワード（任意）
+   * @param page ページ番号（0 始まり）
+   * @param size 1 ページあたりの件数
+   * @return チケット検索結果ページ
+   */
+  public PageDto<IssueDto> searchIssues(
+      String token,
+      Long projectId,
+      Long statusId,
+      Boolean openOnly,
+      Long trackerId,
+      Long priorityId,
+      Long assigneeGroupId,
+      Boolean unassignedGroup,
+      String keyword,
+      int page,
+      int size) {
     UriComponentsBuilder builder =
         UriComponentsBuilder.fromPath("/api/issues")
             .queryParam("page", page)
@@ -594,6 +636,9 @@ public class BackendApiClient {
             .queryParam("sort", "updatedAt,desc");
     Optional.ofNullable(projectId).ifPresent(v -> builder.queryParam("projectId", v));
     Optional.ofNullable(statusId).ifPresent(v -> builder.queryParam("statusId", v));
+    if (Boolean.TRUE.equals(openOnly)) {
+      builder.queryParam("openOnly", true);
+    }
     Optional.ofNullable(trackerId).ifPresent(v -> builder.queryParam("trackerId", v));
     Optional.ofNullable(priorityId).ifPresent(v -> builder.queryParam("priorityId", v));
     Optional.ofNullable(assigneeGroupId).ifPresent(v -> builder.queryParam("assigneeGroupId", v));

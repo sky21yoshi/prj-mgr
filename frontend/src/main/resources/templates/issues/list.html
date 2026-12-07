@@ -36,9 +36,10 @@
         <div class="form-group">
           <label for="f-status">ステータス</label>
           <select id="f-status" name="statusId" class="form-control">
-            <option value="">すべて</option>
+            <option value="open" th:selected="${statusId == 'open'}">未クローズ</option>
+            <option value="all" th:selected="${statusId == 'all'}">すべて</option>
             <option th:each="s : ${masters.statuses}" th:value="${s.id}" th:text="${s.name}"
-                    th:selected="${statusId == s.id}"></option>
+                    th:selected="${statusId != null && statusId == s.id.toString()}"></option>
           </select>
         </div>
         <div class="form-group">

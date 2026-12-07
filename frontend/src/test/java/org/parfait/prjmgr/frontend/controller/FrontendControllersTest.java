@@ -269,6 +269,7 @@ class FrontendControllersTest {
             any(),
             any(),
             any(),
+            any(),
             anyInt(),
             anyInt()))
         .thenReturn(new PageDto<>(List.of(groupedIssue), 0, 20, 25L, 2));
@@ -283,15 +284,17 @@ class FrontendControllersTest {
         .andExpect(model().attribute("assigneeGroupId", "2"))
         .andExpect(content().string(containsString("未設定")))
         .andExpect(content().string(containsString("assigneeGroupId=2")));
-    verify(apiClient).searchIssues("dummy-jwt-token", null, 1L, null, null, 2L, false, null, 0, 20);
+    verify(apiClient)
+        .searchIssues("dummy-jwt-token", null, 1L, null, null, null, 2L, false, null, 0, 20);
 
-    // 未設定指定時は unassignedGroup=true でバックエンド検索されることを検証
+    // 未設定指定時は unassignedGroup=true かつデフォルト openOnly=true でバックエンド検索されることを検証
     mockMvc
         .perform(get("/issues").session(session).param("assigneeGroupId", "unassigned"))
         .andExpect(status().isOk())
         .andExpect(model().attribute("assigneeGroupId", "unassigned"));
     verify(apiClient)
-        .searchIssues("dummy-jwt-token", null, null, null, null, null, true, null, 0, 20);
+        .searchIssues(
+            "dummy-jwt-token", null, null, Boolean.TRUE, null, null, null, true, null, 0, 20);
 
     // 不正文字列指定時は例外にせず安全に 0 件表示されることを検証
     mockMvc
