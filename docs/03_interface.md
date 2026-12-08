@@ -90,6 +90,9 @@ Authorization: Bearer <accessToken>
 | チケット | `POST` | `/api/issues` | 必須 | チケット作成 |
 | チケット | `PUT` | `/api/issues/{id}` | 必須 | チケット更新（差分履歴自動記録） |
 | チケット | `DELETE` | `/api/issues/{id}` | 必須 | チケット削除 |
+| チケット一括・CSV | `POST` | `/api/issues/bulk-edit` | 必須 | 選択チケットの一括編集（All-or-Nothing、最大100件、差分履歴自動記録） |
+| チケット一括・CSV | `POST` | `/api/issues/export` | 必須 | 選択チケットの CSV エクスポート用データ取得（最大500件、閲覧権限検証） |
+| チケット一括・CSV | `POST` | `/api/issues/import` | 必須 | CSV 解析済みチケットデータの一括インポート（`CREATE_ONLY` / `UPSERT`、All-or-Nothing、最大500行） |
 | チケット履歴 | `GET` | `/api/issues/{id}/journals` | 必須 | 変更履歴・コメント一覧取得 |
 | チケット履歴 | `POST` | `/api/issues/{id}/journals` | 必須 | コメント投稿 |
 | 関連チケット | `GET` | `/api/issues/{id}/relations` | 必須 | 関連チケット一覧取得 |

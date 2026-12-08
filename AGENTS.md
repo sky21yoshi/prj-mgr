@@ -120,7 +120,8 @@ prj-mgr/
   - `docs/02_table_design.md`
   - `docs/03_interface.md`
   - `docs/04_display.md`
-  - `docs/05_uml.md`（ユースケース図、アクティビティ図、シーケンス図、クラス図、コンポーネント図）
+  - `docs/05_uml.md`
+  - `docs/06_file.md`
   - `docs/10_setup_manual.md`
   - `docs/11_use_manual.md`
   - `docs/99_implement.md`

@@ -144,9 +144,9 @@
 | `startDate` | `開始日` | `start_date` | ○ | 任意（`YYYY-MM-DD`） | 列あり空欄＝クリア、列なし＝維持 |
 | `dueDate` | `期日` | `due_date` | ○ | 任意（`YYYY-MM-DD`） | 列あり空欄＝クリア、列なし＝維持 |
 | `estimatedHours` | `予定工数` | `estimated_hours` | ○ | 任意（0 以上の数値） | 列あり空欄＝クリア、列なし＝維持 |
-| `doneRatio` | `進捗率` | `done_ratio` | ○ | 任意（既定 `0`、`0`〜`100`） | 列あり空欄＝エラー（または既定維持ではなく明示検証）、列なし＝維持 |
+| `doneRatio` | `進捗率` | `done_ratio` | ○ | 任意（既定 `0`、`0`〜`100`） | 列あり空欄＝エラー（`0`〜`100` の整数必須）、列なし＝維持 |
 | `author` | `作成者` | `author`, `author_username` | ○ | 読み取り専用（無視） | 読み取り専用（無視） |
 | `createdAt` | `作成日時` | `created_at` | ○ | 読み取り専用（無視） | 読み取り専用（無視） |
 | `updatedAt` | `更新日時` | `updated_at` | ○ | 読み取り専用（無視） | 読み取り専用（無視） |
 
-> 補足: `doneRatio` は DB 上 `NOT NULL` 項目であるため、既存更新行で列が存在し空欄の場合は既存値を維持せずバリデーションエラー（または `0`〜`100` の整数必須）として明示的に通知する。必須項目（`tracker`, `status`, `priority`, `subject`, `doneRatio`）は空欄不可、任意項目（`description`, `assignee`, `assigneeGroup`, `version`, `parentId`, `startDate`, `dueDate`, `estimatedHours`）は列あり空欄でクリア、列なしで既存値維持とする。
+> 補足: `doneRatio` は DB 上 `NOT NULL` 項目であるため、既存更新行で列が存在し空欄の場合はバリデーションエラー（`0`〜`100` の整数必須）として明示的に通知する。必須項目（`tracker`, `status`, `priority`, `subject`, `doneRatio`）は空欄不可、任意項目（`description`, `assignee`, `assigneeGroup`, `version`, `parentId`, `startDate`, `dueDate`, `estimatedHours`）は列あり空欄でクリア、列なしで既存値維持とする。

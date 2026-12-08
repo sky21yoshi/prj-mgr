@@ -316,4 +316,83 @@ public final class ApiDtos {
 
   /** 参加プロジェクト下位ロール追加リクエスト DTO。 */
   public record AddProjectRoleRequest(Long roleId) {}
+
+  /** チケット一括編集リクエスト DTO。 */
+  public record IssueBulkEditRequest(
+      List<Long> issueIds,
+      Long trackerId,
+      Long statusId,
+      Long priorityId,
+      Long assigneeId,
+      boolean clearAssignee,
+      Long assigneeGroupId,
+      boolean clearAssigneeGroup,
+      Long versionId,
+      boolean clearVersion,
+      LocalDate startDate,
+      boolean clearStartDate,
+      LocalDate dueDate,
+      boolean clearDueDate,
+      BigDecimal estimatedHours,
+      boolean clearEstimatedHours,
+      Short doneRatio,
+      String notes) {}
+
+  /** チケット一括編集レスポンス DTO。 */
+  public record IssueBulkEditResponseDto(int updatedCount, List<IssueDto> issues) {}
+
+  /** チケット CSV エクスポートリクエスト DTO。 */
+  public record IssueExportRequest(List<Long> issueIds) {}
+
+  /** チケット CSV エクスポート 1 行分 DTO。 */
+  public record IssueExportRowDto(
+      Long id,
+      String projectIdentifier,
+      String projectName,
+      String trackerName,
+      String statusName,
+      String priorityName,
+      String subject,
+      String description,
+      String assigneeUsername,
+      String assigneeGroupName,
+      String versionName,
+      Long parentId,
+      LocalDate startDate,
+      LocalDate dueDate,
+      BigDecimal estimatedHours,
+      short doneRatio,
+      String authorUsername,
+      OffsetDateTime createdAt,
+      OffsetDateTime updatedAt) {}
+
+  /** チケット CSV インポート 1 行分 DTO。 */
+  public record IssueCsvImportRowDto(
+      int rowNumber,
+      String id,
+      String projectIdentifier,
+      String trackerName,
+      String statusName,
+      String priorityName,
+      String subject,
+      String description,
+      String assigneeUsername,
+      String assigneeGroupName,
+      String versionName,
+      String parentId,
+      String startDate,
+      String dueDate,
+      String estimatedHours,
+      String doneRatio) {}
+
+  /** チケット CSV インポートリクエスト DTO。 */
+  public record IssueCsvImportRequest(
+      String mode,
+      Long defaultProjectId,
+      java.util.Set<String> presentColumns,
+      List<IssueCsvImportRowDto> rows) {}
+
+  /** チケット CSV インポート結果 DTO。 */
+  public record IssueCsvImportResponseDto(
+      int totalCount, int createdCount, int updatedCount, List<IssueDto> issues) {}
 }

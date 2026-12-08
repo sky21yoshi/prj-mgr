@@ -11,7 +11,13 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ChangePasswordRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ErrorResponse;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueBulkEditRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueBulkEditResponseDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueCsvImportRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueCsvImportResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueExportRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueExportRowDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueJournalDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueRelationDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueRequest;
@@ -1061,6 +1067,66 @@ public class BackendApiClient {
                 .body(ProjectRoleSummaryDto.class));
   }
 
+  /**
+   * 選択された複数チケットを一括更新します。
+   *
+   * @param token JWT 認証トークン
+   * @param request 一括編集リクエスト
+   * @return 一括編集結果 DTO
+   */
+  public IssueBulkEditResponseDto bulkEditIssues(String token, IssueBulkEditRequest request) {
+    return execute(
+        () ->
+            restClient
+                .post()
+                .uri("/api/issues/bulk-edit")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(IssueBulkEditResponseDto.class));
+  }
+
+  /**
+   * 選択された複数チケットの CSV エクスポート用データを取得します。
+   *
+   * @param token JWT 認証トークン
+   * @param issueIds 対象チケット ID 一覧
+   * @return エクスポート用行 DTO 一覧
+   */
+  public List<IssueExportRowDto> exportIssues(String token, List<Long> issueIds) {
+    return execute(
+        () ->
+            restClient
+                .post()
+                .uri("/api/issues/export")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new IssueExportRequest(issueIds))
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() {}));
+  }
+
+  /**
+   * CSV 解析済みのチケットデータを一括インポートします。
+   *
+   * @param token JWT 認証トークン
+   * @param request CSV インポートリクエスト
+   * @return インポート結果 DTO
+   */
+  public IssueCsvImportResponseDto importIssuesCsv(String token, IssueCsvImportRequest request) {
+    return execute(
+        () ->
+            restClient
+                .post()
+                .uri("/api/issues/import")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(IssueCsvImportResponseDto.class));
+  }
+
   /** Bearer 認証ヘッダ値を生成します。 */
   private String bearer(String token) {
     return "Bearer " + token;
@@ -1092,11 +1158,13 @@ public class BackendApiClient {
    */
   private BackendApiException toBackendApiException(RestClientResponseException ex) {
     String message = "バックエンド API でエラーが発生しました (" + ex.getStatusCode().value() + ")";
+    List<String> details = List.of();
     try {
       ErrorResponse errorResponse =
           objectMapper.readValue(ex.getResponseBodyAsString(), ErrorResponse.class);
       if (errorResponse != null && errorResponse.message() != null) {
         if (errorResponse.details() != null && !errorResponse.details().isEmpty()) {
+          details = errorResponse.details();
           message =
               errorResponse.message() + " (" + String.join(", ", errorResponse.details()) + ")";
         } else {
@@ -1106,7 +1174,7 @@ public class BackendApiClient {
     } catch (Exception ignored) {
       // JSON パースに失敗した場合はデフォルトメッセージを使用
     }
-    return new BackendApiException(ex.getStatusCode().value(), message);
+    return new BackendApiException(ex.getStatusCode().value(), message, details);
   }
 
   /** 例外を変換しつつ実行する API 呼び出し用関数型インタフェース。 */

@@ -2,6 +2,12 @@ package org.parfait.prjmgr.backend.controller;
 
 import jakarta.validation.Valid;
 import java.util.List;
+import org.parfait.prjmgr.backend.dto.IssueBulkEditRequest;
+import org.parfait.prjmgr.backend.dto.IssueBulkEditResponse;
+import org.parfait.prjmgr.backend.dto.IssueCsvImportRequest;
+import org.parfait.prjmgr.backend.dto.IssueCsvImportResponse;
+import org.parfait.prjmgr.backend.dto.IssueExportRequest;
+import org.parfait.prjmgr.backend.dto.IssueExportRowResponse;
 import org.parfait.prjmgr.backend.dto.IssueJournalRequest;
 import org.parfait.prjmgr.backend.dto.IssueJournalResponse;
 import org.parfait.prjmgr.backend.dto.IssueRelationRequest;
@@ -10,6 +16,7 @@ import org.parfait.prjmgr.backend.dto.IssueRequest;
 import org.parfait.prjmgr.backend.dto.IssueResponse;
 import org.parfait.prjmgr.backend.dto.IssueWatcherResponse;
 import org.parfait.prjmgr.backend.security.UserPrincipal;
+import org.parfait.prjmgr.backend.service.IssueBulkCsvService;
 import org.parfait.prjmgr.backend.service.IssueService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -33,9 +40,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class IssueController {
 
   private final IssueService issueService;
+  private final IssueBulkCsvService issueBulkCsvService;
 
-  public IssueController(IssueService issueService) {
+  public IssueController(IssueService issueService, IssueBulkCsvService issueBulkCsvService) {
     this.issueService = issueService;
+    this.issueBulkCsvService = issueBulkCsvService;
   }
 
   /**
@@ -83,6 +92,48 @@ public class IssueController {
             keyword,
             principal.getId(),
             pageable));
+  }
+
+  /**
+   * 選択された複数チケットを一括更新します。
+   *
+   * @param request 一括編集リクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 更新件数および更新後チケット一覧のレスポンス
+   */
+  @PostMapping("/bulk-edit")
+  public ResponseEntity<IssueBulkEditResponse> bulkEditIssues(
+      @Valid @RequestBody IssueBulkEditRequest request,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.ok(issueBulkCsvService.bulkEditIssues(request, principal.getId()));
+  }
+
+  /**
+   * 選択された複数チケットの CSV エクスポート用データを取得します。
+   *
+   * @param request エクスポートリクエスト
+   * @param principal 認証済みユーザー情報
+   * @return エクスポート用行データ一覧のレスポンス
+   */
+  @PostMapping("/export")
+  public ResponseEntity<List<IssueExportRowResponse>> exportIssues(
+      @Valid @RequestBody IssueExportRequest request,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.ok(issueBulkCsvService.exportIssues(request, principal.getId()));
+  }
+
+  /**
+   * CSV インポートデータからチケットを一括作成・更新します。
+   *
+   * @param request CSV インポートリクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 取り込み結果のレスポンス
+   */
+  @PostMapping("/import")
+  public ResponseEntity<IssueCsvImportResponse> importIssues(
+      @Valid @RequestBody IssueCsvImportRequest request,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.ok(issueBulkCsvService.importIssues(request, principal.getId()));
   }
 
   /**

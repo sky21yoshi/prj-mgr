@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpSession;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /** フロントエンド全体の認証切れ・API エラーハンドリングを行うアドバイス。 */
@@ -34,6 +35,20 @@ public class FrontendExceptionHandler {
     sessionAuthHelper.clear(session);
     redirectAttributes.addFlashAttribute("errorMessage", "ログインしてください。");
     return "redirect:/login";
+  }
+
+  /**
+   * アップロードファイルサイズ超過エラー発生時にインポート画面へエラー付きでリダイレクトします。
+   *
+   * @param ex ファイルサイズ超過例外
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return CSV インポート画面へのリダイレクト先
+   */
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  public String handleMaxUploadSize(
+      MaxUploadSizeExceededException ex, RedirectAttributes redirectAttributes) {
+    redirectAttributes.addFlashAttribute("errorMessage", "アップロード可能なファイルサイズ上限（5MB）を超えています。");
+    return "redirect:/issues/import";
   }
 
   /**

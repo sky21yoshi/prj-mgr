@@ -1,0 +1,1010 @@
+package org.parfait.prjmgr.backend.service;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import org.parfait.prjmgr.backend.dto.IssueBulkEditRequest;
+import org.parfait.prjmgr.backend.dto.IssueBulkEditResponse;
+import org.parfait.prjmgr.backend.dto.IssueCsvImportRequest;
+import org.parfait.prjmgr.backend.dto.IssueCsvImportRequest.IssueCsvImportRow;
+import org.parfait.prjmgr.backend.dto.IssueCsvImportResponse;
+import org.parfait.prjmgr.backend.dto.IssueExportRequest;
+import org.parfait.prjmgr.backend.dto.IssueExportRowResponse;
+import org.parfait.prjmgr.backend.dto.IssueResponse;
+import org.parfait.prjmgr.backend.entity.Issue;
+import org.parfait.prjmgr.backend.entity.IssueJournal;
+import org.parfait.prjmgr.backend.entity.IssueStatus;
+import org.parfait.prjmgr.backend.entity.Priority;
+import org.parfait.prjmgr.backend.entity.Project;
+import org.parfait.prjmgr.backend.entity.Tracker;
+import org.parfait.prjmgr.backend.entity.User;
+import org.parfait.prjmgr.backend.entity.UserGroup;
+import org.parfait.prjmgr.backend.entity.Version;
+import org.parfait.prjmgr.backend.exception.BulkValidationException;
+import org.parfait.prjmgr.backend.exception.ResourceNotFoundException;
+import org.parfait.prjmgr.backend.repository.IssueJournalRepository;
+import org.parfait.prjmgr.backend.repository.IssueRepository;
+import org.parfait.prjmgr.backend.repository.IssueStatusRepository;
+import org.parfait.prjmgr.backend.repository.PriorityRepository;
+import org.parfait.prjmgr.backend.repository.ProjectRepository;
+import org.parfait.prjmgr.backend.repository.TrackerRepository;
+import org.parfait.prjmgr.backend.repository.UserGroupRepository;
+import org.parfait.prjmgr.backend.repository.UserRepository;
+import org.parfait.prjmgr.backend.repository.VersionRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** チケット一括編集・CSV エクスポート・CSV 一括インポートのビジネスロジックを提供するサービス。 */
+@Service
+public class IssueBulkCsvService {
+
+  private static final Logger log = LoggerFactory.getLogger(IssueBulkCsvService.class);
+
+  private final IssueRepository issueRepository;
+  private final ProjectRepository projectRepository;
+  private final TrackerRepository trackerRepository;
+  private final IssueStatusRepository issueStatusRepository;
+  private final PriorityRepository priorityRepository;
+  private final VersionRepository versionRepository;
+  private final UserRepository userRepository;
+  private final UserGroupRepository userGroupRepository;
+  private final IssueJournalRepository issueJournalRepository;
+  private final AuthorizationService authorizationService;
+
+  /**
+   * コンストラクタ。
+   *
+   * @param issueRepository チケットリポジトリ
+   * @param projectRepository プロジェクトリポジトリ
+   * @param trackerRepository トラッカーリポジトリ
+   * @param issueStatusRepository ステータスリポジトリ
+   * @param priorityRepository 優先度リポジトリ
+   * @param versionRepository バージョンリポジトリ
+   * @param userRepository ユーザーリポジトリ
+   * @param userGroupRepository グループリポジトリ
+   * @param issueJournalRepository 履歴リポジトリ
+   * @param authorizationService 認可サービス
+   */
+  public IssueBulkCsvService(
+      IssueRepository issueRepository,
+      ProjectRepository projectRepository,
+      TrackerRepository trackerRepository,
+      IssueStatusRepository issueStatusRepository,
+      PriorityRepository priorityRepository,
+      VersionRepository versionRepository,
+      UserRepository userRepository,
+      UserGroupRepository userGroupRepository,
+      IssueJournalRepository issueJournalRepository,
+      AuthorizationService authorizationService) {
+    this.issueRepository = issueRepository;
+    this.projectRepository = projectRepository;
+    this.trackerRepository = trackerRepository;
+    this.issueStatusRepository = issueStatusRepository;
+    this.priorityRepository = priorityRepository;
+    this.versionRepository = versionRepository;
+    this.userRepository = userRepository;
+    this.userGroupRepository = userGroupRepository;
+    this.issueJournalRepository = issueJournalRepository;
+    this.authorizationService = authorizationService;
+  }
+
+  /**
+   * 選択された複数チケットを All-or-Nothing 方式で一括更新し、変更履歴を記録します。
+   *
+   * @param request 一括編集リクエスト
+   * @param editorUserId 編集実行ユーザーのID
+   * @return 更新件数および更新後チケット一覧
+   */
+  @Transactional
+  public IssueBulkEditResponse bulkEditIssues(IssueBulkEditRequest request, Long editorUserId) {
+    if (request.issueIds() == null || request.issueIds().isEmpty()) {
+      throw new IllegalArgumentException("対象チケットを1件以上選択してください");
+    }
+    Set<Long> uniqueIds = new LinkedHashSet<>();
+    for (Long id : request.issueIds()) {
+      if (id == null || id <= 0) {
+        throw new IllegalArgumentException("不正なチケットIDが含まれています");
+      }
+      uniqueIds.add(id);
+    }
+    if (uniqueIds.size() > 100) {
+      throw new IllegalArgumentException("一括編集は1回あたり最大100件までです");
+    }
+
+    boolean hasNotes = request.notes() != null && !request.notes().isBlank();
+    boolean hasAnyFieldChange =
+        request.trackerId() != null
+            || request.statusId() != null
+            || request.priorityId() != null
+            || request.assigneeId() != null
+            || request.clearAssignee()
+            || request.assigneeGroupId() != null
+            || request.clearAssigneeGroup()
+            || request.versionId() != null
+            || request.clearVersion()
+            || request.startDate() != null
+            || request.clearStartDate()
+            || request.dueDate() != null
+            || request.clearDueDate()
+            || request.estimatedHours() != null
+            || request.clearEstimatedHours()
+            || request.doneRatio() != null;
+    if (!hasAnyFieldChange && !hasNotes) {
+      throw new IllegalArgumentException("変更する項目または更新コメントを1つ以上指定してください");
+    }
+
+    List<String> errors = new ArrayList<>();
+    if (request.clearAssignee() && request.assigneeId() != null) {
+      errors.add("担当者: 値の指定とクリアは同時に指定できません");
+    }
+    if (request.clearAssigneeGroup() && request.assigneeGroupId() != null) {
+      errors.add("担当グループ: 値の指定とクリアは同時に指定できません");
+    }
+    if (request.clearVersion() && request.versionId() != null) {
+      errors.add("対象バージョン: 値の指定とクリアは同時に指定できません");
+    }
+    if (request.clearStartDate() && request.startDate() != null) {
+      errors.add("開始日: 値の指定とクリアは同時に指定できません");
+    }
+    if (request.clearDueDate() && request.dueDate() != null) {
+      errors.add("期日: 値の指定とクリアは同時に指定できません");
+    }
+    if (request.clearEstimatedHours() && request.estimatedHours() != null) {
+      errors.add("予定工数: 値の指定とクリアは同時に指定できません");
+    }
+
+    Tracker newTracker = null;
+    if (request.trackerId() != null) {
+      newTracker = trackerRepository.findById(request.trackerId()).orElse(null);
+      if (newTracker == null) {
+        errors.add("トラッカー: 指定されたトラッカーが見つかりません (ID=" + request.trackerId() + ")");
+      }
+    }
+    IssueStatus newStatus = null;
+    if (request.statusId() != null) {
+      newStatus = issueStatusRepository.findById(request.statusId()).orElse(null);
+      if (newStatus == null) {
+        errors.add("ステータス: 指定されたステータスが見つかりません (ID=" + request.statusId() + ")");
+      }
+    }
+    Priority newPriority = null;
+    if (request.priorityId() != null) {
+      newPriority = priorityRepository.findById(request.priorityId()).orElse(null);
+      if (newPriority == null) {
+        errors.add("優先度: 指定された優先度が見つかりません (ID=" + request.priorityId() + ")");
+      }
+    }
+    User newAssignee = null;
+    if (request.assigneeId() != null) {
+      newAssignee = userRepository.findById(request.assigneeId()).orElse(null);
+      if (newAssignee == null) {
+        errors.add("担当者: 指定されたユーザーが見つかりません (ID=" + request.assigneeId() + ")");
+      }
+    }
+    UserGroup newAssigneeGroup = null;
+    if (request.assigneeGroupId() != null) {
+      newAssigneeGroup = userGroupRepository.findById(request.assigneeGroupId()).orElse(null);
+      if (newAssigneeGroup == null) {
+        errors.add("担当グループ: 指定されたグループが見つかりません (ID=" + request.assigneeGroupId() + ")");
+      }
+    }
+    Version newVersion = null;
+    if (request.versionId() != null) {
+      newVersion = versionRepository.findById(request.versionId()).orElse(null);
+      if (newVersion == null) {
+        errors.add("対象バージョン: 指定されたバージョンが見つかりません (ID=" + request.versionId() + ")");
+      }
+    }
+
+    // 対象チケットを全件読み込み、権限・整合性を一括検証する
+    Map<Long, Issue> issueMap = new LinkedHashMap<>();
+    for (Issue issue : issueRepository.findAllById(uniqueIds)) {
+      issueMap.put(issue.getId(), issue);
+    }
+
+    List<Issue> targets = new ArrayList<>();
+    for (Long id : uniqueIds) {
+      Issue issue = issueMap.get(id);
+      if (issue == null) {
+        errors.add("チケット #" + id + ": チケットが見つかりません");
+        continue;
+      }
+      // 権限不足が1件でもあれば即座に 403 で全件拒否する
+      authorizationService.requireProjectPermission(
+          issue.getProject().getId(), editorUserId, "ISSUE_EDIT");
+
+      if (newVersion != null
+          && !issue.getProject().getId().equals(newVersion.getProject().getId())) {
+        errors.add("チケット #" + id + " [対象バージョン]: 選択したバージョンは別プロジェクトに属しているため設定できません");
+      }
+
+      LocalDate effectiveStart =
+          request.clearStartDate()
+              ? null
+              : (request.startDate() != null ? request.startDate() : issue.getStartDate());
+      LocalDate effectiveDue =
+          request.clearDueDate()
+              ? null
+              : (request.dueDate() != null ? request.dueDate() : issue.getDueDate());
+      if (effectiveStart != null && effectiveDue != null && effectiveStart.isAfter(effectiveDue)) {
+        errors.add(
+            "チケット #"
+                + id
+                + " [開始日/期日]: 開始日("
+                + effectiveStart
+                + ")が期日("
+                + effectiveDue
+                + ")より後になっています");
+      }
+      targets.add(issue);
+    }
+
+    if (!errors.isEmpty()) {
+      throw new BulkValidationException("一括編集の入力内容に誤りがあります", errors);
+    }
+
+    User editor =
+        userRepository
+            .findById(editorUserId)
+            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + editorUserId));
+
+    List<IssueResponse> updatedResponses = new ArrayList<>();
+    for (Issue issue : targets) {
+      List<Map<String, Object>> details = new ArrayList<>();
+
+      if (newTracker != null) {
+        Long oldVal = issue.getTracker().getId();
+        issue.setTracker(newTracker);
+        recordDiff(details, "trackerId", oldVal, newTracker.getId());
+      }
+      if (newStatus != null) {
+        Long oldVal = issue.getStatus().getId();
+        issue.setStatus(newStatus);
+        recordDiff(details, "statusId", oldVal, newStatus.getId());
+      }
+      if (newPriority != null) {
+        Long oldVal = issue.getPriority().getId();
+        issue.setPriority(newPriority);
+        recordDiff(details, "priorityId", oldVal, newPriority.getId());
+      }
+      if (request.clearAssignee()) {
+        Long oldVal = issue.getAssignee() != null ? issue.getAssignee().getId() : null;
+        issue.setAssignee(null);
+        recordDiff(details, "assigneeId", oldVal, null);
+      } else if (newAssignee != null) {
+        Long oldVal = issue.getAssignee() != null ? issue.getAssignee().getId() : null;
+        issue.setAssignee(newAssignee);
+        recordDiff(details, "assigneeId", oldVal, newAssignee.getId());
+      }
+      if (request.clearAssigneeGroup()) {
+        Long oldVal = issue.getAssigneeGroup() != null ? issue.getAssigneeGroup().getId() : null;
+        issue.setAssigneeGroup(null);
+        recordDiff(details, "assigneeGroupId", oldVal, null);
+      } else if (newAssigneeGroup != null) {
+        Long oldVal = issue.getAssigneeGroup() != null ? issue.getAssigneeGroup().getId() : null;
+        issue.setAssigneeGroup(newAssigneeGroup);
+        recordDiff(details, "assigneeGroupId", oldVal, newAssigneeGroup.getId());
+      }
+      if (request.clearVersion()) {
+        Long oldVal = issue.getVersion() != null ? issue.getVersion().getId() : null;
+        issue.setVersion(null);
+        recordDiff(details, "versionId", oldVal, null);
+      } else if (newVersion != null) {
+        Long oldVal = issue.getVersion() != null ? issue.getVersion().getId() : null;
+        issue.setVersion(newVersion);
+        recordDiff(details, "versionId", oldVal, newVersion.getId());
+      }
+      if (request.clearStartDate()) {
+        LocalDate oldVal = issue.getStartDate();
+        issue.setStartDate(null);
+        recordDiff(details, "startDate", formatDate(oldVal), null);
+      } else if (request.startDate() != null) {
+        LocalDate oldVal = issue.getStartDate();
+        issue.setStartDate(request.startDate());
+        recordDiff(details, "startDate", formatDate(oldVal), formatDate(request.startDate()));
+      }
+      if (request.clearDueDate()) {
+        LocalDate oldVal = issue.getDueDate();
+        issue.setDueDate(null);
+        recordDiff(details, "dueDate", formatDate(oldVal), null);
+      } else if (request.dueDate() != null) {
+        LocalDate oldVal = issue.getDueDate();
+        issue.setDueDate(request.dueDate());
+        recordDiff(details, "dueDate", formatDate(oldVal), formatDate(request.dueDate()));
+      }
+      if (request.clearEstimatedHours()) {
+        BigDecimal oldVal = issue.getEstimatedHours();
+        issue.setEstimatedHours(null);
+        recordDiff(details, "estimatedHours", formatDecimal(oldVal), null);
+      } else if (request.estimatedHours() != null) {
+        BigDecimal oldVal = issue.getEstimatedHours();
+        issue.setEstimatedHours(request.estimatedHours());
+        recordDiff(
+            details,
+            "estimatedHours",
+            formatDecimal(oldVal),
+            formatDecimal(request.estimatedHours()));
+      }
+      if (request.doneRatio() != null) {
+        short oldVal = issue.getDoneRatio();
+        issue.setDoneRatio(request.doneRatio());
+        recordDiff(details, "doneRatio", oldVal, request.doneRatio());
+      }
+
+      Issue saved = issueRepository.save(issue);
+      if (hasNotes || !details.isEmpty()) {
+        IssueJournal journal = new IssueJournal();
+        journal.setIssue(saved);
+        journal.setUser(editor);
+        journal.setNotes(hasNotes ? request.notes().trim() : null);
+        journal.setDetails(details);
+        issueJournalRepository.save(journal);
+      }
+      updatedResponses.add(IssueResponse.from(saved));
+    }
+
+    log.info("チケットを一括更新しました: count={}, editorUserId={}", updatedResponses.size(), editorUserId);
+    return new IssueBulkEditResponse(updatedResponses.size(), updatedResponses);
+  }
+
+  /**
+   * 選択された複数チケットの CSV エクスポート用データを閲覧権限検証付きで取得します。
+   *
+   * @param request エクスポートリクエスト
+   * @param userId 実行ユーザーの ID
+   * @return エクスポート用行データ一覧（リクエスト指定順・重複排除）
+   */
+  @Transactional(readOnly = true)
+  public List<IssueExportRowResponse> exportIssues(IssueExportRequest request, Long userId) {
+    if (request.issueIds() == null || request.issueIds().isEmpty()) {
+      throw new IllegalArgumentException("エクスポート対象チケットを1件以上選択してください");
+    }
+    Set<Long> uniqueIds = new LinkedHashSet<>();
+    for (Long id : request.issueIds()) {
+      if (id == null || id <= 0) {
+        throw new IllegalArgumentException("不正なチケットIDが含まれています");
+      }
+      uniqueIds.add(id);
+    }
+    if (uniqueIds.size() > 500) {
+      throw new IllegalArgumentException("CSVエクスポートは1回あたり最大500件までです");
+    }
+
+    Map<Long, Issue> issueMap = new LinkedHashMap<>();
+    for (Issue issue : issueRepository.findAllById(uniqueIds)) {
+      issueMap.put(issue.getId(), issue);
+    }
+
+    List<IssueExportRowResponse> rows = new ArrayList<>();
+    for (Long id : uniqueIds) {
+      Issue issue = issueMap.get(id);
+      if (issue == null) {
+        throw new ResourceNotFoundException("チケットが見つかりません: " + id);
+      }
+      authorizationService.requireProjectView(issue.getProject(), userId);
+      rows.add(IssueExportRowResponse.from(issue));
+    }
+    log.info("チケットエクスポートデータを取得しました: count={}, userId={}", rows.size(), userId);
+    return rows;
+  }
+
+  /**
+   * CSV インポートリクエストを All-or-Nothing 方式で全行検証・一括登録／更新します。
+   *
+   * @param request CSV インポートリクエスト
+   * @param operatorUserId 実行ユーザーの ID
+   * @return 新規作成件数・更新件数および対象チケット一覧
+   */
+  @Transactional
+  public IssueCsvImportResponse importIssues(IssueCsvImportRequest request, Long operatorUserId) {
+    String mode =
+        (request.mode() == null || request.mode().isBlank())
+            ? "CREATE_ONLY"
+            : request.mode().trim().toUpperCase();
+    if (!"CREATE_ONLY".equals(mode) && !"UPSERT".equals(mode)) {
+      throw new IllegalArgumentException("不正な取り込みモードです: " + request.mode());
+    }
+    if (request.rows() == null || request.rows().isEmpty()) {
+      throw new IllegalArgumentException("取り込み対象のデータ行がありません");
+    }
+    if (request.rows().size() > 500) {
+      throw new IllegalArgumentException("CSVインポートは1回あたり最大500行までです");
+    }
+
+    Set<String> presentColumns =
+        request.presentColumns() != null ? request.presentColumns() : Set.of();
+    boolean upsertMode = "UPSERT".equals(mode);
+
+    // マスタ・プロジェクト・ユーザーをオンメモリ Map へ一括ロードして N+1 クエリを防ぐ
+    Map<String, Project> projectsByIdentifier = new HashMap<>();
+    Map<Long, Project> projectsById = new HashMap<>();
+    for (Project p : projectRepository.findAll()) {
+      projectsByIdentifier.put(p.getIdentifier(), p);
+      projectsById.put(p.getId(), p);
+    }
+
+    Project defaultProject = null;
+    if (request.defaultProjectId() != null) {
+      defaultProject = projectsById.get(request.defaultProjectId());
+      if (defaultProject == null) {
+        throw new IllegalArgumentException("デフォルトプロジェクトが見つかりません: " + request.defaultProjectId());
+      }
+    }
+
+    List<Tracker> allTrackers = trackerRepository.findAllByOrderByDisplayOrderAsc();
+    Map<String, Tracker> trackersByName = new HashMap<>();
+    for (Tracker t : allTrackers) {
+      trackersByName.put(t.getName(), t);
+    }
+
+    List<IssueStatus> allStatuses = issueStatusRepository.findAllByOrderByDisplayOrderAsc();
+    Map<String, IssueStatus> statusesByName = new HashMap<>();
+    IssueStatus defaultStatus = null;
+    for (IssueStatus s : allStatuses) {
+      statusesByName.put(s.getName(), s);
+      if (defaultStatus == null && !s.isClosed()) {
+        defaultStatus = s;
+      }
+    }
+    if (defaultStatus == null && !allStatuses.isEmpty()) {
+      defaultStatus = allStatuses.get(0);
+    }
+
+    List<Priority> allPriorities = priorityRepository.findAllByOrderByDisplayOrderAsc();
+    Map<String, Priority> prioritiesByName = new HashMap<>();
+    Priority defaultPriority = null;
+    for (Priority p : allPriorities) {
+      prioritiesByName.put(p.getName(), p);
+      if (defaultPriority == null && p.isDefaultPriority()) {
+        defaultPriority = p;
+      }
+    }
+    if (defaultPriority == null && !allPriorities.isEmpty()) {
+      defaultPriority = allPriorities.get(0);
+    }
+
+    Map<String, User> usersByUsername = new HashMap<>();
+    for (User u : userRepository.findAll()) {
+      usersByUsername.put(u.getUsername(), u);
+    }
+
+    Map<String, UserGroup> groupsByName = new HashMap<>();
+    for (UserGroup g : userGroupRepository.findAll()) {
+      groupsByName.put(g.getName(), g);
+    }
+
+    Map<Long, Map<String, Version>> versionsByProject = new HashMap<>();
+    List<String> errors = new ArrayList<>();
+    Set<Long> seenUpdateIds = new HashSet<>();
+    List<PlannedImportRow> plannedRows = new ArrayList<>();
+
+    for (IssueCsvImportRow row : request.rows()) {
+      int rowNum = row.rowNumber();
+      String prefix = "行" + rowNum;
+      boolean isUpdate = upsertMode && !isBlank(row.id());
+
+      Issue existingIssue = null;
+      Project targetProject = null;
+
+      if (isUpdate) {
+        Long issueId = parsePositiveLong(row.id());
+        if (issueId == null) {
+          errors.add(prefix + " [ID]: 正の整数で指定してください (" + row.id() + ")");
+          continue;
+        }
+        if (!seenUpdateIds.add(issueId)) {
+          errors.add(prefix + " [ID]: 同一CSV内でチケットID #" + issueId + " が重複しています");
+          continue;
+        }
+        existingIssue = issueRepository.findById(issueId).orElse(null);
+        if (existingIssue == null) {
+          errors.add(prefix + " [ID]: 指定されたチケットが見つかりません (ID=" + issueId + ")");
+          continue;
+        }
+        targetProject = existingIssue.getProject();
+        if (!hasProjectPermission(targetProject.getId(), operatorUserId, "ISSUE_EDIT")) {
+          errors.add(
+              prefix
+                  + " [ID]: チケット #"
+                  + issueId
+                  + "（プロジェクト "
+                  + targetProject.getIdentifier()
+                  + "）の編集権限がありません");
+        }
+        if (presentColumns.contains("project") && !isBlank(row.projectIdentifier())) {
+          if (!targetProject.getIdentifier().equals(row.projectIdentifier().trim())) {
+            errors.add(
+                prefix
+                    + " [プロジェクト]: 既存チケット #"
+                    + issueId
+                    + " の所属プロジェクト（"
+                    + targetProject.getIdentifier()
+                    + "）は変更できません");
+          }
+        }
+      } else {
+        if (!isBlank(row.projectIdentifier())) {
+          targetProject = projectsByIdentifier.get(row.projectIdentifier().trim());
+          if (targetProject == null) {
+            errors.add(
+                prefix + " [プロジェクト]: 指定されたプロジェクト識別子が見つかりません (" + row.projectIdentifier() + ")");
+          }
+        } else if (defaultProject != null) {
+          targetProject = defaultProject;
+        } else {
+          errors.add(prefix + " [プロジェクト]: プロジェクトを指定してください");
+        }
+        if (targetProject != null
+            && !hasProjectPermission(targetProject.getId(), operatorUserId, "ISSUE_CREATE")) {
+          errors.add(
+              prefix + " [プロジェクト]: プロジェクト " + targetProject.getIdentifier() + " のチケット作成権限がありません");
+        }
+      }
+
+      // トラッカー
+      Tracker tracker = existingIssue != null ? existingIssue.getTracker() : null;
+      if (!isUpdate || presentColumns.contains("tracker")) {
+        if (isBlank(row.trackerName())) {
+          errors.add(prefix + " [トラッカー]: 必須項目です");
+        } else {
+          tracker = trackersByName.get(row.trackerName().trim());
+          if (tracker == null) {
+            errors.add(prefix + " [トラッカー]: 指定されたトラッカーが見つかりません (" + row.trackerName() + ")");
+          }
+        }
+      }
+
+      // ステータス
+      IssueStatus status = existingIssue != null ? existingIssue.getStatus() : defaultStatus;
+      if (isUpdate) {
+        if (presentColumns.contains("status")) {
+          if (isBlank(row.statusName())) {
+            errors.add(prefix + " [ステータス]: 必須項目のため空欄にできません");
+          } else {
+            status = statusesByName.get(row.statusName().trim());
+            if (status == null) {
+              errors.add(prefix + " [ステータス]: 指定されたステータスが見つかりません (" + row.statusName() + ")");
+            }
+          }
+        }
+      } else if (!isBlank(row.statusName())) {
+        status = statusesByName.get(row.statusName().trim());
+        if (status == null) {
+          errors.add(prefix + " [ステータス]: 指定されたステータスが見つかりません (" + row.statusName() + ")");
+        }
+      } else if (status == null) {
+        errors.add(prefix + " [ステータス]: デフォルトステータスが定義されていません");
+      }
+
+      // 優先度
+      Priority priority = existingIssue != null ? existingIssue.getPriority() : defaultPriority;
+      if (isUpdate) {
+        if (presentColumns.contains("priority")) {
+          if (isBlank(row.priorityName())) {
+            errors.add(prefix + " [優先度]: 必須項目のため空欄にできません");
+          } else {
+            priority = prioritiesByName.get(row.priorityName().trim());
+            if (priority == null) {
+              errors.add(prefix + " [優先度]: 指定された優先度が見つかりません (" + row.priorityName() + ")");
+            }
+          }
+        }
+      } else if (!isBlank(row.priorityName())) {
+        priority = prioritiesByName.get(row.priorityName().trim());
+        if (priority == null) {
+          errors.add(prefix + " [優先度]: 指定された優先度が見つかりません (" + row.priorityName() + ")");
+        }
+      } else if (priority == null) {
+        errors.add(prefix + " [優先度]: デフォルト優先度が定義されていません");
+      }
+
+      // 題名
+      String subject = existingIssue != null ? existingIssue.getSubject() : null;
+      if (!isUpdate || presentColumns.contains("subject")) {
+        if (isBlank(row.subject())) {
+          errors.add(prefix + " [題名]: 必須項目です");
+        } else {
+          subject = row.subject().trim();
+          if (subject.length() > 255) {
+            errors.add(prefix + " [題名]: 255文字以内で指定してください");
+          }
+        }
+      }
+
+      // 説明（任意: 列あり空欄＝クリア、列なし＝維持）
+      String description = existingIssue != null ? existingIssue.getDescription() : null;
+      if (!isUpdate) {
+        description = isBlank(row.description()) ? null : row.description();
+      } else if (presentColumns.contains("description")) {
+        description = isBlank(row.description()) ? null : row.description();
+      }
+
+      // 担当者（任意）
+      User assignee = existingIssue != null ? existingIssue.getAssignee() : null;
+      if (!isUpdate || presentColumns.contains("assignee")) {
+        if (isBlank(row.assigneeUsername())) {
+          assignee = null;
+        } else {
+          assignee = usersByUsername.get(row.assigneeUsername().trim());
+          if (assignee == null) {
+            errors.add(prefix + " [担当者]: 指定されたユーザー名が見つかりません (" + row.assigneeUsername() + ")");
+          }
+        }
+      }
+
+      // 担当グループ（任意）
+      UserGroup assigneeGroup = existingIssue != null ? existingIssue.getAssigneeGroup() : null;
+      if (!isUpdate || presentColumns.contains("assigneeGroup")) {
+        if (isBlank(row.assigneeGroupName())) {
+          assigneeGroup = null;
+        } else {
+          assigneeGroup = groupsByName.get(row.assigneeGroupName().trim());
+          if (assigneeGroup == null) {
+            errors.add(prefix + " [担当グループ]: 指定されたグループ名が見つかりません (" + row.assigneeGroupName() + ")");
+          }
+        }
+      }
+
+      // 対象バージョン（任意・同プロジェクト内）
+      Version version = existingIssue != null ? existingIssue.getVersion() : null;
+      if (!isUpdate || presentColumns.contains("version")) {
+        if (isBlank(row.versionName())) {
+          version = null;
+        } else if (targetProject != null) {
+          Map<String, Version> projectVersions =
+              versionsByProject.computeIfAbsent(
+                  targetProject.getId(),
+                  pid -> {
+                    Map<String, Version> map = new HashMap<>();
+                    for (Version v : versionRepository.findByProjectIdOrderByDueDateAscIdAsc(pid)) {
+                      map.put(v.getName(), v);
+                    }
+                    return map;
+                  });
+          version = projectVersions.get(row.versionName().trim());
+          if (version == null) {
+            errors.add(
+                prefix
+                    + " [対象バージョン]: プロジェクト "
+                    + targetProject.getIdentifier()
+                    + " にバージョンが見つかりません ("
+                    + row.versionName()
+                    + ")");
+          }
+        }
+      }
+
+      // 親チケットID（任意）
+      Issue parent = existingIssue != null ? existingIssue.getParent() : null;
+      if (!isUpdate || presentColumns.contains("parentId")) {
+        if (isBlank(row.parentId())) {
+          parent = null;
+        } else {
+          Long parentId = parsePositiveLong(row.parentId());
+          if (parentId == null) {
+            errors.add(prefix + " [親チケットID]: 正の整数で指定してください (" + row.parentId() + ")");
+          } else if (existingIssue != null && existingIssue.getId().equals(parentId)) {
+            errors.add(prefix + " [親チケットID]: 自分自身を親チケットに設定できません");
+          } else {
+            parent = issueRepository.findById(parentId).orElse(null);
+            if (parent == null) {
+              errors.add(prefix + " [親チケットID]: 指定された親チケットが見つかりません (ID=" + parentId + ")");
+            }
+          }
+        }
+      }
+
+      // 開始日（任意）
+      LocalDate startDate = existingIssue != null ? existingIssue.getStartDate() : null;
+      boolean dateError = false;
+      if (!isUpdate || presentColumns.contains("startDate")) {
+        if (isBlank(row.startDate())) {
+          startDate = null;
+        } else {
+          try {
+            startDate = LocalDate.parse(row.startDate().trim());
+          } catch (DateTimeParseException ex) {
+            errors.add(prefix + " [開始日]: YYYY-MM-DD 形式で指定してください (" + row.startDate() + ")");
+            dateError = true;
+          }
+        }
+      }
+
+      // 期日（任意）
+      LocalDate dueDate = existingIssue != null ? existingIssue.getDueDate() : null;
+      if (!isUpdate || presentColumns.contains("dueDate")) {
+        if (isBlank(row.dueDate())) {
+          dueDate = null;
+        } else {
+          try {
+            dueDate = LocalDate.parse(row.dueDate().trim());
+          } catch (DateTimeParseException ex) {
+            errors.add(prefix + " [期日]: YYYY-MM-DD 形式で指定してください (" + row.dueDate() + ")");
+            dateError = true;
+          }
+        }
+      }
+      if (!dateError && startDate != null && dueDate != null && startDate.isAfter(dueDate)) {
+        errors.add(prefix + " [開始日/期日]: 開始日(" + startDate + ")が期日(" + dueDate + ")より後になっています");
+      }
+
+      // 予定工数（任意）
+      BigDecimal estimatedHours = existingIssue != null ? existingIssue.getEstimatedHours() : null;
+      if (!isUpdate || presentColumns.contains("estimatedHours")) {
+        if (isBlank(row.estimatedHours())) {
+          estimatedHours = null;
+        } else {
+          try {
+            estimatedHours = new BigDecimal(row.estimatedHours().trim());
+            if (estimatedHours.compareTo(BigDecimal.ZERO) < 0) {
+              errors.add(prefix + " [予定工数]: 0以上の数値で指定してください (" + row.estimatedHours() + ")");
+            }
+          } catch (NumberFormatException ex) {
+            errors.add(prefix + " [予定工数]: 数値で指定してください (" + row.estimatedHours() + ")");
+          }
+        }
+      }
+
+      // 進捗率（新規時は省略可=0、UPSERT時は列あり空欄エラー・列なし維持）
+      short doneRatio = existingIssue != null ? existingIssue.getDoneRatio() : 0;
+      if (isUpdate) {
+        if (presentColumns.contains("doneRatio")) {
+          if (isBlank(row.doneRatio())) {
+            errors.add(prefix + " [進捗率]: 0〜100 の整数で指定してください（空欄不可）");
+          } else {
+            Short parsed = parseDoneRatio(row.doneRatio());
+            if (parsed == null) {
+              errors.add(prefix + " [進捗率]: 0〜100 の整数で指定してください (" + row.doneRatio() + ")");
+            } else {
+              doneRatio = parsed;
+            }
+          }
+        }
+      } else if (!isBlank(row.doneRatio())) {
+        Short parsed = parseDoneRatio(row.doneRatio());
+        if (parsed == null) {
+          errors.add(prefix + " [進捗率]: 0〜100 の整数で指定してください (" + row.doneRatio() + ")");
+        } else {
+          doneRatio = parsed;
+        }
+      }
+
+      plannedRows.add(
+          new PlannedImportRow(
+              isUpdate,
+              existingIssue,
+              targetProject,
+              tracker,
+              status,
+              priority,
+              subject,
+              description,
+              assignee,
+              assigneeGroup,
+              version,
+              parent,
+              startDate,
+              dueDate,
+              estimatedHours,
+              doneRatio));
+    }
+
+    if (!errors.isEmpty()) {
+      throw new BulkValidationException("CSVインポートの内容に誤りがあります", errors);
+    }
+
+    User operator =
+        userRepository
+            .findById(operatorUserId)
+            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + operatorUserId));
+
+    int createdCount = 0;
+    int updatedCount = 0;
+    List<IssueResponse> resultIssues = new ArrayList<>();
+
+    for (PlannedImportRow planned : plannedRows) {
+      if (planned.isUpdate()) {
+        Issue issue = planned.existingIssue();
+        List<Map<String, Object>> details = new ArrayList<>();
+        recordDiff(details, "trackerId", issue.getTracker().getId(), planned.tracker().getId());
+        recordDiff(details, "statusId", issue.getStatus().getId(), planned.status().getId());
+        recordDiff(details, "priorityId", issue.getPriority().getId(), planned.priority().getId());
+        recordDiff(details, "subject", issue.getSubject(), planned.subject());
+        recordDiff(details, "description", issue.getDescription(), planned.description());
+        recordDiff(
+            details,
+            "assigneeId",
+            issue.getAssignee() != null ? issue.getAssignee().getId() : null,
+            planned.assignee() != null ? planned.assignee().getId() : null);
+        recordDiff(
+            details,
+            "assigneeGroupId",
+            issue.getAssigneeGroup() != null ? issue.getAssigneeGroup().getId() : null,
+            planned.assigneeGroup() != null ? planned.assigneeGroup().getId() : null);
+        recordDiff(
+            details,
+            "versionId",
+            issue.getVersion() != null ? issue.getVersion().getId() : null,
+            planned.version() != null ? planned.version().getId() : null);
+        recordDiff(
+            details,
+            "parentId",
+            issue.getParent() != null ? issue.getParent().getId() : null,
+            planned.parent() != null ? planned.parent().getId() : null);
+        recordDiff(
+            details,
+            "startDate",
+            formatDate(issue.getStartDate()),
+            formatDate(planned.startDate()));
+        recordDiff(
+            details, "dueDate", formatDate(issue.getDueDate()), formatDate(planned.dueDate()));
+        recordDiff(
+            details,
+            "estimatedHours",
+            formatDecimal(issue.getEstimatedHours()),
+            formatDecimal(planned.estimatedHours()));
+        recordDiff(details, "doneRatio", issue.getDoneRatio(), planned.doneRatio());
+
+        applyPlannedFields(issue, planned);
+        Issue saved = issueRepository.save(issue);
+        if (!details.isEmpty()) {
+          IssueJournal journal = new IssueJournal();
+          journal.setIssue(saved);
+          journal.setUser(operator);
+          journal.setNotes(null);
+          journal.setDetails(details);
+          issueJournalRepository.save(journal);
+        }
+        updatedCount++;
+        resultIssues.add(IssueResponse.from(saved));
+      } else {
+        Issue issue = new Issue();
+        issue.setAuthor(operator);
+        issue.setProject(planned.project());
+        applyPlannedFields(issue, planned);
+        Issue saved = issueRepository.save(issue);
+        createdCount++;
+        resultIssues.add(IssueResponse.from(saved));
+      }
+    }
+
+    log.info(
+        "CSVからチケットをインポートしました: total={}, created={}, updated={}, operatorUserId={}",
+        resultIssues.size(),
+        createdCount,
+        updatedCount,
+        operatorUserId);
+    return new IssueCsvImportResponse(
+        resultIssues.size(), createdCount, updatedCount, resultIssues);
+  }
+
+  private void applyPlannedFields(Issue issue, PlannedImportRow planned) {
+    issue.setTracker(planned.tracker());
+    issue.setStatus(planned.status());
+    issue.setPriority(planned.priority());
+    issue.setSubject(planned.subject());
+    issue.setDescription(planned.description());
+    issue.setAssignee(planned.assignee());
+    issue.setAssigneeGroup(planned.assigneeGroup());
+    issue.setVersion(planned.version());
+    issue.setParent(planned.parent());
+    issue.setStartDate(planned.startDate());
+    issue.setDueDate(planned.dueDate());
+    issue.setEstimatedHours(planned.estimatedHours());
+    issue.setDoneRatio(planned.doneRatio());
+  }
+
+  private boolean isBlank(String value) {
+    return value == null || value.isBlank();
+  }
+
+  private Long parsePositiveLong(String value) {
+    try {
+      long parsed = Long.parseLong(value.trim());
+      return parsed > 0 ? parsed : null;
+    } catch (NumberFormatException ex) {
+      return null;
+    }
+  }
+
+  private Short parseDoneRatio(String value) {
+    try {
+      int parsed = Integer.parseInt(value.trim());
+      if (parsed < 0 || parsed > 100) {
+        return null;
+      }
+      return (short) parsed;
+    } catch (NumberFormatException ex) {
+      return null;
+    }
+  }
+
+  private record PlannedImportRow(
+      boolean isUpdate,
+      Issue existingIssue,
+      Project project,
+      Tracker tracker,
+      IssueStatus status,
+      Priority priority,
+      String subject,
+      String description,
+      User assignee,
+      UserGroup assigneeGroup,
+      Version version,
+      Issue parent,
+      LocalDate startDate,
+      LocalDate dueDate,
+      BigDecimal estimatedHours,
+      short doneRatio) {}
+
+  /**
+   * 変更前後の値を比較し、差異がある場合に履歴詳細リストへ追加します。
+   *
+   * @param details 差分リスト
+   * @param field フィールド名
+   * @param oldVal 変更前の値
+   * @param newVal 変更後の値
+   */
+  protected void recordDiff(
+      List<Map<String, Object>> details, String field, Object oldVal, Object newVal) {
+    if (!Objects.equals(oldVal, newVal)) {
+      details.add(
+          Map.of(
+              "field",
+              field,
+              "oldValue",
+              oldVal != null ? oldVal : "",
+              "newValue",
+              newVal != null ? newVal : ""));
+    }
+  }
+
+  /**
+   * 日付を履歴記録用の文字列へ正規化します。
+   *
+   * @param date 日付
+   * @return ISO 形式文字列または null
+   */
+  protected String formatDate(LocalDate date) {
+    return date != null ? date.toString() : null;
+  }
+
+  /**
+   * 小数値を履歴記録用の文字列へ正規化します。
+   *
+   * @param value 小数値
+   * @return 末尾ゼロを正規化した文字列または null
+   */
+  protected String formatDecimal(BigDecimal value) {
+    return value != null ? value.stripTrailingZeros().toPlainString() : null;
+  }
+
+  /**
+   * 指定プロジェクトに対する権限有無を判定します（例外を送出せず真偽値を返却）。
+   *
+   * @param projectId プロジェクト ID
+   * @param userId ユーザー ID
+   * @param permission 権限コード
+   * @return 権限がある場合 true
+   */
+  protected boolean hasProjectPermission(Long projectId, Long userId, String permission) {
+    try {
+      authorizationService.requireProjectPermission(projectId, userId, permission);
+      return true;
+    } catch (AccessDeniedException ex) {
+      return false;
+    }
+  }
+}

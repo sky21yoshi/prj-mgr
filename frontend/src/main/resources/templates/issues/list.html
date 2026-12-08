@@ -11,6 +11,7 @@
       <div class="page-header">
         <h1>チケット一覧</h1>
         <div style="display:flex; gap:0.5rem;">
+          <a th:href="@{/issues/import(projectId=${projectId})}" class="btn">CSVインポート</a>
           <a th:href="@{/issues/bulk-new(projectId=${projectId})}" class="btn">テンプレート一括起票</a>
           <a th:href="@{/issues/new(projectId=${projectId})}" class="btn btn-primary">新規チケット起票</a>
         </div>
@@ -71,9 +72,28 @@
         該当するチケットはありません。
       </p>
 
+      <div th:if="${issuePage.content != null && !issuePage.content.isEmpty()}"
+           class="bulk-action-bar"
+           style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; margin-bottom:0.75rem; flex-wrap:wrap;">
+        <span id="issue-selected-count" class="muted">0 件選択中</span>
+        <div style="display:flex; gap:0.5rem; align-items:center;">
+          <form id="issue-bulk-edit-nav-form" th:action="@{/issues/bulk-edit}" method="get" style="display:inline;">
+            <span class="selected-ids-container"></span>
+            <button id="issue-bulk-edit-btn" type="submit" class="btn btn-sm" disabled>一括編集</button>
+          </form>
+          <form id="issue-csv-export-form" th:action="@{/issues/export}" method="post" style="display:inline;">
+            <span class="selected-ids-container"></span>
+            <button id="issue-export-csv-btn" type="submit" class="btn btn-sm" disabled>CSVエクスポート</button>
+          </form>
+        </div>
+      </div>
+
       <table th:if="${issuePage.content != null && !issuePage.content.isEmpty()}">
         <thead>
           <tr>
+            <th style="width:2.25rem; text-align:center;">
+              <input id="issue-select-all" type="checkbox" aria-label="表示中のチケットをすべて選択">
+            </th>
             <th>#</th>
             <th>プロジェクト</th>
             <th>トラッカー</th>
@@ -87,6 +107,12 @@
         </thead>
         <tbody>
           <tr th:each="i : ${issuePage.content}">
+            <td style="text-align:center;">
+              <input type="checkbox"
+                     class="issue-select-checkbox"
+                     th:value="${i.id}"
+                     th:aria-label="'チケット #' + ${i.id} + ' を選択'">
+            </td>
             <td th:text="${i.id}">1</td>
             <td th:text="${i.projectName}">Project</td>
             <td><span class="badge" th:text="${i.trackerName}">Feature</span></td>
@@ -116,5 +142,6 @@
       </div>
     </section>
   </main>
+  <script th:src="@{/js/issue-list-selection.js}" defer></script>
 </body>
 </html>

@@ -37,6 +37,17 @@ public class GlobalExceptionHandler {
   }
 
   /**
+   * 一括検証エラー例外を HTTP 400 レスポンスへ変換します。
+   *
+   * @param ex 発生した例外
+   * @return エラー詳細一覧を含む 400 エラーレスポンス
+   */
+  @ExceptionHandler(BulkValidationException.class)
+  public ResponseEntity<ErrorResponse> handleBulkValidation(BulkValidationException ex) {
+    return build(HttpStatus.BAD_REQUEST, ex.getMessage(), ex.getDetails());
+  }
+
+  /**
    * 不正引数例外を HTTP 400 レスポンスへ変換します。
    *
    * @param ex 発生した例外

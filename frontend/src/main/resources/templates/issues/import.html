@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('チケットCSVインポート')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div th:if="${errorDetails != null && !errorDetails.isEmpty()}" class="alert alert-error" style="margin-bottom:1rem;">
+      <strong>検出されたエラー一覧（1件でもエラーがあるため全行ロールバックされました）:</strong>
+      <ul style="margin:0.5rem 0 0 1.25rem;">
+        <li th:each="detail : ${errorDetails}" th:text="${detail}">エラー詳細</li>
+      </ul>
+    </div>
+
+    <section class="card" style="margin-bottom:1.25rem;">
+      <div class="page-header">
+        <h1>チケット CSV 一括インポート</h1>
+        <div style="display:flex; gap:0.5rem;">
+          <a th:href="@{/issues/import/template(projectId=${defaultProjectId})}" class="btn">テンプレートCSVをダウンロード</a>
+          <a th:href="@{/issues}" class="btn">チケット一覧へ戻る</a>
+        </div>
+      </div>
+
+      <form th:action="@{/issues/import}" method="post" enctype="multipart/form-data">
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="csv-file">CSV ファイル *</label>
+            <input id="csv-file" name="file" type="file" accept=".csv,text/csv" class="form-control" required>
+            <small class="muted">UTF-8（BOM あり／なし両対応）、最大 5 MB・最大 500 行</small>
+          </div>
+          <div class="form-group">
+            <label for="csv-default-project">デフォルトプロジェクト（任意）</label>
+            <select id="csv-default-project" name="defaultProjectId" class="form-control">
+              <option value="">（指定なし：CSV のプロジェクト列を使用）</option>
+              <option th:each="p : ${projects}"
+                      th:value="${p.id}"
+                      th:text="${p.name} + ' (' + ${p.identifier} + ')'"
+                      th:selected="${defaultProjectId != null && defaultProjectId == p.id}"></option>
+            </select>
+            <small class="muted">CSV の「プロジェクト」列が空欄の行に適用されます。</small>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top:0.5rem;">
+          <label>取り込みモード</label>
+          <div style="display:flex; flex-direction:column; gap:0.4rem; margin-top:0.25rem;">
+            <label style="display:inline-flex; align-items:center; gap:0.4rem; font-weight:normal;">
+              <input type="radio" name="mode" value="CREATE_ONLY" th:checked="${mode == null || mode == 'CREATE_ONLY'}">
+              <span><strong>新規作成のみ（推奨）</strong> — ID 列があっても無視し、全行を新規チケットとして登録します。</span>
+            </label>
+            <label style="display:inline-flex; align-items:center; gap:0.4rem; font-weight:normal;">
+              <input type="radio" name="mode" value="UPSERT" th:checked="${mode == 'UPSERT'}">
+              <span><strong>新規作成および既存チケット更新</strong> — ID 列が空欄の行は新規作成、既存チケット ID 指定行は更新（変更履歴を記録）します。</span>
+            </label>
+          </div>
+        </div>
+
+        <div style="margin-top:1rem;">
+          <button type="submit" class="btn btn-primary">CSV をインポート</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" th:if="${importResult != null}" style="margin-bottom:1.25rem;">
+      <h2>取り込み結果サマリー</h2>
+      <p style="margin-bottom:0.75rem;">
+        合計 <strong th:text="${importResult.totalCount}">0</strong> 件
+        （新規作成: <strong th:text="${importResult.createdCount}">0</strong> 件 /
+        更新: <strong th:text="${importResult.updatedCount}">0</strong> 件）
+      </p>
+      <table th:if="${importResult.issues != null && !importResult.issues.isEmpty()}">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>プロジェクト</th>
+            <th>トラッカー</th>
+            <th>ステータス</th>
+            <th>題名</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="issue : ${importResult.issues}">
+            <td th:text="${issue.id}">1</td>
+            <td th:text="${issue.projectName}">Project</td>
+            <td><span class="badge" th:text="${issue.trackerName}">Feature</span></td>
+            <td><span class="badge" th:text="${issue.statusName}">新規</span></td>
+            <td><a th:href="@{/issues/{id}(id=${issue.id})}" th:text="${issue.subject}">Subject</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>CSV 列仕様（日本語ヘッダー・英語キー両対応）</h2>
+      <p class="muted" style="margin-bottom:0.75rem;">
+        1 行目にヘッダー行を記載してください。既存チケット更新モードでは、CSV に列があり空欄の任意項目は「未設定にクリア」され、CSV に列自体が含まれない項目は既存値が維持されます。既存チケットの所属プロジェクトは変更できません。
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>日本語ヘッダー</th>
+            <th>英語キー（別名）</th>
+            <th>必須（新規）</th>
+            <th>形式・説明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>ID</code></td><td><code>id</code>, <code>issue_id</code></td><td>任意</td><td>既存更新モード時のみ解釈（空欄＝新規、既存 ID＝更新）</td></tr>
+          <tr><td><code>プロジェクト</code></td><td><code>project</code>, <code>project_identifier</code></td><td>必須 *</td><td>プロジェクト識別子（空欄時は画面のデフォルトプロジェクト適用）</td></tr>
+          <tr><td><code>トラッカー</code></td><td><code>tracker</code>, <code>tracker_name</code></td><td>必須</td><td>登録済みトラッカー名（例: Feature, Issue）</td></tr>
+          <tr><td><code>ステータス</code></td><td><code>status</code>, <code>status_name</code></td><td>任意</td><td>登録済みステータス名（新規時省略で既定の未クローズ）</td></tr>
+          <tr><td><code>優先度</code></td><td><code>priority</code>, <code>priority_name</code></td><td>任意</td><td>登録済み優先度名（新規時省略で既定の優先度）</td></tr>
+          <tr><td><code>題名</code></td><td><code>subject</code>, <code>title</code></td><td>必須</td><td>255 文字以内</td></tr>
+          <tr><td><code>説明</code></td><td><code>description</code></td><td>任意</td><td>マークダウン・複数行改行可（ダブルクォート囲み）</td></tr>
+          <tr><td><code>担当者</code></td><td><code>assignee</code>, <code>assignee_username</code></td><td>任意</td><td>登録済みユーザー名（username）</td></tr>
+          <tr><td><code>担当グループ</code></td><td><code>assignee_group</code>, <code>group</code></td><td>任意</td><td>登録済みグループ名</td></tr>
+          <tr><td><code>対象バージョン</code></td><td><code>version</code>, <code>version_name</code></td><td>任意</td><td>対象プロジェクト内のバージョン名</td></tr>
+          <tr><td><code>親チケットID</code></td><td><code>parent_id</code>, <code>parent</code></td><td>任意</td><td>既存チケットの ID（正の整数）</td></tr>
+          <tr><td><code>開始日</code></td><td><code>start_date</code></td><td>任意</td><td><code>YYYY-MM-DD</code></td></tr>
+          <tr><td><code>期日</code></td><td><code>due_date</code></td><td>任意</td><td><code>YYYY-MM-DD</code>（開始日以降であること）</td></tr>
+          <tr><td><code>予定工数</code></td><td><code>estimated_hours</code></td><td>任意</td><td>0 以上の数値（例: 4.5）</td></tr>
+          <tr><td><code>進捗率</code></td><td><code>done_ratio</code></td><td>任意</td><td>0〜100 の整数（新規時省略で 0）</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

@@ -2,13 +2,18 @@ package org.parfait.prjmgr.frontend.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
@@ -16,19 +21,29 @@ import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueItemOverride;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueBulkEditRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueBulkEditResponseDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueCsvImportRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueCsvImportResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueExportRowDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueJournalDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
+import org.parfait.prjmgr.frontend.service.IssueCsvCodec;
+import org.parfait.prjmgr.frontend.service.IssueCsvCodec.ParsedCsvResult;
 import org.parfait.prjmgr.frontend.service.MarkdownRenderer;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -38,6 +53,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /** チケット・履歴・関連・ウォッチャー管理画面を担当するコントローラ。 */
@@ -50,6 +66,7 @@ public class IssueController {
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
   private final MarkdownRenderer markdownRenderer;
+  private final IssueCsvCodec issueCsvCodec;
 
   /**
    * コンストラクタ。
@@ -57,14 +74,17 @@ public class IssueController {
    * @param apiClient バックエンド API クライアント
    * @param sessionAuthHelper セッション認証ヘルパー
    * @param markdownRenderer マークダウン変換・サニタイズサービス
+   * @param issueCsvCodec CSV エンコード／デコードサービス
    */
   public IssueController(
       BackendApiClient apiClient,
       SessionAuthHelper sessionAuthHelper,
-      MarkdownRenderer markdownRenderer) {
+      MarkdownRenderer markdownRenderer,
+      IssueCsvCodec issueCsvCodec) {
     this.apiClient = apiClient;
     this.sessionAuthHelper = sessionAuthHelper;
     this.markdownRenderer = markdownRenderer;
+    this.issueCsvCodec = issueCsvCodec;
   }
 
   /**
@@ -707,6 +727,356 @@ public class IssueController {
     apiClient.removeWatcher(token, id, userId);
     redirectAttributes.addFlashAttribute("successMessage", "ウォッチャーを削除しました。");
     return "redirect:/issues/" + id;
+  }
+
+  /**
+   * 選択された複数チケットの一括編集画面を表示します。
+   *
+   * @param issueIds 対象チケット ID 一覧
+   * @param session HTTP セッション
+   * @param model 画面テンプレートへ渡すモデル
+   * @param redirectAttributes 未選択時のリダイレクト用フラッシュ属性
+   * @return 一括編集画面テンプレート名または一覧へのリダイレクト先
+   */
+  @GetMapping("/bulk-edit")
+  public String bulkEditForm(
+      @RequestParam(required = false) List<Long> issueIds,
+      HttpSession session,
+      Model model,
+      RedirectAttributes redirectAttributes) {
+    String token = sessionAuthHelper.requireToken(session);
+    List<Long> uniqueIds = normalizeIssueIds(issueIds);
+    if (uniqueIds.isEmpty()) {
+      redirectAttributes.addFlashAttribute("errorMessage", "一括編集するチケットを1件以上選択してください。");
+      return "redirect:/issues";
+    }
+    try {
+      populateBulkEditModel(token, session, model, uniqueIds);
+      return "issues/bulk-edit";
+    } catch (BackendApiException ex) {
+      redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+      return "redirect:/issues";
+    }
+  }
+
+  /**
+   * 選択された複数チケットの一括編集を実行します。
+   *
+   * @param issueIds 対象チケット ID 一覧
+   * @param trackerId トラッカー ID（任意）
+   * @param statusId ステータス ID（任意）
+   * @param priorityId 優先度 ID（任意）
+   * @param assigneeValue 担当者指定（空＝変更しない、"__CLEAR__"＝クリア、数値＝ユーザー ID）
+   * @param assigneeGroupValue 担当グループ指定（空＝変更しない、"__CLEAR__"＝クリア、数値＝グループ ID）
+   * @param versionValue 対象バージョン指定（空＝変更しない、"__CLEAR__"＝クリア、数値＝バージョン ID）
+   * @param startDate 開始日（任意）
+   * @param clearStartDate 開始日クリアフラグ
+   * @param dueDate 期日（任意）
+   * @param clearDueDate 期日クリアフラグ
+   * @param estimatedHours 予定工数（任意）
+   * @param clearEstimatedHours 予定工数クリアフラグ
+   * @param doneRatio 進捗率（任意）
+   * @param notes 更新コメント（任意）
+   * @param session HTTP セッション
+   * @param model エラー再表示用モデル
+   * @param redirectAttributes 結果フィードバック用フラッシュ属性
+   * @return チケット一覧へのリダイレクト先または一括編集画面テンプレート名
+   */
+  @PostMapping("/bulk-edit")
+  public String bulkEdit(
+      @RequestParam(required = false) List<Long> issueIds,
+      @RequestParam(required = false) Long trackerId,
+      @RequestParam(required = false) Long statusId,
+      @RequestParam(required = false) Long priorityId,
+      @RequestParam(required = false) String assigneeValue,
+      @RequestParam(required = false) String assigneeGroupValue,
+      @RequestParam(required = false) String versionValue,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate startDate,
+      @RequestParam(defaultValue = "false") boolean clearStartDate,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate dueDate,
+      @RequestParam(defaultValue = "false") boolean clearDueDate,
+      @RequestParam(required = false) BigDecimal estimatedHours,
+      @RequestParam(defaultValue = "false") boolean clearEstimatedHours,
+      @RequestParam(required = false) Short doneRatio,
+      @RequestParam(required = false) String notes,
+      HttpSession session,
+      Model model,
+      RedirectAttributes redirectAttributes) {
+    String token = sessionAuthHelper.requireToken(session);
+    List<Long> uniqueIds = normalizeIssueIds(issueIds);
+    if (uniqueIds.isEmpty()) {
+      redirectAttributes.addFlashAttribute("errorMessage", "一括編集するチケットを1件以上選択してください。");
+      return "redirect:/issues";
+    }
+    boolean clearAssignee = "__CLEAR__".equals(assigneeValue);
+    Long assigneeId = parseOptionalId(assigneeValue);
+    boolean clearAssigneeGroup = "__CLEAR__".equals(assigneeGroupValue);
+    Long assigneeGroupId = parseOptionalId(assigneeGroupValue);
+    boolean clearVersion = "__CLEAR__".equals(versionValue);
+    Long versionId = parseOptionalId(versionValue);
+
+    IssueBulkEditRequest request =
+        new IssueBulkEditRequest(
+            uniqueIds,
+            trackerId,
+            statusId,
+            priorityId,
+            assigneeId,
+            clearAssignee,
+            assigneeGroupId,
+            clearAssigneeGroup,
+            versionId,
+            clearVersion,
+            clearStartDate ? null : startDate,
+            clearStartDate,
+            clearDueDate ? null : dueDate,
+            clearDueDate,
+            clearEstimatedHours ? null : estimatedHours,
+            clearEstimatedHours,
+            doneRatio,
+            notes);
+    try {
+      IssueBulkEditResponseDto response = apiClient.bulkEditIssues(token, request);
+      redirectAttributes.addFlashAttribute(
+          "successMessage", response.updatedCount() + " 件のチケットを一括更新しました。");
+      return "redirect:/issues";
+    } catch (BackendApiException ex) {
+      model.addAttribute("errorMessage", ex.getMessage());
+      if (!ex.getDetails().isEmpty()) {
+        model.addAttribute("errorDetails", ex.getDetails());
+      }
+      populateBulkEditModel(token, session, model, uniqueIds);
+      return "issues/bulk-edit";
+    }
+  }
+
+  /**
+   * 選択された複数チケットを UTF-8 BOM 付き CSV ファイルとしてダウンロードします。
+   *
+   * @param issueIds 選択チケット ID 一覧
+   * @param session HTTP セッション
+   * @param redirectAttributes 未選択・エラー時のフラッシュ属性
+   * @return CSV ダウンロードレスポンス、または未選択時は一覧へのリダイレクト応答
+   */
+  @PostMapping("/export")
+  public Object exportCsv(
+      @RequestParam(required = false) List<Long> issueIds,
+      HttpSession session,
+      RedirectAttributes redirectAttributes) {
+    String token = sessionAuthHelper.requireToken(session);
+    List<Long> uniqueIds = normalizeIssueIds(issueIds);
+    if (uniqueIds.isEmpty()) {
+      redirectAttributes.addFlashAttribute("errorMessage", "CSVエクスポートするチケットを1件以上選択してください。");
+      return "redirect:/issues";
+    }
+    try {
+      List<IssueExportRowDto> rows = apiClient.exportIssues(token, uniqueIds);
+      byte[] csvBytes = issueCsvCodec.encodeExport(rows);
+      String filename =
+          "issues-"
+              + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
+              + ".csv";
+      HttpHeaders headers = new HttpHeaders();
+      headers.setContentType(new MediaType("text", "csv", StandardCharsets.UTF_8));
+      headers.setContentDisposition(
+          ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build());
+      return new ResponseEntity<>(csvBytes, headers, HttpStatus.OK);
+    } catch (BackendApiException ex) {
+      redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+      return "redirect:/issues";
+    }
+  }
+
+  /**
+   * チケット CSV 一括インポート画面を表示します。
+   *
+   * @param projectId 初期選択するデフォルトプロジェクト ID（任意）
+   * @param session HTTP セッション
+   * @param model 画面モデル
+   * @return CSV インポート画面テンプレート名
+   */
+  @GetMapping("/import")
+  public String importForm(
+      @RequestParam(required = false) Long projectId, HttpSession session, Model model) {
+    String token = sessionAuthHelper.requireToken(session);
+    populateImportModel(token, session, model, projectId, "CREATE_ONLY");
+    return "issues/import";
+  }
+
+  /**
+   * CSV インポート用のサンプルテンプレート CSV（UTF-8 BOM 付き）をダウンロードします。
+   *
+   * @param projectId サンプル行へ設定するプロジェクト ID（任意）
+   * @param session HTTP セッション
+   * @return テンプレート CSV ダウンロードレスポンス
+   */
+  @GetMapping("/import/template")
+  @ResponseBody
+  public ResponseEntity<byte[]> downloadImportTemplate(
+      @RequestParam(required = false) Long projectId, HttpSession session) {
+    String token = sessionAuthHelper.requireToken(session);
+    String sampleIdentifier = "demo-project";
+    List<ProjectDto> projects = apiClient.listProjects(token);
+    if (projects != null && !projects.isEmpty()) {
+      sampleIdentifier = projects.get(0).identifier();
+      if (projectId != null) {
+        for (ProjectDto p : projects) {
+          if (projectId.equals(p.id())) {
+            sampleIdentifier = p.identifier();
+            break;
+          }
+        }
+      }
+    }
+    byte[] csvBytes = issueCsvCodec.encodeTemplate(sampleIdentifier);
+    HttpHeaders headers = new HttpHeaders();
+    headers.setContentType(new MediaType("text", "csv", StandardCharsets.UTF_8));
+    headers.setContentDisposition(
+        ContentDisposition.attachment()
+            .filename("issues-import-template.csv", StandardCharsets.UTF_8)
+            .build());
+    return new ResponseEntity<>(csvBytes, headers, HttpStatus.OK);
+  }
+
+  /**
+   * アップロードされた CSV ファイルからチケットを一括インポートします。
+   *
+   * @param file アップロードされた CSV ファイル
+   * @param mode 取り込みモード（"CREATE_ONLY" または "UPSERT"）
+   * @param defaultProjectId プロジェクト列省略時のデフォルトプロジェクト ID（任意）
+   * @param session HTTP セッション
+   * @param model 画面モデル
+   * @return CSV インポート画面テンプレート名
+   */
+  @PostMapping("/import")
+  public String importCsv(
+      @RequestParam(name = "file", required = false) MultipartFile file,
+      @RequestParam(defaultValue = "CREATE_ONLY") String mode,
+      @RequestParam(required = false) Long defaultProjectId,
+      HttpSession session,
+      Model model) {
+    String token = sessionAuthHelper.requireToken(session);
+    String normalizedMode = "UPSERT".equalsIgnoreCase(mode) ? "UPSERT" : "CREATE_ONLY";
+    populateImportModel(token, session, model, defaultProjectId, normalizedMode);
+
+    if (file == null || file.isEmpty()) {
+      model.addAttribute("errorMessage", "アップロードするCSVファイルを選択してください。");
+      return "issues/import";
+    }
+    String originalFilename = file.getOriginalFilename();
+    if (originalFilename != null
+        && !originalFilename.isBlank()
+        && !originalFilename.toLowerCase(Locale.ROOT).endsWith(".csv")) {
+      model.addAttribute("errorMessage", "CSV形式（.csv）のファイルをアップロードしてください。");
+      return "issues/import";
+    }
+    if (file.getSize() > IssueCsvCodec.MAX_IMPORT_FILE_SIZE_BYTES) {
+      model.addAttribute("errorMessage", "CSVファイルのサイズが上限（5MB）を超えています。");
+      return "issues/import";
+    }
+
+    try {
+      byte[] bytes = file.getBytes();
+      ParsedCsvResult parsed = issueCsvCodec.parseImport(bytes);
+      IssueCsvImportRequest request =
+          new IssueCsvImportRequest(
+              normalizedMode, defaultProjectId, parsed.presentColumns(), parsed.rows());
+      IssueCsvImportResponseDto result = apiClient.importIssuesCsv(token, request);
+      model.addAttribute("importResult", result);
+      model.addAttribute(
+          "successMessage",
+          result.totalCount()
+              + " 件のチケットを取り込みました（新規作成: "
+              + result.createdCount()
+              + " 件 / 更新: "
+              + result.updatedCount()
+              + " 件）。");
+    } catch (IllegalArgumentException ex) {
+      model.addAttribute("errorMessage", ex.getMessage());
+    } catch (IOException ex) {
+      log.warn("CSVファイル読み込みに失敗しました", ex);
+      model.addAttribute("errorMessage", "CSVファイルの読み込みに失敗しました。");
+    } catch (BackendApiException ex) {
+      model.addAttribute("errorMessage", ex.getMessage());
+      if (!ex.getDetails().isEmpty()) {
+        model.addAttribute("errorDetails", ex.getDetails());
+      }
+    }
+    return "issues/import";
+  }
+
+  private void populateImportModel(
+      String token, HttpSession session, Model model, Long defaultProjectId, String mode) {
+    model.addAttribute("currentUser", sessionAuthHelper.getCurrentUser(session));
+    model.addAttribute("projects", apiClient.listProjects(token));
+    model.addAttribute("defaultProjectId", defaultProjectId);
+    model.addAttribute("mode", mode);
+  }
+
+  /**
+   * 選択されたチケット ID リストを重複排除・正の整数のみに正規化します。
+   *
+   * @param issueIds 生のチケット ID リスト
+   * @return 重複排除済みのチケット ID リスト
+   */
+  private List<Long> normalizeIssueIds(List<Long> issueIds) {
+    if (issueIds == null || issueIds.isEmpty()) {
+      return List.of();
+    }
+    List<Long> result = new ArrayList<>();
+    Set<Long> seen = new HashSet<>();
+    for (Long id : issueIds) {
+      if (id != null && id > 0 && seen.add(id)) {
+        result.add(id);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * 任意選択値文字列から数値 ID を解析します（空または "__CLEAR__" の場合は null）。
+   *
+   * @param value フォーム送信値
+   * @return 解析した ID または null
+   */
+  private Long parseOptionalId(String value) {
+    if (value == null || value.isBlank() || "__CLEAR__".equals(value)) {
+      return null;
+    }
+    try {
+      return Long.valueOf(value.trim());
+    } catch (NumberFormatException ex) {
+      return null;
+    }
+  }
+
+  /**
+   * 一括編集画面の共通モデル（選択チケット一覧・マスタ・単一プロジェクト判定・バージョン候補）を設定します。
+   *
+   * @param token JWT トークン
+   * @param session HTTP セッション
+   * @param model モデル
+   * @param issueIds 選択チケット ID 一覧
+   */
+  private void populateBulkEditModel(
+      String token, HttpSession session, Model model, List<Long> issueIds) {
+    List<IssueDto> selectedIssues = new ArrayList<>();
+    Set<Long> projectIds = new HashSet<>();
+    for (Long id : issueIds) {
+      IssueDto issue = apiClient.getIssue(token, id);
+      selectedIssues.add(issue);
+      projectIds.add(issue.projectId());
+    }
+    boolean singleProject = projectIds.size() == 1;
+    Long singleProjectId = singleProject ? projectIds.iterator().next() : null;
+    populateFormModel(token, session, model, singleProjectId);
+    model.addAttribute("selectedIssues", selectedIssues);
+    model.addAttribute("singleProject", singleProject);
+    if (!singleProject) {
+      model.addAttribute("versions", List.of());
+    }
   }
 
   /**

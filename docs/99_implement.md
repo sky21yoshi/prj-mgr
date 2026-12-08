@@ -1,14 +1,14 @@
 # 実装状況一覧
 
 対象仕様: `docs/01_overview.md`  
-確認日: 2026-12-03
+確認日: 2026-12-08
 
 ## サマリー
 
 | 状況 | 件数 | 概要 |
 | :--- | :---: | :--- |
-| 実装済み | 5 | チケット基本機能・親子/関連、工数記録、ロール権限制御、チケットテンプレート |
-| 一部実装 | 8 | フィルタ、ロードマップ（バージョンのみ）、工数集計、REST API、検索、プロジェクト管理、グループ、マイページ |
+| 実装済み | 6 | チケット基本機能・親子/関連、フィルタ・一括編集・CSV入出力、工数記録、ロール権限制御、チケットテンプレート |
+| 一部実装 | 7 | ロードマップ（バージョンのみ）、工数集計、REST API、検索、プロジェクト管理、グループ、マイページ |
 | 未実装 | 14 | ガントチャート、カレンダー、工数代理入力/CSV、情報共有全般（Wiki等）、外部連携全般、カスタムフィールド、拡張ボード等 |
 
 ---
@@ -21,7 +21,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **チケット作成・編集・履歴管理** | **実装済み** | トラッカー、ステータス、優先度、担当者（ユーザー／グループ）、開始日、期日、予定工数、進捗率、ウォッチャー、変更履歴・コメント（`issue_journals`）、説明欄・コメント欄のマークダウン描画および編集/プレビュー切替（`commonmark` + `jsoup` 許可リストサニタイズ、`POST /markdown/preview`） | — | `backend/.../entity/Issue.java`<br>`backend/.../controller/IssueController.java`<br>`frontend/.../service/MarkdownRenderer.java`<br>`frontend/.../controller/MarkdownPreviewController.java`<br>`frontend/.../templates/issues/detail.html`<br>`frontend/.../templates/issues/form.html` |
 | **親子チケット・関連チケット** | **実装済み** | 親子階層（`parent_id`）、親チケット番号入力時の題名プレビュー表示（`/issues/{id}/summary`）、関連チケットの追加・削除 | — | `frontend/.../templates/issues/form.html`<br>`frontend/.../templates/issues/bulk-form.html`<br>`backend/.../controller/IssueController.java` |
-| **フィルタ・一括編集・インポート／エクスポート** | **一部実装** | 複数条件での絞り込み（プロジェクト、ステータス［未クローズ既定 / すべて / 個別ステータス、`openOnly` API 対応］、トラッカー、優先度、担当者、担当グループ、未設定、バージョン、キーワード） | チェックボックス選択による一括編集、CSV インポート／エクスポート | `backend/.../controller/IssueController.java`<br>`backend/.../service/IssueService.java`<br>`frontend/.../templates/issues/list.html` |
+| **フィルタ・一括編集・インポート／エクスポート** | **実装済み** | 複数条件での絞り込み（未クローズ既定 / すべて / 個別ステータス、`openOnly` API 対応）、チェックボックス選択による一括編集（`/issues/bulk-edit`、`POST /api/issues/bulk-edit`、All-or-Nothing・履歴記録）、選択チケットの CSV エクスポート（UTF-8 BOM・日本語ヘッダー・数式無害化）、CSV 一括インポート（`/issues/import`、テンプレート提供・日英ヘッダー両対応・`CREATE_ONLY` / `UPSERT`・All-or-Nothing） | — | `backend/.../service/IssueBulkCsvService.java`<br>`backend/.../controller/IssueController.java`<br>`frontend/.../service/IssueCsvCodec.java`<br>`frontend/.../templates/issues/list.html`<br>`frontend/.../templates/issues/bulk-edit.html`<br>`frontend/.../templates/issues/import.html` |
 | **ガントチャート** | **未実装** | — | 工程表の自動描画機能全般 | — |
 | **カレンダー** | **未実装** | — | カレンダー形式での一覧表示全般 | — |
 | **ロードマップ** | **一部実装** | バージョン（マイルストーン）の登録・一覧表示（API では更新も可） | バージョンごとのチケット達成状況・進捗率を集計表示するロードマップ画面 | `backend/.../controller/ProjectController.java`<br>`frontend/.../templates/projects/detail.html` |

@@ -36,6 +36,7 @@ flowchart LR
     subgraph IssueUC["チケット管理"]
       UC_IssueSearch["チケット検索・フィルタ"]
       UC_IssueCrud["チケット起票・編集・削除\n(親子・関連・ウォッチャー)"]
+      UC_IssueBulkCsv["チケット一括編集・\nCSVエクスポート／インポート"]
       UC_Journal["コメント・変更履歴記録"]
     end
 
@@ -67,6 +68,7 @@ flowchart LR
   Member --> UC_Version
   Member --> UC_IssueSearch
   Member --> UC_IssueCrud
+  Member --> UC_IssueBulkCsv
   Member --> UC_Journal
   Member --> UC_TplCrud
   Member --> UC_Bulk
