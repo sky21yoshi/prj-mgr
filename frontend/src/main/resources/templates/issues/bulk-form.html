@@ -65,21 +65,17 @@
           </div>
         </div>
 
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
-          <div class="form-group">
-            <label for="b-assignee">担当者（ユーザー・共通・任意）</label>
-            <select id="b-assignee" name="assigneeId" class="form-control">
-              <option value="">未割り当て</option>
-              <option th:each="u : ${users}" th:value="${u.id}" th:text="${u.displayName + ' (@' + u.username + ')'}"></option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="b-assignee-group">担当グループ（共通・任意）</label>
-            <select id="b-assignee-group" name="assigneeGroupId" class="form-control">
-              <option value="">未割り当て</option>
-              <option th:each="g : ${groups}" th:value="${g.id}" th:text="${g.name}"></option>
-            </select>
-          </div>
+        <div class="form-group" style="margin-bottom: 1.25rem; max-width: 50%;">
+          <label for="b-assignee">担当者（共通・任意）</label>
+          <select id="b-assignee" name="assignee" class="form-control">
+            <option value="">未割り当て</option>
+            <optgroup label="ユーザー" th:if="${users != null && !users.isEmpty()}">
+              <option th:each="u : ${users}" th:value="'user:' + ${u.id}" th:text="${u.displayName + ' (@' + u.username + ')'}"></option>
+            </optgroup>
+            <optgroup label="グループ" th:if="${groups != null && !groups.isEmpty()}">
+              <option th:each="g : ${groups}" th:value="'group:' + ${g.id}" th:text="${g.name}"></option>
+            </optgroup>
+          </select>
         </div>
 
         <div class="form-group" style="margin-bottom: 1.25rem;">
@@ -129,6 +125,7 @@
   <script th:inline="javascript">
     const BULK_TEMPLATES = /*[[${templates}]]*/ [];
     const BULK_USERS = /*[[${users}]]*/ [];
+    const BULK_GROUPS = /*[[${groups}]]*/ [];
     const VAR_REGEX = /\{\{\s*([^\s{}]+)\s*\}\}/g;
 
     let parentTimer = null;
@@ -300,18 +297,38 @@
 
         const tdAssignee = document.createElement('td');
         const sel = document.createElement('select');
-        sel.name = 'itemAssigneeId';
+        sel.name = 'itemAssignee';
         sel.className = 'form-control';
         const defaultOpt = document.createElement('option');
         defaultOpt.value = '';
         defaultOpt.textContent = '共通設定に従う';
         sel.appendChild(defaultOpt);
-        (BULK_USERS || []).forEach(u => {
-          const opt = document.createElement('option');
-          opt.value = u.id;
-          opt.textContent = u.displayName + ' (@' + u.username + ')';
-          sel.appendChild(opt);
-        });
+        const unassignedOpt = document.createElement('option');
+        unassignedOpt.value = 'unassigned';
+        unassignedOpt.textContent = '未割り当て';
+        sel.appendChild(unassignedOpt);
+        if (BULK_USERS && BULK_USERS.length > 0) {
+          const userGroup = document.createElement('optgroup');
+          userGroup.label = 'ユーザー';
+          BULK_USERS.forEach(u => {
+            const opt = document.createElement('option');
+            opt.value = 'user:' + u.id;
+            opt.textContent = u.displayName + ' (@' + u.username + ')';
+            userGroup.appendChild(opt);
+          });
+          sel.appendChild(userGroup);
+        }
+        if (BULK_GROUPS && BULK_GROUPS.length > 0) {
+          const grpGroup = document.createElement('optgroup');
+          grpGroup.label = 'グループ';
+          BULK_GROUPS.forEach(g => {
+            const opt = document.createElement('option');
+            opt.value = 'group:' + g.id;
+            opt.textContent = g.name;
+            grpGroup.appendChild(opt);
+          });
+          sel.appendChild(grpGroup);
+        }
         tdAssignee.appendChild(sel);
 
         const tdHours = document.createElement('td');

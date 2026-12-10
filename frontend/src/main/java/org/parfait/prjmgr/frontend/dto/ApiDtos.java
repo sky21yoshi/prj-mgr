@@ -269,7 +269,20 @@ public final class ApiDtos {
       Boolean included,
       String subject,
       Long assigneeId,
-      BigDecimal estimatedHours) {}
+      Long assigneeGroupId,
+      Boolean clearAssignee,
+      BigDecimal estimatedHours) {
+
+    /** 既存呼び出し元との後方互換用コンストラクタ。 */
+    public BulkIssueItemOverride(
+        Long templateItemId,
+        Boolean included,
+        String subject,
+        Long assigneeId,
+        BigDecimal estimatedHours) {
+      this(templateItemId, included, subject, assigneeId, null, null, estimatedHours);
+    }
+  }
 
   /** テンプレート一括起票リクエスト DTO。 */
   public record BulkIssueCreateRequest(

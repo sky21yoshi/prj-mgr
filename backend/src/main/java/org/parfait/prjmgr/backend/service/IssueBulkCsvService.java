@@ -146,6 +146,9 @@ public class IssueBulkCsvService {
     }
 
     List<String> errors = new ArrayList<>();
+    if (request.assigneeId() != null && request.assigneeGroupId() != null) {
+      errors.add("担当者: 個人ユーザーと担当グループは同時に指定できません");
+    }
     if (request.clearAssignee() && request.assigneeId() != null) {
       errors.add("担当者: 値の指定とクリアは同時に指定できません");
     }
@@ -279,23 +282,35 @@ public class IssueBulkCsvService {
         issue.setPriority(newPriority);
         recordDiff(details, "priorityId", oldVal, newPriority.getId());
       }
-      if (request.clearAssignee()) {
-        Long oldVal = issue.getAssignee() != null ? issue.getAssignee().getId() : null;
-        issue.setAssignee(null);
-        recordDiff(details, "assigneeId", oldVal, null);
-      } else if (newAssignee != null) {
-        Long oldVal = issue.getAssignee() != null ? issue.getAssignee().getId() : null;
+      if (newAssignee != null) {
+        // 個人ユーザー指定時は既存の担当グループを自動クリアして完全排他を維持する
+        Long oldAssigneeId = issue.getAssignee() != null ? issue.getAssignee().getId() : null;
+        Long oldGroupId =
+            issue.getAssigneeGroup() != null ? issue.getAssigneeGroup().getId() : null;
         issue.setAssignee(newAssignee);
-        recordDiff(details, "assigneeId", oldVal, newAssignee.getId());
-      }
-      if (request.clearAssigneeGroup()) {
-        Long oldVal = issue.getAssigneeGroup() != null ? issue.getAssigneeGroup().getId() : null;
         issue.setAssigneeGroup(null);
-        recordDiff(details, "assigneeGroupId", oldVal, null);
+        recordDiff(details, "assigneeId", oldAssigneeId, newAssignee.getId());
+        recordDiff(details, "assigneeGroupId", oldGroupId, null);
       } else if (newAssigneeGroup != null) {
-        Long oldVal = issue.getAssigneeGroup() != null ? issue.getAssigneeGroup().getId() : null;
+        // 担当グループ指定時は既存の個人ユーザーを自動クリアして完全排他を維持する
+        Long oldAssigneeId = issue.getAssignee() != null ? issue.getAssignee().getId() : null;
+        Long oldGroupId =
+            issue.getAssigneeGroup() != null ? issue.getAssigneeGroup().getId() : null;
+        issue.setAssignee(null);
         issue.setAssigneeGroup(newAssigneeGroup);
-        recordDiff(details, "assigneeGroupId", oldVal, newAssigneeGroup.getId());
+        recordDiff(details, "assigneeId", oldAssigneeId, null);
+        recordDiff(details, "assigneeGroupId", oldGroupId, newAssigneeGroup.getId());
+      } else {
+        if (request.clearAssignee()) {
+          Long oldVal = issue.getAssignee() != null ? issue.getAssignee().getId() : null;
+          issue.setAssignee(null);
+          recordDiff(details, "assigneeId", oldVal, null);
+        }
+        if (request.clearAssigneeGroup()) {
+          Long oldVal = issue.getAssigneeGroup() != null ? issue.getAssigneeGroup().getId() : null;
+          issue.setAssigneeGroup(null);
+          recordDiff(details, "assigneeGroupId", oldVal, null);
+        }
       }
       if (request.clearVersion()) {
         Long oldVal = issue.getVersion() != null ? issue.getVersion().getId() : null;
@@ -631,7 +646,16 @@ public class IssueBulkCsvService {
         description = isBlank(row.description()) ? null : row.description();
       }
 
-      // 担当者（任意）
+      // 担当者・担当グループ（完全排他: 同一行での同時指定はエラー、部分更新で片方指定時は反対側を自動クリア）
+      boolean rowHasAssignee =
+          (!isUpdate || presentColumns.contains("assignee")) && !isBlank(row.assigneeUsername());
+      boolean rowHasAssigneeGroup =
+          (!isUpdate || presentColumns.contains("assigneeGroup"))
+              && !isBlank(row.assigneeGroupName());
+      if (rowHasAssignee && rowHasAssigneeGroup) {
+        errors.add(prefix + " [担当者/担当グループ]: 個人ユーザーと担当グループは同時に指定できません");
+      }
+
       User assignee = existingIssue != null ? existingIssue.getAssignee() : null;
       if (!isUpdate || presentColumns.contains("assignee")) {
         if (isBlank(row.assigneeUsername())) {
@@ -644,7 +668,6 @@ public class IssueBulkCsvService {
         }
       }
 
-      // 担当グループ（任意）
       UserGroup assigneeGroup = existingIssue != null ? existingIssue.getAssigneeGroup() : null;
       if (!isUpdate || presentColumns.contains("assigneeGroup")) {
         if (isBlank(row.assigneeGroupName())) {
@@ -655,6 +678,13 @@ public class IssueBulkCsvService {
             errors.add(prefix + " [担当グループ]: 指定されたグループ名が見つかりません (" + row.assigneeGroupName() + ")");
           }
         }
+      }
+
+      // 部分更新 CSV で片方の列のみ指定された場合は、反対側の既存担当を自動クリアして排他を維持する
+      if (rowHasAssignee && !rowHasAssigneeGroup) {
+        assigneeGroup = null;
+      } else if (rowHasAssigneeGroup && !rowHasAssignee) {
+        assignee = null;
       }
 
       // 対象バージョン（任意・同プロジェクト内）

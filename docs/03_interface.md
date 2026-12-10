@@ -85,14 +85,14 @@ Authorization: Bearer <accessToken>
 | バージョン | `GET` | `/api/projects/{projectId}/versions` | 必須 | バージョン一覧取得 |
 | バージョン | `POST` | `/api/projects/{projectId}/versions` | 必須 | バージョン作成 |
 | バージョン | `PUT` | `/api/projects/{projectId}/versions/{versionId}` | 必須 | バージョン更新 |
-| チケット | `GET` | `/api/issues` | 必須 | チケット条件検索（ページング） |
+| チケット | `GET` | `/api/issues` | 必須 | チケット条件検索（ページング、`openOnly`・`unassigned`［個人／グループともに未設定］対応） |
 | チケット | `GET` | `/api/issues/{id}` | 必須 | チケット詳細取得 |
-| チケット | `POST` | `/api/issues` | 必須 | チケット作成 |
-| チケット | `PUT` | `/api/issues/{id}` | 必須 | チケット更新（差分履歴自動記録） |
+| チケット | `POST` | `/api/issues` | 必須 | チケット作成（`assigneeId`・`assigneeGroupId` 排他検証） |
+| チケット | `PUT` | `/api/issues/{id}` | 必須 | チケット更新（排他検証・差分履歴自動記録） |
 | チケット | `DELETE` | `/api/issues/{id}` | 必須 | チケット削除 |
-| チケット一括・CSV | `POST` | `/api/issues/bulk-edit` | 必須 | 選択チケットの一括編集（All-or-Nothing、最大100件、差分履歴自動記録） |
+| チケット一括・CSV | `POST` | `/api/issues/bulk-edit` | 必須 | 選択チケットの一括編集（All-or-Nothing、最大100件、排他自動切替・差分履歴自動記録） |
 | チケット一括・CSV | `POST` | `/api/issues/export` | 必須 | 選択チケットの CSV エクスポート用データ取得（最大500件、閲覧権限検証） |
-| チケット一括・CSV | `POST` | `/api/issues/import` | 必須 | CSV 解析済みチケットデータの一括インポート（`CREATE_ONLY` / `UPSERT`、All-or-Nothing、最大500行） |
+| チケット一括・CSV | `POST` | `/api/issues/import` | 必須 | CSV 解析済みチケットデータの一括インポート（`CREATE_ONLY` / `UPSERT`、All-or-Nothing、排他検証・部分更新自動切替、最大500行） |
 | チケット履歴 | `GET` | `/api/issues/{id}/journals` | 必須 | 変更履歴・コメント一覧取得 |
 | チケット履歴 | `POST` | `/api/issues/{id}/journals` | 必須 | コメント投稿 |
 | 関連チケット | `GET` | `/api/issues/{id}/relations` | 必須 | 関連チケット一覧取得 |

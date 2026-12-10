@@ -158,7 +158,10 @@ CREATE TABLE issues (
   estimated_hours NUMERIC(8, 2),
   done_ratio SMALLINT NOT NULL DEFAULT 0 CHECK (done_ratio BETWEEN 0 AND 100),
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT chk_issues_assignee_exclusive CHECK (
+    NOT (assignee_id IS NOT NULL AND assignee_group_id IS NOT NULL)
+  )
 );
 
 COMMENT ON TABLE issues IS 'チケット';

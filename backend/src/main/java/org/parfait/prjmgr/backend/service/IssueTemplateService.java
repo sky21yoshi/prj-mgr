@@ -210,6 +210,9 @@ public class IssueTemplateService {
         && !template.getProject().getId().equals(request.projectId())) {
       throw new AccessDeniedException("他プロジェクト専用のテンプレートは使用できません");
     }
+    if (request.assigneeId() != null && request.assigneeGroupId() != null) {
+      throw new IllegalArgumentException("共通の担当者（ユーザー）と担当グループは同時に指定できません");
+    }
     // 存在チェックおよびプロジェクト整合チェックを全件作成前に実施
     getProjectEntity(request.projectId());
     if (request.versionId() != null) {
@@ -255,10 +258,30 @@ public class IssueTemplateService {
         throw new IllegalArgumentException("変数展開後の題名が空になる明細があります");
       }
       String resolvedDescription = replaceVariables(item.getDescription(), request.variables());
-      Long resolvedAssigneeId =
-          (override != null && override.assigneeId() != null)
-              ? override.assigneeId()
-              : request.assigneeId();
+      if (override != null) {
+        int overrideAssigneeSpecs =
+            (override.assigneeId() != null ? 1 : 0)
+                + (override.assigneeGroupId() != null ? 1 : 0)
+                + (Boolean.TRUE.equals(override.clearAssignee()) ? 1 : 0);
+        if (overrideAssigneeSpecs > 1) {
+          throw new IllegalArgumentException("明細の担当者（ユーザー）・担当グループ・未割り当てクリアは同時に指定できません");
+        }
+      }
+      Long resolvedAssigneeId;
+      Long resolvedAssigneeGroupId;
+      if (override != null && Boolean.TRUE.equals(override.clearAssignee())) {
+        resolvedAssigneeId = null;
+        resolvedAssigneeGroupId = null;
+      } else if (override != null && override.assigneeId() != null) {
+        resolvedAssigneeId = override.assigneeId();
+        resolvedAssigneeGroupId = null;
+      } else if (override != null && override.assigneeGroupId() != null) {
+        resolvedAssigneeId = null;
+        resolvedAssigneeGroupId = override.assigneeGroupId();
+      } else {
+        resolvedAssigneeId = request.assigneeId();
+        resolvedAssigneeGroupId = request.assigneeGroupId();
+      }
       BigDecimal resolvedEstimatedHours =
           override != null ? override.estimatedHours() : item.getEstimatedHours();
       Long resolvedParentId =
@@ -277,7 +300,7 @@ public class IssueTemplateService {
               resolvedSubject,
               resolvedDescription,
               resolvedAssigneeId,
-              request.assigneeGroupId(),
+              resolvedAssigneeGroupId,
               null,
               null,
               resolvedEstimatedHours,

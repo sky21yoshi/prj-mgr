@@ -121,6 +121,55 @@ public class IssueService {
       String keyword,
       Long userId,
       Pageable pageable) {
+    return searchIssues(
+        projectId,
+        statusId,
+        openOnly,
+        trackerId,
+        priorityId,
+        assigneeId,
+        assigneeGroupId,
+        unassignedGroup,
+        null,
+        versionId,
+        keyword,
+        userId,
+        pageable);
+  }
+
+  /**
+   * 閲覧権限および任意指定の検索条件（統合「未割り当て」条件を含む）でチケット一覧をページング検索します。
+   *
+   * @param projectId プロジェクトID（任意）
+   * @param statusId ステータスID（任意）
+   * @param openOnly 未クローズのチケットのみ抽出する場合は true（任意）
+   * @param trackerId トラッカーID（任意）
+   * @param priorityId 優先度ID（任意）
+   * @param assigneeId 担当者ID（任意）
+   * @param assigneeGroupId 担当グループID（任意）
+   * @param unassignedGroup 担当グループ未設定のみ抽出する場合は true（任意）
+   * @param unassigned 個人ユーザー・担当グループのいずれも未設定のチケットのみ抽出する場合は true（任意）
+   * @param versionId バージョンID（任意）
+   * @param keyword 件名・説明の部分一致キーワード（任意）
+   * @param userId 検索実行ユーザーのID
+   * @param pageable ページング情報
+   * @return 条件に一致するチケットページ
+   */
+  @Transactional(readOnly = true)
+  public Page<IssueResponse> searchIssues(
+      Long projectId,
+      Long statusId,
+      Boolean openOnly,
+      Long trackerId,
+      Long priorityId,
+      Long assigneeId,
+      Long assigneeGroupId,
+      Boolean unassignedGroup,
+      Boolean unassigned,
+      Long versionId,
+      String keyword,
+      Long userId,
+      Pageable pageable) {
     // 初期述語を常に真とし、条件ごとに AND 結合して動的 Specification を組み立てる
     Specification<Issue> spec = (root, query, cb) -> cb.conjunction();
     if (!authorizationService.isSystemAdmin(userId)) {
@@ -152,15 +201,23 @@ public class IssueService {
     if (priorityId != null) {
       spec = spec.and((root, query, cb) -> cb.equal(root.get("priority").get("id"), priorityId));
     }
-    if (assigneeId != null) {
-      spec = spec.and((root, query, cb) -> cb.equal(root.get("assignee").get("id"), assigneeId));
-    }
-    if (Boolean.TRUE.equals(unassignedGroup)) {
-      spec = spec.and((root, query, cb) -> cb.isNull(root.get("assigneeGroup")));
-    } else if (assigneeGroupId != null) {
+    if (Boolean.TRUE.equals(unassigned)) {
       spec =
           spec.and(
-              (root, query, cb) -> cb.equal(root.get("assigneeGroup").get("id"), assigneeGroupId));
+              (root, query, cb) ->
+                  cb.and(cb.isNull(root.get("assignee")), cb.isNull(root.get("assigneeGroup"))));
+    } else {
+      if (assigneeId != null) {
+        spec = spec.and((root, query, cb) -> cb.equal(root.get("assignee").get("id"), assigneeId));
+      }
+      if (Boolean.TRUE.equals(unassignedGroup)) {
+        spec = spec.and((root, query, cb) -> cb.isNull(root.get("assigneeGroup")));
+      } else if (assigneeGroupId != null) {
+        spec =
+            spec.and(
+                (root, query, cb) ->
+                    cb.equal(root.get("assigneeGroup").get("id"), assigneeGroupId));
+      }
     }
     if (versionId != null) {
       spec = spec.and((root, query, cb) -> cb.equal(root.get("version").get("id"), versionId));
@@ -201,6 +258,7 @@ public class IssueService {
    */
   @Transactional
   public IssueResponse createIssue(IssueRequest request, Long authorUserId) {
+    validateExclusiveAssignee(request.assigneeId(), request.assigneeGroupId());
     authorizationService.requireProjectPermission(
         request.projectId(), authorUserId, "ISSUE_CREATE");
     User author = getUserEntity(authorUserId);
@@ -226,6 +284,7 @@ public class IssueService {
    */
   @Transactional
   public IssueResponse updateIssue(Long id, IssueRequest request, Long editorUserId) {
+    validateExclusiveAssignee(request.assigneeId(), request.assigneeGroupId());
     Issue issue = getIssueEntity(id);
     authorizationService.requireProjectPermission(
         issue.getProject().getId(), editorUserId, "ISSUE_EDIT");
@@ -472,6 +531,18 @@ public class IssueService {
             .findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("ウォッチャーが見つかりません"));
     issueWatcherRepository.delete(watcher);
+  }
+
+  /**
+   * 個人ユーザーと担当グループが同時に指定されていないことを検証します。
+   *
+   * @param assigneeId 担当者ユーザー ID
+   * @param assigneeGroupId 担当グループ ID
+   */
+  private void validateExclusiveAssignee(Long assigneeId, Long assigneeGroupId) {
+    if (assigneeId != null && assigneeGroupId != null) {
+      throw new IllegalArgumentException("担当者（ユーザー）と担当グループは同時に指定できません");
+    }
   }
 
   /**

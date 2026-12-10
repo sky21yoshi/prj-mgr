@@ -282,8 +282,9 @@ class FrontendControllersTest {
         .andExpect(view().name("issues/list"))
         .andExpect(model().attributeExists("groups"))
         .andExpect(model().attribute("assigneeGroupId", "2"))
-        .andExpect(content().string(containsString("未設定")))
-        .andExpect(content().string(containsString("assigneeGroupId=2")));
+        .andExpect(model().attribute("assignee", "group:2"))
+        .andExpect(content().string(containsString("未割り当て")))
+        .andExpect(content().string(containsString("assignee=group:2")));
     verify(apiClient)
         .searchIssues("dummy-jwt-token", null, 1L, null, null, null, 2L, false, null, 0, 20);
 

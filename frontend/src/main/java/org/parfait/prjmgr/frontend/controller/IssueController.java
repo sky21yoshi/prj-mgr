@@ -107,6 +107,7 @@ public class IssueController {
       @RequestParam(required = false) String statusId,
       @RequestParam(required = false) Long trackerId,
       @RequestParam(required = false) Long priorityId,
+      @RequestParam(required = false) String assignee,
       @RequestParam(required = false) String assigneeGroupId,
       @RequestParam(required = false) String keyword,
       @RequestParam(defaultValue = "0") int page,
@@ -140,41 +141,83 @@ public class IssueController {
         }
       }
     }
+
+    // 統合「担当者」フィルタ解析（旧 assigneeGroupId クエリも後方互換フォールバックとして受理）
+    Long assigneeIdFilter = null;
     Long groupIdFilter = null;
     boolean unassignedGroup = false;
-    boolean invalidGroupFilter = false;
-    if (assigneeGroupId != null && !assigneeGroupId.isBlank()) {
+    Boolean unassignedFilter = null;
+    boolean invalidAssigneeFilter = false;
+    String effectiveAssignee = "";
+
+    if (assignee != null && !assignee.isBlank()) {
+      effectiveAssignee = assignee.trim();
+      ParsedAssignee parsed = parseUnifiedAssignee(effectiveAssignee, true, false);
+      if (parsed.invalid()) {
+        invalidAssigneeFilter = true;
+      } else if (parsed.unassigned()) {
+        unassignedFilter = Boolean.TRUE;
+      } else {
+        assigneeIdFilter = parsed.userId();
+        groupIdFilter = parsed.groupId();
+      }
+    } else if (assigneeGroupId != null && !assigneeGroupId.isBlank()) {
       String trimmed = assigneeGroupId.trim();
       if ("unassigned".equals(trimmed)) {
         unassignedGroup = true;
+        effectiveAssignee = "unassigned";
       } else {
         try {
           groupIdFilter = Long.valueOf(trimmed);
           if (groupIdFilter <= 0) {
-            invalidGroupFilter = true;
+            invalidAssigneeFilter = true;
+          } else {
+            effectiveAssignee = "group:" + groupIdFilter;
           }
         } catch (NumberFormatException ex) {
-          invalidGroupFilter = true;
+          invalidAssigneeFilter = true;
         }
       }
     }
-    PageDto<IssueDto> issuePage =
-        (invalidStatusFilter || invalidGroupFilter)
-            ? new PageDto<>(List.of(), page, 20, 0L, 0)
-            : apiClient.searchIssues(
-                token,
-                projectId,
-                statusIdFilter,
-                openOnly,
-                trackerId,
-                priorityId,
-                groupIdFilter,
-                unassignedGroup,
-                keyword,
-                page,
-                20);
+
+    PageDto<IssueDto> issuePage;
+    if (invalidStatusFilter || invalidAssigneeFilter) {
+      issuePage = new PageDto<>(List.of(), page, 20, 0L, 0);
+    } else if (assigneeIdFilter != null || Boolean.TRUE.equals(unassignedFilter)) {
+      issuePage =
+          apiClient.searchIssues(
+              token,
+              projectId,
+              statusIdFilter,
+              openOnly,
+              trackerId,
+              priorityId,
+              assigneeIdFilter,
+              groupIdFilter,
+              unassignedGroup,
+              unassignedFilter,
+              keyword,
+              page,
+              20);
+    } else {
+      // 既存 11 引数オーバーロード経由の呼び出しを維持し既存モックテストと完全互換とする
+      issuePage =
+          apiClient.searchIssues(
+              token,
+              projectId,
+              statusIdFilter,
+              openOnly,
+              trackerId,
+              priorityId,
+              groupIdFilter,
+              unassignedGroup,
+              keyword,
+              page,
+              20);
+    }
     model.addAttribute("currentUser", sessionAuthHelper.getCurrentUser(session));
     model.addAttribute("projects", apiClient.listProjects(token));
+    model.addAttribute("users", apiClient.listUsers(token));
     model.addAttribute("groups", apiClient.listGroups(token));
     model.addAttribute("masters", masters);
     model.addAttribute("issuePage", issuePage);
@@ -182,6 +225,7 @@ public class IssueController {
     model.addAttribute("statusId", effectiveStatusId);
     model.addAttribute("trackerId", trackerId);
     model.addAttribute("priorityId", priorityId);
+    model.addAttribute("assignee", effectiveAssignee);
     model.addAttribute("assigneeGroupId", assigneeGroupId);
     model.addAttribute("keyword", keyword);
     return "issues/list";
@@ -266,6 +310,7 @@ public class IssueController {
       @RequestParam Long projectId,
       @RequestParam Long templateId,
       @RequestParam(required = false) Long versionId,
+      @RequestParam(required = false) String assignee,
       @RequestParam(required = false) Long assigneeId,
       @RequestParam(required = false) Long assigneeGroupId,
       @RequestParam(required = false) Long parentId,
@@ -275,6 +320,7 @@ public class IssueController {
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     try {
+      ParsedAssignee commonAssignee = resolveFormAssignee(assignee, assigneeId, assigneeGroupId);
       Map<String, String> variables = extractVariables(httpRequest);
       List<BulkIssueItemOverride> itemOverrides = extractItemOverrides(httpRequest);
       BulkIssueCreateResponseDto result =
@@ -284,8 +330,8 @@ public class IssueController {
               new BulkIssueCreateRequest(
                   projectId,
                   versionId,
-                  assigneeId,
-                  assigneeGroupId,
+                  commonAssignee.userId(),
+                  commonAssignee.groupId(),
                   parentId,
                   createParentChildSet,
                   variables,
@@ -336,7 +382,8 @@ public class IssueController {
       }
     }
     String[] subjects = request.getParameterValues("itemSubject");
-    String[] assigneeIds = request.getParameterValues("itemAssigneeId");
+    String[] unifiedAssignees = request.getParameterValues("itemAssignee");
+    String[] legacyAssigneeIds = request.getParameterValues("itemAssigneeId");
     String[] estimatedHours = request.getParameterValues("itemEstimatedHours");
 
     List<BulkIssueItemOverride> overrides = new ArrayList<>(itemIds.length);
@@ -345,11 +392,27 @@ public class IssueController {
       boolean included = includedIds.contains(itemId);
       String subject = (subjects != null && i < subjects.length) ? subjects[i] : null;
       Long rowAssigneeId = null;
-      if (assigneeIds != null
-          && i < assigneeIds.length
-          && assigneeIds[i] != null
-          && !assigneeIds[i].isBlank()) {
-        rowAssigneeId = Long.valueOf(assigneeIds[i].trim());
+      Long rowAssigneeGroupId = null;
+      Boolean rowClearAssignee = null;
+      if (unifiedAssignees != null
+          && i < unifiedAssignees.length
+          && unifiedAssignees[i] != null
+          && !unifiedAssignees[i].isBlank()) {
+        ParsedAssignee parsed = parseUnifiedAssignee(unifiedAssignees[i], true, false);
+        if (parsed.invalid()) {
+          throw new IllegalArgumentException("明細の担当者指定が不正です");
+        }
+        if (parsed.unassigned()) {
+          rowClearAssignee = Boolean.TRUE;
+        } else {
+          rowAssigneeId = parsed.userId();
+          rowAssigneeGroupId = parsed.groupId();
+        }
+      } else if (legacyAssigneeIds != null
+          && i < legacyAssigneeIds.length
+          && legacyAssigneeIds[i] != null
+          && !legacyAssigneeIds[i].isBlank()) {
+        rowAssigneeId = Long.valueOf(legacyAssigneeIds[i].trim());
       }
       BigDecimal rowEstimatedHours = null;
       if (estimatedHours != null
@@ -363,7 +426,14 @@ public class IssueController {
         }
       }
       overrides.add(
-          new BulkIssueItemOverride(itemId, included, subject, rowAssigneeId, rowEstimatedHours));
+          new BulkIssueItemOverride(
+              itemId,
+              included,
+              subject,
+              rowAssigneeId,
+              rowAssigneeGroupId,
+              rowClearAssignee,
+              rowEstimatedHours));
     }
     return overrides;
   }
@@ -399,6 +469,7 @@ public class IssueController {
       @RequestParam(required = false) Long versionId,
       @RequestParam String subject,
       @RequestParam(required = false) String description,
+      @RequestParam(required = false) String assignee,
       @RequestParam(required = false) Long assigneeId,
       @RequestParam(required = false) Long assigneeGroupId,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
@@ -411,6 +482,7 @@ public class IssueController {
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     try {
+      ParsedAssignee resolved = resolveFormAssignee(assignee, assigneeId, assigneeGroupId);
       IssueDto created =
           apiClient.createIssue(
               token,
@@ -423,8 +495,8 @@ public class IssueController {
                   versionId,
                   subject,
                   description,
-                  assigneeId,
-                  assigneeGroupId,
+                  resolved.userId(),
+                  resolved.groupId(),
                   startDate,
                   dueDate,
                   estimatedHours,
@@ -433,7 +505,7 @@ public class IssueController {
       redirectAttributes.addFlashAttribute("successMessage", "チケット #" + created.id() + " を作成しました。");
       log.info("チケット起票画面から作成しました: issueId={}, projectId={}", created.id(), projectId);
       return "redirect:/issues/" + created.id();
-    } catch (BackendApiException ex) {
+    } catch (IllegalArgumentException | BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
       return "redirect:/issues/new?projectId=" + projectId;
     }
@@ -553,6 +625,7 @@ public class IssueController {
       @RequestParam(required = false) Long versionId,
       @RequestParam String subject,
       @RequestParam(required = false) String description,
+      @RequestParam(required = false) String assignee,
       @RequestParam(required = false) Long assigneeId,
       @RequestParam(required = false) Long assigneeGroupId,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
@@ -566,6 +639,7 @@ public class IssueController {
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     try {
+      ParsedAssignee resolved = resolveFormAssignee(assignee, assigneeId, assigneeGroupId);
       apiClient.updateIssue(
           token,
           id,
@@ -578,8 +652,8 @@ public class IssueController {
               versionId,
               subject,
               description,
-              assigneeId,
-              assigneeGroupId,
+              resolved.userId(),
+              resolved.groupId(),
               startDate,
               dueDate,
               estimatedHours,
@@ -587,7 +661,7 @@ public class IssueController {
               notes));
       redirectAttributes.addFlashAttribute("successMessage", "チケットを更新しました。");
       return "redirect:/issues/" + id;
-    } catch (BackendApiException ex) {
+    } catch (IllegalArgumentException | BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
       return "redirect:/issues/" + id + "/edit";
     }
@@ -788,6 +862,7 @@ public class IssueController {
       @RequestParam(required = false) Long trackerId,
       @RequestParam(required = false) Long statusId,
       @RequestParam(required = false) Long priorityId,
+      @RequestParam(required = false) String assignee,
       @RequestParam(required = false) String assigneeValue,
       @RequestParam(required = false) String assigneeGroupValue,
       @RequestParam(required = false) String versionValue,
@@ -810,10 +885,34 @@ public class IssueController {
       redirectAttributes.addFlashAttribute("errorMessage", "一括編集するチケットを1件以上選択してください。");
       return "redirect:/issues";
     }
-    boolean clearAssignee = "__CLEAR__".equals(assigneeValue);
-    Long assigneeId = parseOptionalId(assigneeValue);
-    boolean clearAssigneeGroup = "__CLEAR__".equals(assigneeGroupValue);
-    Long assigneeGroupId = parseOptionalId(assigneeGroupValue);
+    boolean clearAssignee;
+    Long assigneeId;
+    boolean clearAssigneeGroup;
+    Long assigneeGroupId;
+    if (assignee != null && !assignee.isBlank()) {
+      ParsedAssignee parsed = parseUnifiedAssignee(assignee, false, true);
+      if (parsed.invalid()) {
+        model.addAttribute("errorMessage", "担当者の指定形式が不正です。");
+        populateBulkEditModel(token, session, model, uniqueIds);
+        return "issues/bulk-edit";
+      }
+      if (parsed.clear()) {
+        clearAssignee = true;
+        clearAssigneeGroup = true;
+        assigneeId = null;
+        assigneeGroupId = null;
+      } else {
+        clearAssignee = false;
+        clearAssigneeGroup = false;
+        assigneeId = parsed.userId();
+        assigneeGroupId = parsed.groupId();
+      }
+    } else {
+      clearAssignee = "__CLEAR__".equals(assigneeValue);
+      assigneeId = parseOptionalId(assigneeValue);
+      clearAssigneeGroup = "__CLEAR__".equals(assigneeGroupValue);
+      assigneeGroupId = parseOptionalId(assigneeGroupValue);
+    }
     boolean clearVersion = "__CLEAR__".equals(versionValue);
     Long versionId = parseOptionalId(versionValue);
 
@@ -1013,6 +1112,88 @@ public class IssueController {
     model.addAttribute("projects", apiClient.listProjects(token));
     model.addAttribute("defaultProjectId", defaultProjectId);
     model.addAttribute("mode", mode);
+  }
+
+  /**
+   * 統合「担当者」パラメータの解析結果。
+   *
+   * @param userId 個人ユーザー ID（未指定時は null）
+   * @param groupId 担当グループ ID（未指定時は null）
+   * @param unassigned 未割り当て指定フラグ
+   * @param clear クリア指定フラグ
+   * @param invalid 形式不正フラグ
+   */
+  private record ParsedAssignee(
+      Long userId, Long groupId, boolean unassigned, boolean clear, boolean invalid) {}
+
+  /**
+   * 統合「担当者」パラメータ文字列（{@code "" / user:<id> / group:<id> / unassigned / __CLEAR__}）を解析します。
+   *
+   * @param raw 入力値
+   * @param allowUnassigned {@code "unassigned"} を許容する場合は true
+   * @param allowClear {@code "__CLEAR__"} を許容する場合は true
+   * @return 解析結果
+   */
+  private ParsedAssignee parseUnifiedAssignee(
+      String raw, boolean allowUnassigned, boolean allowClear) {
+    if (raw == null || raw.isBlank()) {
+      return new ParsedAssignee(null, null, false, false, false);
+    }
+    String trimmed = raw.trim();
+    if (allowUnassigned && "unassigned".equals(trimmed)) {
+      return new ParsedAssignee(null, null, true, false, false);
+    }
+    if (allowClear && "__CLEAR__".equals(trimmed)) {
+      return new ParsedAssignee(null, null, false, true, false);
+    }
+    if (trimmed.startsWith("user:")) {
+      Long id = parsePositiveId(trimmed.substring("user:".length()));
+      return id != null
+          ? new ParsedAssignee(id, null, false, false, false)
+          : new ParsedAssignee(null, null, false, false, true);
+    }
+    if (trimmed.startsWith("group:")) {
+      Long id = parsePositiveId(trimmed.substring("group:".length()));
+      return id != null
+          ? new ParsedAssignee(null, id, false, false, false)
+          : new ParsedAssignee(null, null, false, false, true);
+    }
+    return new ParsedAssignee(null, null, false, false, true);
+  }
+
+  /**
+   * フォーム送信の統合 {@code assignee} または旧 {@code assigneeId} / {@code assigneeGroupId} から排他担当者を解決します。
+   *
+   * @param assignee 統合担当者パラメータ
+   * @param legacyAssigneeId 旧担当者ユーザー ID（後方互換）
+   * @param legacyAssigneeGroupId 旧担当グループ ID（後方互換）
+   * @return 解決結果
+   */
+  private ParsedAssignee resolveFormAssignee(
+      String assignee, Long legacyAssigneeId, Long legacyAssigneeGroupId) {
+    if (assignee != null && !assignee.isBlank()) {
+      ParsedAssignee parsed = parseUnifiedAssignee(assignee, false, false);
+      if (parsed.invalid()) {
+        throw new IllegalArgumentException("担当者の指定形式が不正です");
+      }
+      return parsed;
+    }
+    if (legacyAssigneeId != null && legacyAssigneeGroupId != null) {
+      throw new IllegalArgumentException("担当者（ユーザー）と担当グループは同時に指定できません");
+    }
+    return new ParsedAssignee(legacyAssigneeId, legacyAssigneeGroupId, false, false, false);
+  }
+
+  private Long parsePositiveId(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    try {
+      long parsed = Long.parseLong(raw.trim());
+      return parsed > 0 ? parsed : null;
+    } catch (NumberFormatException ex) {
+      return null;
+    }
   }
 
   /**

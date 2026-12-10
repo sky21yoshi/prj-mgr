@@ -223,6 +223,8 @@ erDiagram
 | `created_at` | `TIMESTAMPTZ` | NO | `CURRENT_TIMESTAMP` | - | 作成日時 |
 | `updated_at` | `TIMESTAMPTZ` | NO | `CURRENT_TIMESTAMP` | - | 更新日時 |
 
+- **テーブル制約**:
+  - `chk_issues_assignee_exclusive`: `CHECK (NOT (assignee_id IS NOT NULL AND assignee_group_id IS NOT NULL))`（個人ユーザーと担当グループの完全排他制約。既存環境向けマイグレーション: `DDL/04_enforce_exclusive_issue_assignee.sql`）
 - **インデックス**:
   - `idx_issues_project_id` (`project_id`)
   - `idx_issues_status_id` (`status_id`)
