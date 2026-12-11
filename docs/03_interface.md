@@ -115,7 +115,7 @@ Authorization: Bearer <accessToken>
 
 #### `GET /api/health`
 
-バックエンドの稼働状態を返却します。
+バックエンドの稼働状態および登録済みユーザーの有無を返却します。
 
 **レスポンス例 (`200 OK`)**:
 
@@ -123,9 +123,12 @@ Authorization: Bearer <accessToken>
 {
   "status": "UP",
   "service": "prj-mgr-backend",
-  "timestamp": "2026-12-02T11:50:00+09:00"
+  "timestamp": "2026-12-02T11:50:00+09:00",
+  "hasUsers": true
 }
 ```
+
+- `hasUsers`（`boolean`）：有効・無効を問わずシステムに登録されているユーザーが 1 件以上存在する場合 `true`、0 件の場合 `false`。
 
 ---
 
@@ -134,6 +137,7 @@ Authorization: Bearer <accessToken>
 #### `POST /api/auth/register`
 
 新規ユーザーを登録し、JWT アクセストークンを発行します。
+登録済みユーザー数（有効・無効を問わず全件）が 0 件の状態で最初に確定した 1 名のみ、自動的にシステム管理者（`admin: true`）として登録されます（同時登録競合時も 1 名のみに限定）。2 人目以降は一般ユーザー（`admin: false`）として登録されます。
 
 **リクエストボディ**:
 

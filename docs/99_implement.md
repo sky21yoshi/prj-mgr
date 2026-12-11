@@ -69,7 +69,7 @@
 | **ロール（役割）とアクセス制御** | **実装済み** | `roles` の権限識別子と `project_members` に基づくプロジェクト単位のアクセス制御、システム管理者判定 | （補足）ロール自体の管理画面はなく DB 初期データ定義ベース | `backend/.../service/AuthorizationService.java`<br>`backend/.../entity/Role.java` |
 | **グループ・認証連携・多言語対応** | **一部実装** | グループ作成・メンバー追加 API（`UserController`）、チケットの担当グループ指定・絞り込み | Frontend のグループ管理画面、LDAP／外部認証連携、多言語対応（i18n） | `backend/.../controller/UserController.java`<br>`backend/.../entity/UserGroup.java` |
 | **カスタムフィールド** | **未実装** | — | 独自項目の定義・保持・画面表示全般 | — |
-| **マイページ** | **一部実装** | トップページに「プロジェクト一覧」「最近のチケット」を表示する簡易ダッシュボード | 担当チケット・ウォッチ中チケット・最近の活動の表示、レイアウトのカスタマイズ | `frontend/.../controller/HomeController.java`<br>`frontend/.../templates/index.html` |
+| **マイページ** | **一部実装** | トップページに「プロジェクト一覧」「最近のチケット」を表示する簡易ダッシュボード、登録済みユーザー 0 件時の初回システム管理者自動登録・初回案内、および 1 件以上時の未ログイン登録導線（ダッシュボード・ヘッダー・ログイン画面）非表示制御 | 担当チケット・ウォッチ中チケット・最近の活動の表示、レイアウトのカスタマイズ | `backend/.../controller/HealthController.java`<br>`backend/.../service/AuthService.java`<br>`frontend/.../controller/HomeController.java`<br>`frontend/.../controller/AuthController.java`<br>`frontend/.../templates/index.html` |
 
 ---
 

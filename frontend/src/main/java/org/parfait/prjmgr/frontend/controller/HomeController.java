@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpSession;
 import java.util.List;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.HealthStatusDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
@@ -40,13 +41,16 @@ public class HomeController {
    */
   @GetMapping("/")
   public String index(HttpSession session, Model model) {
-    // 未ログイン状態でもバックエンド稼働状況をトップ画面へ表示するためヘルスチェックを実行する
-    String backendStatus = apiClient.checkHealth();
+    // 未ログイン状態でもバックエンド稼働状況および登録済みユーザー有無を取得する
+    HealthStatusDto health = apiClient.getHealthStatus();
+    String backendStatus = health != null ? health.status() : "DOWN";
+    boolean hasUsers = health == null || health.hasUsers();
     UserDto currentUser = sessionAuthHelper.getCurrentUser(session);
     String token = sessionAuthHelper.getTokenOrNull(session);
 
     model.addAttribute("appName", "prj-mgr");
     model.addAttribute("backendStatus", backendStatus);
+    model.addAttribute("hasUsers", hasUsers);
     model.addAttribute("currentUser", currentUser);
 
     if (token != null && currentUser != null) {

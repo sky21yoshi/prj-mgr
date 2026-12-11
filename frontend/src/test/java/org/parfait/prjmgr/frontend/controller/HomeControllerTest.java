@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.Test;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.config.FrontendSecurityConfig;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.HealthStatusDto;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -27,13 +28,14 @@ class HomeControllerTest {
 
   @Test
   void indexRendersHomePage() throws Exception {
-    when(apiClient.checkHealth()).thenReturn("UP");
+    when(apiClient.getHealthStatus()).thenReturn(new HealthStatusDto("UP", true));
 
     mockMvc
         .perform(get("/"))
         .andExpect(status().isOk())
         .andExpect(view().name("index"))
         .andExpect(model().attribute("appName", "prj-mgr"))
-        .andExpect(model().attribute("backendStatus", "UP"));
+        .andExpect(model().attribute("backendStatus", "UP"))
+        .andExpect(model().attribute("hasUsers", true));
   }
 }

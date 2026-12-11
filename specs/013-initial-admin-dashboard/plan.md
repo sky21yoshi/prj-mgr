@@ -27,13 +27,14 @@
 **Performance Goals**: 既存の `GET /api/health` へ `users` 件数確認（`COUNT(*)`）を追加するのみで、ダッシュボード・認証画面の応答遅延を体感不可な水準に維持
 
 **Constraints**:
+
 - DB スキーマ変更・DDL 変更なし
 - Constitution Principle I の公開エンドポイント一覧を逸脱しない（既存の公開 `GET /api/health` を活用）
 - 正確な登録ユーザー数は未認証レスポンスへ露出せず、`hasUsers`（`boolean`）のみ返却
 - 同時初回登録競合時にも最初の 1 名のみがシステム管理者となること
 - バックエンド停止・取得失敗時は安全側（`hasUsers = true`、登録ボタン非表示）へフォールバックし画面クラッシュさせない
 
-**Scale/Scope**: Backend 2 クラス（`HealthController`, `AuthService`）、Frontend 3 クラス（`ApiDtos`, `BackendApiClient`, `HomeController`, `AuthController`）＋ 4 テンプレート（`index.html`, `fragments/layout.html`, `auth/login.html`, `auth/register.html`）、設計書同期（`docs/03_interface.md`, `docs/04_display.md`, `docs/11_use_manual.md`, `docs/99_implement.md`）
+**Scale/Scope**: Backend 2 クラス（`HealthController`, `AuthService`）、Frontend 4 クラス（`ApiDtos`, `BackendApiClient`, `HomeController`, `AuthController`）＋ 4 テンプレート（`index.html`, `fragments/layout.html`, `auth/login.html`, `auth/register.html`）、設計書同期（`docs/03_interface.md`, `docs/04_display.md`, `docs/11_use_manual.md`, `docs/99_implement.md`）
 
 ## Constitution Check
 

@@ -17,12 +17,15 @@
                 th:text="${backendStatus}">UNKNOWN</span>
         </span>
       </div>
-      <p class="muted" th:if="${currentUser == null}">
+      <p class="muted" th:if="${currentUser == null && hasUsers != null && !hasUsers}">
         プロジェクト管理システムを利用するには、ログインまたは新規登録を行ってください。
+      </p>
+      <p class="muted" th:if="${currentUser == null && (hasUsers == null || hasUsers)}">
+        プロジェクト管理システムを利用するには、ログインを行ってください。
       </p>
       <div th:if="${currentUser == null}" style="display:flex; gap:0.75rem;">
         <a th:href="@{/login}" class="btn btn-primary">ログイン</a>
-        <a th:href="@{/register}" class="btn">新規ユーザー登録</a>
+        <a th:if="${hasUsers != null && !hasUsers}" th:href="@{/register}" class="btn">新規ユーザー登録</a>
       </div>
     </section>
 

@@ -11,6 +11,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ChangePasswordRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ErrorResponse;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.HealthStatusDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueBulkEditRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueBulkEditResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueCsvImportRequest;
@@ -88,6 +89,18 @@ public class BackendApiClient {
    * @return ステータス文字列（取得失敗時は {@code "DOWN"}、フィールド欠損時は {@code "UNKNOWN"}）
    */
   public String checkHealth() {
+    return getHealthStatus().status();
+  }
+
+  /**
+   * バックエンドの稼働状態および登録済みユーザー有無を取得します。
+   *
+   * <p>取得に失敗した場合はトップページやログイン画面を安全に継続表示するため、ステータス {@code "DOWN"}・登録済みユーザーあり（{@code
+   * true}）のフェイルセーフ値を返します。
+   *
+   * @return 稼働状態および登録済みユーザー有無
+   */
+  public HealthStatusDto getHealthStatus() {
     try {
       Map<String, Object> response =
           restClient
@@ -95,13 +108,19 @@ public class BackendApiClient {
               .uri("/api/health")
               .retrieve()
               .body(new ParameterizedTypeReference<Map<String, Object>>() {});
-      if (response != null && response.get("status") != null) {
-        return String.valueOf(response.get("status"));
+      String status =
+          (response != null && response.get("status") != null)
+              ? String.valueOf(response.get("status"))
+              : "UNKNOWN";
+      // フィールド欠損時は安全側（新規登録ボタン非表示）として true 扱いにする
+      boolean hasUsers = true;
+      if (response != null && response.get("hasUsers") instanceof Boolean flag) {
+        hasUsers = flag;
       }
-      return "UNKNOWN";
+      return new HealthStatusDto(status, hasUsers);
     } catch (Exception ex) {
-      // トップページの表示自体は継続させるため、ヘルスチェック失敗時は例外を送出せず DOWN 扱いにする
-      return "DOWN";
+      // 画面表示自体は継続させるため、ヘルスチェック失敗時は例外を送出せず安全側フェイルセーフを返す
+      return new HealthStatusDto("DOWN", true);
     }
   }
 

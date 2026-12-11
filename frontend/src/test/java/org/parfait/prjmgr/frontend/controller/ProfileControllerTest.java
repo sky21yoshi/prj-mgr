@@ -22,6 +22,7 @@ import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.AddProjectRoleRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ChangePasswordRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.HealthStatusDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectRoleSummaryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.RoleSummaryDto;
@@ -59,7 +60,7 @@ class ProfileControllerTest {
         new UserDto(
             2L, "alice", "alice@example.com", "Alice", "ja", false, true, OffsetDateTime.now());
     MockHttpSession session = authenticatedSession(user);
-    when(apiClient.checkHealth()).thenReturn("UP");
+    when(apiClient.getHealthStatus()).thenReturn(new HealthStatusDto("UP", true));
     when(apiClient.listProjects("jwt-token")).thenReturn(List.of());
     when(apiClient.searchIssues("jwt-token", null, null, null, null, null, 0, 5))
         .thenReturn(new PageDto<>(List.of(), 0, 5, 0, 0));

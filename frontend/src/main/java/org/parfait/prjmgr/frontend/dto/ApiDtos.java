@@ -15,6 +15,9 @@ public final class ApiDtos {
   public record ErrorResponse(
       int status, String error, String message, List<String> details, OffsetDateTime timestamp) {}
 
+  /** バックエンドの稼働状態および登録済みユーザー有無 DTO。 */
+  public record HealthStatusDto(String status, boolean hasUsers) {}
+
   /** ユーザー情報 DTO。 */
   public record UserDto(
       Long id,

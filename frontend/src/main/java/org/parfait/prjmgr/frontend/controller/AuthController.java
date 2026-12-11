@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpSession;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.AuthResponse;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.HealthStatusDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.LoginRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.RegisterRequest;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
@@ -46,6 +47,7 @@ public class AuthController {
   @GetMapping("/login")
   public String loginForm(HttpSession session, Model model) {
     model.addAttribute("currentUser", sessionAuthHelper.getCurrentUser(session));
+    model.addAttribute("hasUsers", resolveHasUsers());
     return "auth/login";
   }
 
@@ -77,6 +79,7 @@ public class AuthController {
       model.addAttribute("errorMessage", ex.getMessage());
       // パスワードは保持せず、ユーザー名のみ再表示用に引き継ぐ
       model.addAttribute("username", username);
+      model.addAttribute("hasUsers", resolveHasUsers());
       return "auth/login";
     }
   }
@@ -91,6 +94,7 @@ public class AuthController {
   @GetMapping("/register")
   public String registerForm(HttpSession session, Model model) {
     model.addAttribute("currentUser", sessionAuthHelper.getCurrentUser(session));
+    model.addAttribute("hasUsers", resolveHasUsers());
     return "auth/register";
   }
 
@@ -121,16 +125,24 @@ public class AuthController {
       AuthResponse auth =
           apiClient.register(new RegisterRequest(username, email, password, displayName, language));
       sessionAuthHelper.saveAuth(session, auth);
-      log.info("新規ユーザー登録完了: username={}", username);
-      redirectAttributes.addFlashAttribute("successMessage", "ユーザー登録が完了しました。");
+      boolean isAdmin = auth.user() != null && auth.user().admin();
+      log.info("新規ユーザー登録完了: username={}, admin={}", username, isAdmin);
+      redirectAttributes.addFlashAttribute(
+          "successMessage", isAdmin ? "システム管理者としてユーザー登録が完了しました。" : "ユーザー登録が完了しました。");
       return "redirect:/";
     } catch (BackendApiException ex) {
       model.addAttribute("errorMessage", ex.getMessage());
       model.addAttribute("username", username);
       model.addAttribute("email", email);
       model.addAttribute("displayName", displayName);
+      model.addAttribute("hasUsers", resolveHasUsers());
       return "auth/register";
     }
+  }
+
+  private boolean resolveHasUsers() {
+    HealthStatusDto health = apiClient.getHealthStatus();
+    return health == null || health.hasUsers();
   }
 
   /**

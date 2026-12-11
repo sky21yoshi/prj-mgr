@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.config.FrontendSecurityConfig;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.HealthStatusDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueStatusDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
@@ -193,7 +194,7 @@ class IssueListHierarchyControllerTest {
   @Test
   void homeDashboardKeepsFlatRecentIssuesSearchWithoutHierarchicalFlag() throws Exception {
     MockHttpSession session = authenticatedSession();
-    when(apiClient.checkHealth()).thenReturn("UP");
+    when(apiClient.getHealthStatus()).thenReturn(new HealthStatusDto("UP", true));
     when(apiClient.searchIssues("jwt-token", null, null, null, null, null, 0, 5))
         .thenReturn(new PageDto<>(List.of(sampleIssue(1L, null, "最近のチケット", 0)), 0, 5, 1L, 1));
 
