@@ -121,7 +121,60 @@ class IssueTemplateUxControllerTest {
         .andExpect(view().name("issues/form"))
         .andExpect(model().attributeExists("templates"))
         .andExpect(content().string(containsString("テンプレートから入力")))
-        .andExpect(content().string(containsString("バグ報告")));
+        .andExpect(content().string(containsString("バグ報告")))
+        .andExpect(content().string(containsString("document.createElement('textarea')")))
+        .andExpect(content().string(containsString("#singleTemplateVarsInputs [data-var-name]")));
+  }
+
+  @Test
+  void bulkNewFormSupportsMultilineDescriptionVariablesAndPreservesNewlinesOnSubmit()
+      throws Exception {
+    MockHttpSession session = authenticatedSession(false);
+    ProjectDto project =
+        new ProjectDto(
+            1L,
+            null,
+            "prj-1",
+            "Project One",
+            "desc",
+            "ACTIVE",
+            true,
+            OffsetDateTime.now(),
+            OffsetDateTime.now());
+    when(apiClient.listProjects("jwt-token")).thenReturn(List.of(project));
+    when(apiClient.listIssueTemplates("jwt-token", 1L, true))
+        .thenReturn(List.of(sampleTemplate(10L, 1L, "Project One", "調査テンプレート")));
+    when(apiClient.listVersions("jwt-token", 1L)).thenReturn(List.of());
+    when(apiClient.listUsers("jwt-token")).thenReturn(List.of());
+    when(apiClient.listGroups("jwt-token")).thenReturn(List.of());
+
+    mockMvc
+        .perform(get("/issues/bulk-new").param("projectId", "1").session(session))
+        .andExpect(status().isOk())
+        .andExpect(view().name("issues/bulk-form"))
+        .andExpect(content().string(containsString("document.createElement('textarea')")))
+        .andExpect(
+            content().string(containsString("#template-variables-inputs [name=\"varValue\"]")));
+
+    when(apiClient.bulkCreateIssues(eq("jwt-token"), eq(10L), any(BulkIssueCreateRequest.class)))
+        .thenReturn(new BulkIssueCreateResponseDto(1, List.of()));
+
+    String multilineValue = "1行目の手順\n2行目の手順\n3行目の確認";
+    mockMvc
+        .perform(
+            post("/issues/bulk-new")
+                .with(csrf())
+                .session(session)
+                .param("projectId", "1")
+                .param("templateId", "10")
+                .param("varName", "詳細手順")
+                .param("varValue", multilineValue))
+        .andExpect(status().is3xxRedirection());
+
+    ArgumentCaptor<BulkIssueCreateRequest> captor =
+        ArgumentCaptor.forClass(BulkIssueCreateRequest.class);
+    verify(apiClient).bulkCreateIssues(eq("jwt-token"), eq(10L), captor.capture());
+    assertThat(captor.getValue().variables()).containsEntry("詳細手順", multilineValue);
   }
 
   @Test

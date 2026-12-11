@@ -149,28 +149,35 @@
     }
 
     function extractVariables(items) {
-      const seen = new Set();
-      const vars = [];
-      (items || []).forEach(item => {
-        [item.subject, item.description].forEach(text => {
-          if (!text) return;
-          let m;
-          const re = new RegExp(VAR_REGEX.source, 'g');
-          while ((m = re.exec(text)) !== null) {
-            if (!seen.has(m[1])) {
-              seen.add(m[1]);
-              vars.push(m[1]);
-            }
+      const order = [];
+      const inSubject = new Set();
+      const inDescription = new Set();
+      const collect = (text, targetSet) => {
+        if (!text) return;
+        let m;
+        const re = new RegExp(VAR_REGEX.source, 'g');
+        while ((m = re.exec(text)) !== null) {
+          const key = m[1];
+          if (!order.includes(key)) {
+            order.push(key);
           }
-        });
+          targetSet.add(key);
+        }
+      };
+      (items || []).forEach(item => {
+        collect(item.subject, inSubject);
+        collect(item.description, inDescription);
       });
-      return vars;
+      return order.map(name => ({
+        name,
+        multiline: !inSubject.has(name) && inDescription.has(name)
+      }));
     }
 
     function getCurrentVariableMap() {
       const map = {};
       const names = document.querySelectorAll('#template-variables-inputs input[name="varName"]');
-      const values = document.querySelectorAll('#template-variables-inputs input[name="varValue"]');
+      const values = document.querySelectorAll('#template-variables-inputs [name="varValue"]');
       names.forEach((n, idx) => {
         map[n.value] = values[idx] ? values[idx].value : '';
       });
@@ -216,20 +223,31 @@
         const wrap = document.createElement('div');
         wrap.className = 'form-group';
         wrap.style.marginBottom = '0';
+        if (v.multiline) {
+          wrap.style.gridColumn = '1 / -1';
+        }
 
         const label = document.createElement('label');
-        label.textContent = '{{' + v + '}}';
+        label.textContent = '{{' + v.name + '}}';
 
         const hiddenName = document.createElement('input');
         hiddenName.type = 'hidden';
         hiddenName.name = 'varName';
-        hiddenName.value = v;
+        hiddenName.value = v.name;
 
-        const inputVal = document.createElement('input');
-        inputVal.type = 'text';
+        let inputVal;
+        if (v.multiline) {
+          inputVal = document.createElement('textarea');
+          inputVal.rows = 3;
+          inputVal.style.resize = 'vertical';
+          inputVal.placeholder = v.name + ' を入力（複数行可）';
+        } else {
+          inputVal = document.createElement('input');
+          inputVal.type = 'text';
+          inputVal.placeholder = v.name + ' を入力';
+        }
         inputVal.name = 'varValue';
         inputVal.className = 'form-control';
-        inputVal.placeholder = v + ' を入力';
         inputVal.addEventListener('input', refreshPreviewExpansion);
 
         wrap.appendChild(label);

@@ -164,20 +164,27 @@
     }
 
     function extractSingleVars(subject, description) {
-      const seen = new Set();
-      const vars = [];
-      [subject, description].forEach(text => {
+      const order = [];
+      const inSubject = new Set();
+      const inDescription = new Set();
+      const collect = (text, targetSet) => {
         if (!text) return;
         let m;
         const re = new RegExp(SINGLE_VAR_REGEX.source, 'g');
         while ((m = re.exec(text)) !== null) {
-          if (!seen.has(m[1])) {
-            seen.add(m[1]);
-            vars.push(m[1]);
+          const key = m[1];
+          if (!order.includes(key)) {
+            order.push(key);
           }
+          targetSet.add(key);
         }
-      });
-      return vars;
+      };
+      collect(subject, inSubject);
+      collect(description, inDescription);
+      return order.map(name => ({
+        name,
+        multiline: !inSubject.has(name) && inDescription.has(name)
+      }));
     }
 
     function applySingleVars(text, varMap, emptyAsBlank) {
@@ -193,7 +200,7 @@
 
     function getSingleVarMap() {
       const map = {};
-      document.querySelectorAll('#singleTemplateVarsInputs input[data-var-name]').forEach(inp => {
+      document.querySelectorAll('#singleTemplateVarsInputs [data-var-name]').forEach(inp => {
         map[inp.dataset.varName] = inp.value;
       });
       return map;
@@ -266,13 +273,24 @@
           const wrap = document.createElement('div');
           wrap.className = 'form-group';
           wrap.style.marginBottom = '0';
+          if (v.multiline) {
+            wrap.style.gridColumn = '1 / -1';
+          }
           const lbl = document.createElement('label');
-          lbl.textContent = '{{' + v + '}}';
-          const inp = document.createElement('input');
-          inp.type = 'text';
+          lbl.textContent = '{{' + v.name + '}}';
+          let inp;
+          if (v.multiline) {
+            inp = document.createElement('textarea');
+            inp.rows = 3;
+            inp.style.resize = 'vertical';
+            inp.placeholder = v.name + ' を入力（複数行可）';
+          } else {
+            inp = document.createElement('input');
+            inp.type = 'text';
+            inp.placeholder = v.name + ' を入力';
+          }
           inp.className = 'form-control';
-          inp.dataset.varName = v;
-          inp.placeholder = v + ' を入力';
+          inp.dataset.varName = v.name;
           inp.addEventListener('input', () => updateSingleTemplateFields(false));
           wrap.appendChild(lbl);
           wrap.appendChild(inp);

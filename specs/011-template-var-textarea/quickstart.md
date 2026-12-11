@@ -9,6 +9,7 @@ mvn -f frontend/pom.xml spotless:apply test checkstyle:check spotless:check
 ```
 
 **期待結果**:
+
 - `IssueTemplateUxControllerTest`（または新規テスト）において、`issues/bulk-form.html` および `issues/form.html` が説明専用変数の `<textarea>` 生成ロジック・`[name="varValue"]` / `[data-var-name]` セレクタを含むこと、および改行を含む `varValue` を送信した際に `BulkIssueCreateRequest.variables` へ改行付きで渡されることがすべて PASS。
 - Checkstyle 0 違反、Spotless clean。
 
