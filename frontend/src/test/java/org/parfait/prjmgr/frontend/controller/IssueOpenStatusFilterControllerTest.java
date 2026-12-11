@@ -72,7 +72,20 @@ class IssueOpenStatusFilterControllerTest {
     MockHttpSession session = authenticatedSession();
     PageDto<IssueDto> page = new PageDto<>(List.of(sampleIssue(1L, "新規")), 0, 20, 25L, 2);
     when(apiClient.searchIssues(
-            "jwt-token", null, null, Boolean.TRUE, null, null, null, false, null, 0, 20))
+            "jwt-token",
+            null,
+            null,
+            Boolean.TRUE,
+            null,
+            null,
+            null,
+            null,
+            false,
+            null,
+            null,
+            Boolean.TRUE,
+            0,
+            20))
         .thenReturn(page);
 
     mockMvc
@@ -86,7 +99,21 @@ class IssueOpenStatusFilterControllerTest {
         .andExpect(content().string(containsString("href=\"/issues\"")));
 
     verify(apiClient)
-        .searchIssues("jwt-token", null, null, Boolean.TRUE, null, null, null, false, null, 0, 20);
+        .searchIssues(
+            "jwt-token",
+            null,
+            null,
+            Boolean.TRUE,
+            null,
+            null,
+            null,
+            null,
+            false,
+            null,
+            null,
+            Boolean.TRUE,
+            0,
+            20);
   }
 
   @Test
@@ -94,7 +121,20 @@ class IssueOpenStatusFilterControllerTest {
     MockHttpSession session = authenticatedSession();
     PageDto<IssueDto> allPage = new PageDto<>(List.of(sampleIssue(2L, "完了")), 0, 20, 25L, 2);
     when(apiClient.searchIssues(
-            "jwt-token", null, null, null, null, null, null, false, null, 0, 20))
+            "jwt-token",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            false,
+            null,
+            null,
+            Boolean.TRUE,
+            0,
+            20))
         .thenReturn(allPage);
 
     mockMvc
@@ -105,7 +145,21 @@ class IssueOpenStatusFilterControllerTest {
         .andExpect(content().string(containsString("statusId=all")));
 
     PageDto<IssueDto> closedPage = new PageDto<>(List.of(sampleIssue(3L, "完了")), 0, 20, 1L, 1);
-    when(apiClient.searchIssues("jwt-token", null, 4L, null, null, null, null, false, null, 0, 20))
+    when(apiClient.searchIssues(
+            "jwt-token",
+            null,
+            4L,
+            null,
+            null,
+            null,
+            null,
+            null,
+            false,
+            null,
+            null,
+            Boolean.TRUE,
+            0,
+            20))
         .thenReturn(closedPage);
 
     mockMvc
@@ -141,6 +195,9 @@ class IssueOpenStatusFilterControllerTest {
             any(),
             any(),
             any(),
+            any(),
+            any(),
+            any(),
             anyInt(),
             anyInt());
   }
@@ -150,7 +207,20 @@ class IssueOpenStatusFilterControllerTest {
     MockHttpSession session = authenticatedSession();
     PageDto<IssueDto> page = new PageDto<>(List.of(sampleIssue(5L, "新規")), 0, 20, 1L, 1);
     when(apiClient.searchIssues(
-            "jwt-token", 1L, null, Boolean.TRUE, 1L, 1L, null, true, "検索語", 0, 20))
+            "jwt-token",
+            1L,
+            null,
+            Boolean.TRUE,
+            1L,
+            1L,
+            null,
+            null,
+            true,
+            null,
+            "検索語",
+            Boolean.TRUE,
+            0,
+            20))
         .thenReturn(page);
 
     mockMvc
@@ -168,7 +238,21 @@ class IssueOpenStatusFilterControllerTest {
         .andExpect(content().string(containsString("サンプルチケット")));
 
     verify(apiClient)
-        .searchIssues("jwt-token", 1L, null, Boolean.TRUE, 1L, 1L, null, true, "検索語", 0, 20);
+        .searchIssues(
+            "jwt-token",
+            1L,
+            null,
+            Boolean.TRUE,
+            1L,
+            1L,
+            null,
+            null,
+            true,
+            null,
+            "検索語",
+            Boolean.TRUE,
+            0,
+            20);
   }
 
   private IssueDto sampleIssue(Long id, String statusName) {

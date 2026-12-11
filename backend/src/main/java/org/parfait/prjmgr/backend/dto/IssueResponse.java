@@ -33,10 +33,22 @@ public record IssueResponse(
     BigDecimal estimatedHours,
     short doneRatio,
     OffsetDateTime createdAt,
-    OffsetDateTime updatedAt) {
+    OffsetDateTime updatedAt,
+    int depth) {
 
-  /** {@link Issue} エンティティからレスポンス DTO を生成します。 */
+  /** {@link Issue} エンティティからレスポンス DTO（表示階層深さ 0）を生成します。 */
   public static IssueResponse from(Issue issue) {
+    return from(issue, 0);
+  }
+
+  /**
+   * {@link Issue} エンティティと一覧表示用の階層深さからレスポンス DTO を生成します。
+   *
+   * @param issue チケットエンティティ
+   * @param depth 表示階層深さ（0 以上、負数が渡された場合は 0 に丸める）
+   * @return レスポンス DTO
+   */
+  public static IssueResponse from(Issue issue, int depth) {
     return new IssueResponse(
         issue.getId(),
         issue.getProject().getId(),
@@ -64,6 +76,7 @@ public record IssueResponse(
         issue.getEstimatedHours(),
         issue.getDoneRatio(),
         issue.getCreatedAt(),
-        issue.getUpdatedAt());
+        issue.getUpdatedAt(),
+        Math.max(depth, 0));
   }
 }

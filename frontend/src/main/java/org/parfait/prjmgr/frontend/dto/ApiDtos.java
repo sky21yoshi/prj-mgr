@@ -140,7 +140,81 @@ public final class ApiDtos {
       BigDecimal estimatedHours,
       short doneRatio,
       OffsetDateTime createdAt,
-      OffsetDateTime updatedAt) {}
+      OffsetDateTime updatedAt,
+      int depth) {
+
+    /** チケット一覧での視覚インデント最大段数。 */
+    public static final int MAX_VISUAL_DEPTH = 5;
+
+    /** 既存呼び出し元・テスト互換のための 27 引数コンストラクタ（階層深さ 0）。 */
+    public IssueDto(
+        Long id,
+        Long projectId,
+        String projectName,
+        Long trackerId,
+        String trackerName,
+        Long statusId,
+        String statusName,
+        boolean closed,
+        Long priorityId,
+        String priorityName,
+        Long parentId,
+        Long versionId,
+        String versionName,
+        String subject,
+        String description,
+        Long authorId,
+        String authorName,
+        Long assigneeId,
+        String assigneeName,
+        Long assigneeGroupId,
+        String assigneeGroupName,
+        LocalDate startDate,
+        LocalDate dueDate,
+        BigDecimal estimatedHours,
+        short doneRatio,
+        OffsetDateTime createdAt,
+        OffsetDateTime updatedAt) {
+      this(
+          id,
+          projectId,
+          projectName,
+          trackerId,
+          trackerName,
+          statusId,
+          statusName,
+          closed,
+          priorityId,
+          priorityName,
+          parentId,
+          versionId,
+          versionName,
+          subject,
+          description,
+          authorId,
+          authorName,
+          assigneeId,
+          assigneeName,
+          assigneeGroupId,
+          assigneeGroupName,
+          startDate,
+          dueDate,
+          estimatedHours,
+          doneRatio,
+          createdAt,
+          updatedAt,
+          0);
+    }
+
+    /**
+     * レイアウト崩壊を防ぐため上限（{@value #MAX_VISUAL_DEPTH} 段）を適用した視覚インデント段数を返します。
+     *
+     * @return 0 以上 {@value #MAX_VISUAL_DEPTH} 以下の視覚インデント段数
+     */
+    public int visualDepth() {
+      return Math.min(Math.max(depth, 0), MAX_VISUAL_DEPTH);
+    }
+  }
 
   /** チケット作成・更新リクエスト DTO。 */
   public record IssueRequest(

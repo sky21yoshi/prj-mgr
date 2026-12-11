@@ -222,6 +222,7 @@ class IssueUnifiedAssigneeControllerTest {
             false,
             Boolean.TRUE,
             null,
+            Boolean.TRUE,
             0,
             20))
         .thenReturn(page);
@@ -232,7 +233,20 @@ class IssueUnifiedAssigneeControllerTest {
 
     // 個人ユーザー検索
     when(apiClient.searchIssues(
-            "jwt-token", null, null, Boolean.TRUE, null, null, 1L, null, false, null, null, 0, 20))
+            "jwt-token",
+            null,
+            null,
+            Boolean.TRUE,
+            null,
+            null,
+            1L,
+            null,
+            false,
+            null,
+            null,
+            Boolean.TRUE,
+            0,
+            20))
         .thenReturn(page);
     mockMvc
         .perform(get("/issues").session(session).param("assignee", "user:1"))
@@ -241,7 +255,20 @@ class IssueUnifiedAssigneeControllerTest {
 
     // グループ検索
     when(apiClient.searchIssues(
-            "jwt-token", null, null, Boolean.TRUE, null, null, 2L, false, null, 0, 20))
+            "jwt-token",
+            null,
+            null,
+            Boolean.TRUE,
+            null,
+            null,
+            null,
+            2L,
+            false,
+            null,
+            null,
+            Boolean.TRUE,
+            0,
+            20))
         .thenReturn(page);
     mockMvc
         .perform(get("/issues").session(session).param("assignee", "group:2"))

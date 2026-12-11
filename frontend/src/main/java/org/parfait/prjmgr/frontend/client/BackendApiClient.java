@@ -683,6 +683,57 @@ public class BackendApiClient {
       String keyword,
       int page,
       int size) {
+    return searchIssues(
+        token,
+        projectId,
+        statusId,
+        openOnly,
+        trackerId,
+        priorityId,
+        assigneeId,
+        assigneeGroupId,
+        unassignedGroup,
+        unassigned,
+        keyword,
+        null,
+        page,
+        size);
+  }
+
+  /**
+   * 指定条件（未クローズ・個人担当者・担当グループ・未割り当て・親子階層並べ替え条件を含む）でチケットをページング検索します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID（任意）
+   * @param statusId ステータス ID（任意）
+   * @param openOnly 未クローズのチケットのみ抽出する場合は {@code true}（任意）
+   * @param trackerId トラッカー ID（任意）
+   * @param priorityId 優先度 ID（任意）
+   * @param assigneeId 担当者ユーザー ID（任意）
+   * @param assigneeGroupId 担当グループ ID（任意）
+   * @param unassignedGroup 担当グループ未設定のみ抽出する場合は {@code true}（任意）
+   * @param unassigned 個人ユーザー・担当グループのいずれも未設定のチケットのみ抽出する場合は {@code true}（任意）
+   * @param keyword 検索キーワード（任意）
+   * @param hierarchical 親子階層順で並べ替える場合は {@code true}（任意）
+   * @param page ページ番号（0 始まり）
+   * @param size 1 ページあたりの件数
+   * @return チケット検索結果ページ
+   */
+  public PageDto<IssueDto> searchIssues(
+      String token,
+      Long projectId,
+      Long statusId,
+      Boolean openOnly,
+      Long trackerId,
+      Long priorityId,
+      Long assigneeId,
+      Long assigneeGroupId,
+      Boolean unassignedGroup,
+      Boolean unassigned,
+      String keyword,
+      Boolean hierarchical,
+      int page,
+      int size) {
     UriComponentsBuilder builder =
         UriComponentsBuilder.fromPath("/api/issues")
             .queryParam("page", page)
@@ -705,6 +756,9 @@ public class BackendApiClient {
     }
     if (keyword != null && !keyword.isBlank()) {
       builder.queryParam("keyword", keyword);
+    }
+    if (Boolean.TRUE.equals(hierarchical)) {
+      builder.queryParam("hierarchical", true);
     }
     String uri = builder.toUriString();
     return execute(

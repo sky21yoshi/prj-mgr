@@ -58,8 +58,10 @@ public class IssueController {
    * @param assigneeId 担当者ユーザーID（任意）
    * @param assigneeGroupId 担当グループID（任意）
    * @param unassignedGroup 担当グループ未設定のみ抽出する場合は true（任意）
+   * @param unassigned 個人・グループいずれも未割り当てのみ抽出する場合は true（任意）
    * @param versionId バージョンID（任意）
    * @param keyword 検索キーワード（任意）
+   * @param hierarchical 親子階層順で並べ替える場合は true（任意、既定 false）
    * @param pageable ページネーション情報
    * @param principal 認証済みユーザー情報
    * @return チケット一覧ページのレスポンス
@@ -77,6 +79,7 @@ public class IssueController {
       @RequestParam(required = false) Boolean unassigned,
       @RequestParam(required = false) Long versionId,
       @RequestParam(required = false) String keyword,
+      @RequestParam(required = false) Boolean hierarchical,
       @PageableDefault(size = 20) Pageable pageable,
       @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.ok(
@@ -92,6 +95,7 @@ public class IssueController {
             unassigned,
             versionId,
             keyword,
+            hierarchical,
             principal.getId(),
             pageable));
   }

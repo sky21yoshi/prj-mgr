@@ -1,7 +1,7 @@
 # 実装状況一覧
 
 対象仕様: `docs/01_overview.md`  
-確認日: 2026-12-10
+確認日: 2026-12-11
 
 ## サマリー
 
@@ -20,7 +20,7 @@
 | 機能 | 状況 | 実装済み内容 | 未実装・不足点 | 主な関連ファイル |
 | :--- | :--- | :--- | :--- | :--- |
 | **チケット作成・編集・履歴管理** | **実装済み** | トラッカー、ステータス、優先度、担当者（ユーザー／グループ）、開始日、期日、予定工数、進捗率、ウォッチャー、変更履歴・コメント（`issue_journals`）、説明欄・コメント欄のマークダウン描画および編集/プレビュー切替（`commonmark` + `jsoup` 許可リストサニタイズ、`POST /markdown/preview`） | — | `backend/.../entity/Issue.java`<br>`backend/.../controller/IssueController.java`<br>`frontend/.../service/MarkdownRenderer.java`<br>`frontend/.../controller/MarkdownPreviewController.java`<br>`frontend/.../templates/issues/detail.html`<br>`frontend/.../templates/issues/form.html` |
-| **親子チケット・関連チケット** | **実装済み** | 親子階層（`parent_id`）、親チケット番号入力時の題名プレビュー表示（`/issues/{id}/summary`）、関連チケットの追加・削除 | — | `frontend/.../templates/issues/form.html`<br>`frontend/.../templates/issues/bulk-form.html`<br>`backend/.../controller/IssueController.java` |
+| **親子チケット・関連チケット** | **実装済み** | 親子階層（`parent_id`）、チケット一覧での親子階層表示（`GET /api/issues?hierarchical=true`、親直下への子・孫再帰配置、`depth` 付与、インデント・`└` 記号・上限 5 段、循環参照安全処理）、親チケット番号入力時の題名プレビュー表示（`/issues/{id}/summary`）、関連チケットの追加・削除 | — | `backend/.../service/IssueService.java`<br>`backend/.../controller/IssueController.java`<br>`frontend/.../templates/issues/list.html`<br>`frontend/.../templates/issues/form.html`<br>`frontend/.../templates/issues/bulk-form.html` |
 | **フィルタ・一括編集・インポート／エクスポート** | **実装済み** | 複数条件での絞り込み（未クローズ既定 / すべて / 個別ステータス、`openOnly` API 対応）、チェックボックス選択による一括編集（`/issues/bulk-edit`、`POST /api/issues/bulk-edit`、All-or-Nothing・履歴記録）、選択チケットの CSV エクスポート（UTF-8 BOM・日本語ヘッダー・数式無害化）、CSV 一括インポート（`/issues/import`、テンプレート提供・日英ヘッダー両対応・`CREATE_ONLY` / `UPSERT`・All-or-Nothing） | — | `backend/.../service/IssueBulkCsvService.java`<br>`backend/.../controller/IssueController.java`<br>`frontend/.../service/IssueCsvCodec.java`<br>`frontend/.../templates/issues/list.html`<br>`frontend/.../templates/issues/bulk-edit.html`<br>`frontend/.../templates/issues/import.html` |
 | **ガントチャート** | **未実装** | — | 工程表の自動描画機能全般 | — |
 | **カレンダー** | **未実装** | — | カレンダー形式での一覧表示全般 | — |

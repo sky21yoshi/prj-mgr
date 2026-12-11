@@ -1,9 +1,14 @@
 package org.parfait.prjmgr.backend.service;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.parfait.prjmgr.backend.dto.IssueJournalRequest;
 import org.parfait.prjmgr.backend.dto.IssueJournalResponse;
 import org.parfait.prjmgr.backend.dto.IssueRelationRequest;
@@ -39,7 +44,9 @@ import org.parfait.prjmgr.backend.repository.VersionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -170,6 +177,58 @@ public class IssueService {
       String keyword,
       Long userId,
       Pageable pageable) {
+    return searchIssues(
+        projectId,
+        statusId,
+        openOnly,
+        trackerId,
+        priorityId,
+        assigneeId,
+        assigneeGroupId,
+        unassignedGroup,
+        unassigned,
+        versionId,
+        keyword,
+        null,
+        userId,
+        pageable);
+  }
+
+  /**
+   * 閲覧権限および任意指定の検索条件（統合「未割り当て」・親子階層並べ替え条件を含む）でチケット一覧をページング検索します。
+   *
+   * @param projectId プロジェクトID（任意）
+   * @param statusId ステータスID（任意）
+   * @param openOnly 未クローズのチケットのみ抽出する場合は true（任意）
+   * @param trackerId トラッカーID（任意）
+   * @param priorityId 優先度ID（任意）
+   * @param assigneeId 担当者ID（任意）
+   * @param assigneeGroupId 担当グループID（任意）
+   * @param unassignedGroup 担当グループ未設定のみ抽出する場合は true（任意）
+   * @param unassigned 個人ユーザー・担当グループのいずれも未設定のチケットのみ抽出する場合は true（任意）
+   * @param versionId バージョンID（任意）
+   * @param keyword 件名・説明の部分一致キーワード（任意）
+   * @param hierarchical 親子階層順で並べ替える場合は true（任意、既定 false）
+   * @param userId 検索実行ユーザーのID
+   * @param pageable ページング情報
+   * @return 条件に一致するチケットページ
+   */
+  @Transactional(readOnly = true)
+  public Page<IssueResponse> searchIssues(
+      Long projectId,
+      Long statusId,
+      Boolean openOnly,
+      Long trackerId,
+      Long priorityId,
+      Long assigneeId,
+      Long assigneeGroupId,
+      Boolean unassignedGroup,
+      Boolean unassigned,
+      Long versionId,
+      String keyword,
+      Boolean hierarchical,
+      Long userId,
+      Pageable pageable) {
     // 初期述語を常に真とし、条件ごとに AND 結合して動的 Specification を組み立てる
     Specification<Issue> spec = (root, query, cb) -> cb.conjunction();
     if (!authorizationService.isSystemAdmin(userId)) {
@@ -232,7 +291,98 @@ public class IssueService {
                       cb.like(cb.lower(root.get("subject")), pattern),
                       cb.like(cb.lower(root.get("description")), pattern)));
     }
-    return issueRepository.findAll(spec, pageable).map(IssueResponse::from);
+    if (!Boolean.TRUE.equals(hierarchical)) {
+      return issueRepository.findAll(spec, pageable).map(IssueResponse::from);
+    }
+
+    // フィルタ結果全体を「更新日時降順・同値時 ID 降順」で取得し、親子階層順に並べ替えてからページングする
+    Sort hierarchySort = Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("id"));
+    List<Issue> matchedIssues = issueRepository.findAll(spec, hierarchySort);
+    List<IssueResponse> hierarchicalResponses = buildHierarchicalIssueResponses(matchedIssues);
+    if (pageable.isUnpaged()) {
+      return new PageImpl<>(hierarchicalResponses);
+    }
+    int total = hierarchicalResponses.size();
+    int start = (int) Math.min(pageable.getOffset(), total);
+    int end = Math.min(start + pageable.getPageSize(), total);
+    return new PageImpl<>(hierarchicalResponses.subList(start, end), pageable, total);
+  }
+
+  /**
+   * 事前に更新日時降順・ID 降順でソートされたチケット一覧を、親チケット直下に子・孫チケットが連続配置される階層順へ並べ替えます。
+   *
+   * <p>検索結果に親が存在しない子チケットはトップレベル（depth=0）として扱い、循環参照や自己参照が存在する場合も無限ループ・重複・欠落なく全件を 1 回ずつ出力します。
+   *
+   * @param sortedIssues 同一階層内の既定順序でソート済みの対象チケット一覧
+   * @return 階層順・表示深さ（depth）付きのレスポンス一覧
+   */
+  private List<IssueResponse> buildHierarchicalIssueResponses(List<Issue> sortedIssues) {
+    Set<Long> matchedIds = new HashSet<>(sortedIssues.size());
+    for (Issue issue : sortedIssues) {
+      matchedIds.add(issue.getId());
+    }
+
+    Map<Long, List<Issue>> childrenByParentId = new HashMap<>();
+    List<Issue> roots = new ArrayList<>();
+    for (Issue issue : sortedIssues) {
+      Long parentId = issue.getParent() != null ? issue.getParent().getId() : null;
+      if (parentId == null || parentId.equals(issue.getId()) || !matchedIds.contains(parentId)) {
+        roots.add(issue);
+      } else {
+        childrenByParentId.computeIfAbsent(parentId, k -> new ArrayList<>()).add(issue);
+      }
+    }
+
+    List<IssueResponse> ordered = new ArrayList<>(sortedIssues.size());
+    Set<Long> visited = new HashSet<>(sortedIssues.size());
+    for (Issue root : roots) {
+      if (!visited.contains(root.getId())) {
+        appendHierarchicalSubtree(root, childrenByParentId, visited, ordered);
+      }
+    }
+    // 循環参照のみで構成される孤立成分が残った場合も元のソート順先頭から安全に回収する
+    for (Issue issue : sortedIssues) {
+      if (!visited.contains(issue.getId())) {
+        appendHierarchicalSubtree(issue, childrenByParentId, visited, ordered);
+      }
+    }
+    return ordered;
+  }
+
+  /**
+   * 指定された起点チケットおよびその配下子孫を反復 DFS で結果リストへ追加します。
+   *
+   * @param root 起点チケット（depth=0）
+   * @param childrenByParentId 親 ID から子チケット一覧へのマップ
+   * @param visited 訪問済みチケット ID 集合
+   * @param ordered 出力先リスト
+   */
+  private void appendHierarchicalSubtree(
+      Issue root,
+      Map<Long, List<Issue>> childrenByParentId,
+      Set<Long> visited,
+      List<IssueResponse> ordered) {
+    record IssueDepth(Issue issue, int depth) {}
+    Deque<IssueDepth> stack = new ArrayDeque<>();
+    stack.push(new IssueDepth(root, 0));
+    while (!stack.isEmpty()) {
+      IssueDepth current = stack.pop();
+      Long issueId = current.issue().getId();
+      if (!visited.add(issueId)) {
+        continue;
+      }
+      ordered.add(IssueResponse.from(current.issue(), current.depth()));
+      List<Issue> children = childrenByParentId.get(issueId);
+      if (children != null && !children.isEmpty()) {
+        // 先頭（更新日時が新しい子）から順に pop されるよう逆順でスタックへ積む
+        for (int i = children.size() - 1; i >= 0; i--) {
+          Issue child = children.get(i);
+          if (!visited.contains(child.getId())) {
+            stack.push(new IssueDepth(child, current.depth() + 1));
+          }
+        }
+      }
+    }
   }
 
   /**

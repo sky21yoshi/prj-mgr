@@ -491,3 +491,22 @@ textarea.form-control {
   cursor: pointer;
   font-weight: 600;
 }
+
+/* チケット一覧の親子階層表示 */
+.issue-row-child {
+  background-color: #fafbfc;
+}
+
+.issue-subject-cell {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding-left: calc(var(--issue-depth, 0) * 1.25rem);
+}
+
+.issue-hierarchy-indicator {
+  color: var(--muted);
+  font-family: monospace;
+  user-select: none;
+  flex-shrink: 0;
+}

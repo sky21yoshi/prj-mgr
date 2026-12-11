@@ -288,11 +288,13 @@ Authorization: Bearer <accessToken>
 
 - `projectId`, `statusId`, `trackerId`, `priorityId`, `assigneeId`, `assigneeGroupId`, `versionId`（すべて任意、`number`）
 - `openOnly`（任意、`boolean`：`true` の場合は `issue_statuses.is_closed = false` の未クローズチケットのみ抽出。未指定または `false` の場合はクローズ状態による絞り込みなし）
+- `unassigned`（任意、`boolean`：`true` の場合は個人ユーザー・担当グループのいずれも未設定のチケットのみ抽出）
 - `unassignedGroup`（任意、`boolean`：`true` の場合は担当グループ未設定のチケットのみ抽出、`assigneeGroupId` より優先）
 - `keyword`（任意、`string`：題名・説明の部分一致検索）
+- `hierarchical`（任意、`boolean`、デフォルト `false`：`true` の場合はフィルタ条件に一致した全チケットを親子階層順［親の直下に子・孫を再帰配置、同一階層内は更新日時降順・同値時 ID 降順、親が条件外の子はトップレベル扱い］へ並べ替えて各要素に `depth` を設定したうえでページングを適用。未指定または `false` の場合は従来どおりフラット検索で全件 `depth: 0`）
 - `page`（デフォルト `0`）、`size`（デフォルト `20`）、`sort`（例: `updatedAt,desc`）
 
-**レスポンス (`200 OK`)**: Spring Data の `Page<IssueResponse>` JSON（`content`, `totalElements`, `totalPages`, `number`, `size` 等）。
+**レスポンス (`200 OK`)**: Spring Data の `Page<IssueResponse>` JSON（`content`, `totalElements`, `totalPages`, `number`, `size` 等）。各 `IssueResponse` 要素には一覧内での表示階層深さを表す `depth`（`0`=トップレベル、`1`=子、`2`=孫…）を含む。
 
 #### `GET /api/issues/{id}`
 

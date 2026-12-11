@@ -113,7 +113,9 @@
           </tr>
         </thead>
         <tbody>
-          <tr th:each="i : ${issuePage.content}">
+          <tr th:each="i : ${issuePage.content}"
+              th:classappend="${i.depth > 0} ? 'issue-row-child'"
+              th:attr="data-depth=${i.depth}">
             <td style="text-align:center;">
               <input type="checkbox"
                      class="issue-select-checkbox"
@@ -125,7 +127,13 @@
             <td><span class="badge" th:text="${i.trackerName}">Feature</span></td>
             <td><span class="badge" th:text="${i.statusName}">新規</span></td>
             <td th:text="${i.priorityName}">通常</td>
-            <td><a th:href="@{/issues/{id}(id=${i.id})}" th:text="${i.subject}">Subject</a></td>
+            <td>
+              <span class="issue-subject-cell"
+                    th:style="${i.depth > 0} ? '--issue-depth:' + ${i.visualDepth()} : null">
+                <span class="issue-hierarchy-indicator" th:if="${i.depth > 0}" aria-hidden="true">└</span>
+                <a th:href="@{/issues/{id}(id=${i.id})}" th:text="${i.subject}">Subject</a>
+              </span>
+            </td>
             <td>
               <span th:if="${i.assigneeName != null}" th:text="${i.assigneeName}">User</span>
               <span class="badge" th:if="${i.assigneeName == null && i.assigneeGroupName != null}" th:text="'グループ: ' + ${i.assigneeGroupName}">Group</span>

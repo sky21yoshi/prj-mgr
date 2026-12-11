@@ -183,7 +183,7 @@ public class IssueController {
     PageDto<IssueDto> issuePage;
     if (invalidStatusFilter || invalidAssigneeFilter) {
       issuePage = new PageDto<>(List.of(), page, 20, 0L, 0);
-    } else if (assigneeIdFilter != null || Boolean.TRUE.equals(unassignedFilter)) {
+    } else {
       issuePage =
           apiClient.searchIssues(
               token,
@@ -197,21 +197,7 @@ public class IssueController {
               unassignedGroup,
               unassignedFilter,
               keyword,
-              page,
-              20);
-    } else {
-      // 既存 11 引数オーバーロード経由の呼び出しを維持し既存モックテストと完全互換とする
-      issuePage =
-          apiClient.searchIssues(
-              token,
-              projectId,
-              statusIdFilter,
-              openOnly,
-              trackerId,
-              priorityId,
-              groupIdFilter,
-              unassignedGroup,
-              keyword,
+              Boolean.TRUE,
               page,
               20);
     }
