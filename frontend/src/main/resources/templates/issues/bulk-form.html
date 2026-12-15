@@ -28,7 +28,8 @@
         <a th:href="@{/issue-templates/new(projectId=${selectedProjectId})}" class="btn btn-primary">テンプレートを登録する</a>
       </div>
 
-      <form th:if="${templates != null && !templates.isEmpty()}" th:action="@{/issues/bulk-new}" method="post">
+      <form id="bulk-create-form" th:if="${templates != null && !templates.isEmpty()}" th:action="@{/issues/bulk-new}" method="post">
+        <input type="hidden" name="submissionToken" th:value="${submissionToken}">
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
           <div class="form-group">
             <label for="b-project">対象プロジェクト *</label>
@@ -115,7 +116,7 @@
         </div>
 
         <div style="display:flex; gap:0.5rem;">
-          <button type="submit" class="btn btn-primary">一括登録を実行</button>
+          <button id="bulk-create-submit-btn" type="submit" class="btn btn-primary">一括登録を実行</button>
           <a th:href="@{/issues(projectId=${selectedProjectId})}" class="btn">キャンセル</a>
         </div>
       </form>
@@ -379,7 +380,33 @@
       refreshPreviewExpansion();
     }
 
-    document.addEventListener('DOMContentLoaded', onTemplateChange);
+    let isBulkSubmitting = false;
+    function initBulkSubmitGuard() {
+      const form = document.getElementById('bulk-create-form');
+      if (!form) return;
+      form.addEventListener('submit', (event) => {
+        if (isBulkSubmitting) {
+          event.preventDefault();
+          return;
+        }
+        isBulkSubmitting = true;
+        const submitBtn = document.getElementById('bulk-create-submit-btn');
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = '登録中...';
+        }
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      onTemplateChange();
+      initBulkSubmitGuard();
+    });
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) {
+        window.location.reload();
+      }
+    });
   </script>
 </body>
 </html>

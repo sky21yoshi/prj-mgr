@@ -17,7 +17,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import java.time.OffsetDateTime;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -151,6 +153,9 @@ class IssueUnifiedAssigneeControllerTest {
   @Test
   void bulkCreateParsesUnifiedCommonAndItemAssignees() throws Exception {
     MockHttpSession session = authenticatedSession();
+    session.setAttribute(
+        IssueController.BULK_SUBMISSION_TOKENS_SESSION_KEY,
+        new LinkedHashSet<>(Set.of("test-token-unified")));
     when(apiClient.bulkCreateIssues(eq("jwt-token"), eq(10L), any(BulkIssueCreateRequest.class)))
         .thenReturn(new BulkIssueCreateResponseDto(2, List.of()));
 
@@ -162,6 +167,7 @@ class IssueUnifiedAssigneeControllerTest {
                 .param("projectId", "1")
                 .param("templateId", "10")
                 .param("assignee", "group:2")
+                .param("submissionToken", "test-token-unified")
                 .param("itemTemplateItemId", "101", "102")
                 .param("itemIncludedId", "101", "102")
                 .param("itemSubject", "明細A", "明細B")

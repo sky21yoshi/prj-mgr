@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -19,7 +20,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
@@ -53,6 +56,9 @@ class IssueTemplateUxControllerTest {
   @Test
   void bulkCreatePostBindsOverridesVariablesAndParentChildFlag() throws Exception {
     MockHttpSession session = authenticatedSession(false);
+    session.setAttribute(
+        IssueController.BULK_SUBMISSION_TOKENS_SESSION_KEY,
+        new LinkedHashSet<>(Set.of("tok-ux-1")));
     when(apiClient.bulkCreateIssues(eq("jwt-token"), eq(10L), any()))
         .thenReturn(new BulkIssueCreateResponseDto(1, List.of()));
 
@@ -63,6 +69,7 @@ class IssueTemplateUxControllerTest {
                 .with(csrf())
                 .param("projectId", "1")
                 .param("templateId", "10")
+                .param("submissionToken", "tok-ux-1")
                 .param("createParentChildSet", "true")
                 .param("varName", "機能名")
                 .param("varValue", "検索")
@@ -148,13 +155,20 @@ class IssueTemplateUxControllerTest {
     when(apiClient.listUsers("jwt-token")).thenReturn(List.of());
     when(apiClient.listGroups("jwt-token")).thenReturn(List.of());
 
-    mockMvc
-        .perform(get("/issues/bulk-new").param("projectId", "1").session(session))
-        .andExpect(status().isOk())
-        .andExpect(view().name("issues/bulk-form"))
-        .andExpect(content().string(containsString("document.createElement('textarea')")))
-        .andExpect(
-            content().string(containsString("#template-variables-inputs [name=\"varValue\"]")));
+    var bulkFormRes =
+        mockMvc
+            .perform(get("/issues/bulk-new").param("projectId", "1").session(session))
+            .andExpect(status().isOk())
+            .andExpect(view().name("issues/bulk-form"))
+            .andExpect(content().string(containsString("document.createElement('textarea')")))
+            .andExpect(
+                content().string(containsString("#template-variables-inputs [name=\"varValue\"]")))
+            .andExpect(content().string(containsString("name=\"submissionToken\"")))
+            .andExpect(content().string(containsString("initBulkSubmitGuard")))
+            .andExpect(content().string(containsString("id=\"bulk-create-submit-btn\"")))
+            .andReturn();
+    String submissionToken =
+        (String) bulkFormRes.getModelAndView().getModel().get("submissionToken");
 
     when(apiClient.bulkCreateIssues(eq("jwt-token"), eq(10L), any(BulkIssueCreateRequest.class)))
         .thenReturn(new BulkIssueCreateResponseDto(1, List.of()));
@@ -167,6 +181,7 @@ class IssueTemplateUxControllerTest {
                 .session(session)
                 .param("projectId", "1")
                 .param("templateId", "10")
+                .param("submissionToken", submissionToken)
                 .param("varName", "詳細手順")
                 .param("varValue", multilineValue))
         .andExpect(status().is3xxRedirection());
@@ -175,6 +190,110 @@ class IssueTemplateUxControllerTest {
         ArgumentCaptor.forClass(BulkIssueCreateRequest.class);
     verify(apiClient).bulkCreateIssues(eq("jwt-token"), eq(10L), captor.capture());
     assertThat(captor.getValue().variables()).containsEntry("詳細手順", multilineValue);
+  }
+
+  @Test
+  void bulkCreateBlocksDuplicateSubmissionAndInvalidTokenWhileAllowingMultipleTabs()
+      throws Exception {
+    MockHttpSession session = authenticatedSession(false);
+    ProjectDto project =
+        new ProjectDto(
+            1L,
+            null,
+            "prj-1",
+            "Project One",
+            "desc",
+            "ACTIVE",
+            true,
+            OffsetDateTime.now(),
+            OffsetDateTime.now());
+    when(apiClient.listProjects("jwt-token")).thenReturn(List.of(project));
+    when(apiClient.listIssueTemplates("jwt-token", 1L, true))
+        .thenReturn(List.of(sampleTemplate(10L, 1L, "Project One", "重複防止テスト")));
+    when(apiClient.listVersions("jwt-token", 1L)).thenReturn(List.of());
+    when(apiClient.listUsers("jwt-token")).thenReturn(List.of());
+    when(apiClient.listGroups("jwt-token")).thenReturn(List.of());
+    when(apiClient.bulkCreateIssues(eq("jwt-token"), eq(10L), any(BulkIssueCreateRequest.class)))
+        .thenReturn(new BulkIssueCreateResponseDto(2, List.of()));
+
+    // 2 タブ同時にフォームを開いたケースを想定して 2 つのトークンを発行
+    var tab1 =
+        mockMvc
+            .perform(get("/issues/bulk-new").param("projectId", "1").session(session))
+            .andExpect(status().isOk())
+            .andReturn();
+    var tab2 =
+        mockMvc
+            .perform(get("/issues/bulk-new").param("projectId", "1").session(session))
+            .andExpect(status().isOk())
+            .andReturn();
+    String token1 = (String) tab1.getModelAndView().getModel().get("submissionToken");
+    String token2 = (String) tab2.getModelAndView().getModel().get("submissionToken");
+    assertThat(token1).isNotBlank().isNotEqualTo(token2);
+
+    // 1 回目の送信は成功しバックエンドが 1 回だけ呼ばれる
+    mockMvc
+        .perform(
+            post("/issues/bulk-new")
+                .with(csrf())
+                .session(session)
+                .param("projectId", "1")
+                .param("templateId", "10")
+                .param("submissionToken", token1))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(flash().attributeExists("successMessage"));
+
+    // 同一トークンによる 2 回目の送信（二重送信）はバックエンドを呼ばずにブロックされる
+    mockMvc
+        .perform(
+            post("/issues/bulk-new")
+                .with(csrf())
+                .session(session)
+                .param("projectId", "1")
+                .param("templateId", "10")
+                .param("submissionToken", token1))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(flash().attributeExists("errorMessage"));
+
+    // トークン未指定・不正トークンもバックエンドを呼ばずにブロックされる
+    mockMvc
+        .perform(
+            post("/issues/bulk-new")
+                .with(csrf())
+                .session(session)
+                .param("projectId", "1")
+                .param("templateId", "10"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(flash().attributeExists("errorMessage"));
+
+    mockMvc
+        .perform(
+            post("/issues/bulk-new")
+                .with(csrf())
+                .session(session)
+                .param("projectId", "1")
+                .param("templateId", "10")
+                .param("submissionToken", "invalid-token"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(flash().attributeExists("errorMessage"));
+
+    verify(apiClient, times(1))
+        .bulkCreateIssues(eq("jwt-token"), eq(10L), any(BulkIssueCreateRequest.class));
+
+    // 別タブのトークン token2 は引き続き 1 回だけ有効に消費できる
+    mockMvc
+        .perform(
+            post("/issues/bulk-new")
+                .with(csrf())
+                .session(session)
+                .param("projectId", "1")
+                .param("templateId", "10")
+                .param("submissionToken", token2))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(flash().attributeExists("successMessage"));
+
+    verify(apiClient, times(2))
+        .bulkCreateIssues(eq("jwt-token"), eq(10L), any(BulkIssueCreateRequest.class));
   }
 
   @Test

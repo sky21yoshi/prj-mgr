@@ -529,11 +529,15 @@ class FrontendControllersTest {
     BulkIssueCreateResponseDto bulkResp = new BulkIssueCreateResponseDto(1, List.of(createdIssue));
     when(apiClient.bulkCreateIssues(eq("tpl-jwt-token"), eq(100L), any())).thenReturn(bulkResp);
 
-    mockMvc
-        .perform(get("/issues/bulk-new").session(session))
-        .andExpect(status().isOk())
-        .andExpect(view().name("issues/bulk-form"))
-        .andExpect(content().string(containsString("開発セット")));
+    var formResult =
+        mockMvc
+            .perform(get("/issues/bulk-new").session(session))
+            .andExpect(status().isOk())
+            .andExpect(view().name("issues/bulk-form"))
+            .andExpect(content().string(containsString("開発セット")))
+            .andReturn();
+    String submissionToken =
+        (String) formResult.getModelAndView().getModel().get("submissionToken");
 
     mockMvc
         .perform(
@@ -542,7 +546,8 @@ class FrontendControllersTest {
                 .session(session)
                 .param("projectId", "1")
                 .param("templateId", "100")
-                .param("parentId", "10"))
+                .param("parentId", "10")
+                .param("submissionToken", submissionToken))
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/issues/bulk-new?projectId=1&templateId=100"))
         .andExpect(flash().attribute("bulkResult", bulkResp))

@@ -11,11 +11,14 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateRequest;
@@ -55,6 +58,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.WebUtils;
 
 /** チケット・履歴・関連・ウォッチャー管理画面を担当するコントローラ。 */
 @Controller
@@ -62,6 +66,12 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class IssueController {
 
   private static final Logger log = LoggerFactory.getLogger(IssueController.class);
+
+  /** テンプレート一括起票フォームのワンタイム送信トークン集合を保持するセッション属性キー。 */
+  static final String BULK_SUBMISSION_TOKENS_SESSION_KEY = "BULK_CREATE_SUBMISSION_TOKENS";
+
+  /** 複数タブ併用を許容しつつセッション肥大化を防ぐための有効トークン保持上限。 */
+  private static final int MAX_BULK_SUBMISSION_TOKENS = 10;
 
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
@@ -273,11 +283,14 @@ public class IssueController {
     model.addAttribute("groups", apiClient.listGroups(token));
     model.addAttribute("selectedProjectId", effectiveProjectId);
     model.addAttribute("selectedTemplateId", templateId);
+    model.addAttribute("submissionToken", issueBulkSubmissionToken(session));
     return "issues/bulk-form";
   }
 
   /**
    * 選択されたテンプレートと共通条件をもとに複数チケットを一括起票します。
+   *
+   * <p>二重クリックや並列再送によるチケット二重登録を防ぐため、フォーム表示時に発行したワンタイム送信トークンをセッション単位の排他制御下で原子的に消費してからバックエンドを呼び出します。
    *
    * @param projectId 対象プロジェクト ID
    * @param templateId テンプレート ID
@@ -286,6 +299,7 @@ public class IssueController {
    * @param assigneeGroupId 担当グループ ID（任意）
    * @param parentId 親チケット ID（任意）
    * @param createParentChildSet 1件目を親、2件目以降を子として作成するフラグ
+   * @param submissionToken 二重送信防止用ワンタイムトークン
    * @param httpRequest 明細オーバーライド・変数入力を含む HTTP リクエスト
    * @param session HTTP セッション
    * @param redirectAttributes フラッシュ属性
@@ -301,10 +315,22 @@ public class IssueController {
       @RequestParam(required = false) Long assigneeGroupId,
       @RequestParam(required = false) Long parentId,
       @RequestParam(defaultValue = "false") boolean createParentChildSet,
+      @RequestParam(required = false) String submissionToken,
       HttpServletRequest httpRequest,
       HttpSession session,
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
+    if (!consumeBulkSubmissionToken(session, submissionToken)) {
+      log.warn(
+          "テンプレート一括登録の重複送信または無効トークンを検知して抑止しました: projectId={}, templateId={}",
+          projectId,
+          templateId);
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", "すでに一括登録が実行されたか、フォームの有効期限が切れました。チケット一覧で登録結果をご確認ください。");
+      redirectAttributes.addAttribute("projectId", projectId);
+      redirectAttributes.addAttribute("templateId", templateId);
+      return "redirect:/issues/bulk-new";
+    }
     try {
       ParsedAssignee commonAssignee = resolveFormAssignee(assignee, assigneeId, assigneeGroupId);
       Map<String, String> variables = extractVariables(httpRequest);
@@ -331,6 +357,57 @@ public class IssueController {
     redirectAttributes.addAttribute("projectId", projectId);
     redirectAttributes.addAttribute("templateId", templateId);
     return "redirect:/issues/bulk-new";
+  }
+
+  /**
+   * テンプレート一括起票用のワンタイム送信トークンを発行してセッションへ登録します。
+   *
+   * @param session HTTP セッション
+   * @return 発行されたワンタイムトークン
+   */
+  @SuppressWarnings("unchecked")
+  private String issueBulkSubmissionToken(HttpSession session) {
+    String newToken = UUID.randomUUID().toString();
+    synchronized (WebUtils.getSessionMutex(session)) {
+      Object attr = session.getAttribute(BULK_SUBMISSION_TOKENS_SESSION_KEY);
+      LinkedHashSet<String> tokens =
+          attr instanceof LinkedHashSet<?> existing
+              ? (LinkedHashSet<String>) existing
+              : new LinkedHashSet<>();
+      tokens.add(newToken);
+      while (tokens.size() > MAX_BULK_SUBMISSION_TOKENS) {
+        Iterator<String> it = tokens.iterator();
+        if (it.hasNext()) {
+          it.next();
+          it.remove();
+        }
+      }
+      session.setAttribute(BULK_SUBMISSION_TOKENS_SESSION_KEY, tokens);
+    }
+    return newToken;
+  }
+
+  /**
+   * セッション内のワンタイム送信トークンを原子的に検証・消費します。
+   *
+   * @param session HTTP セッション
+   * @param submissionToken 送信されたトークン
+   * @return 有効なトークンを消費できた場合は {@code true}、未指定・無効・消費済みの場合は {@code false}
+   */
+  @SuppressWarnings("unchecked")
+  private boolean consumeBulkSubmissionToken(HttpSession session, String submissionToken) {
+    if (submissionToken == null || submissionToken.isBlank()) {
+      return false;
+    }
+    String normalized = submissionToken.trim();
+    synchronized (WebUtils.getSessionMutex(session)) {
+      Object attr = session.getAttribute(BULK_SUBMISSION_TOKENS_SESSION_KEY);
+      if (!(attr instanceof Set<?> rawSet)) {
+        return false;
+      }
+      Set<String> tokens = (Set<String>) rawSet;
+      return tokens.remove(normalized);
+    }
   }
 
   /** リクエストパラメータからプレースホルダー変数マップを抽出します。 */
