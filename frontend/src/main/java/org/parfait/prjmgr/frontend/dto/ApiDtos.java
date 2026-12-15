@@ -144,12 +144,13 @@ public final class ApiDtos {
       short doneRatio,
       OffsetDateTime createdAt,
       OffsetDateTime updatedAt,
-      int depth) {
+      int depth,
+      boolean hasChildren) {
 
     /** チケット一覧での視覚インデント最大段数。 */
     public static final int MAX_VISUAL_DEPTH = 5;
 
-    /** 既存呼び出し元・テスト互換のための 27 引数コンストラクタ（階層深さ 0）。 */
+    /** 既存呼び出し元・テスト互換のための 27 引数コンストラクタ（階層深さ 0、子チケットなし）。 */
     public IssueDto(
         Long id,
         Long projectId,
@@ -206,7 +207,70 @@ public final class ApiDtos {
           doneRatio,
           createdAt,
           updatedAt,
-          0);
+          0,
+          false);
+    }
+
+    /** 既存呼び出し元・テスト互換のための 28 引数コンストラクタ（子チケットなし）。 */
+    public IssueDto(
+        Long id,
+        Long projectId,
+        String projectName,
+        Long trackerId,
+        String trackerName,
+        Long statusId,
+        String statusName,
+        boolean closed,
+        Long priorityId,
+        String priorityName,
+        Long parentId,
+        Long versionId,
+        String versionName,
+        String subject,
+        String description,
+        Long authorId,
+        String authorName,
+        Long assigneeId,
+        String assigneeName,
+        Long assigneeGroupId,
+        String assigneeGroupName,
+        LocalDate startDate,
+        LocalDate dueDate,
+        BigDecimal estimatedHours,
+        short doneRatio,
+        OffsetDateTime createdAt,
+        OffsetDateTime updatedAt,
+        int depth) {
+      this(
+          id,
+          projectId,
+          projectName,
+          trackerId,
+          trackerName,
+          statusId,
+          statusName,
+          closed,
+          priorityId,
+          priorityName,
+          parentId,
+          versionId,
+          versionName,
+          subject,
+          description,
+          authorId,
+          authorName,
+          assigneeId,
+          assigneeName,
+          assigneeGroupId,
+          assigneeGroupName,
+          startDate,
+          dueDate,
+          estimatedHours,
+          doneRatio,
+          createdAt,
+          updatedAt,
+          depth,
+          false);
     }
 
     /**

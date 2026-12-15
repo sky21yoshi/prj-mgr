@@ -34,21 +34,34 @@ public record IssueResponse(
     short doneRatio,
     OffsetDateTime createdAt,
     OffsetDateTime updatedAt,
-    int depth) {
+    int depth,
+    boolean hasChildren) {
 
-  /** {@link Issue} エンティティからレスポンス DTO（表示階層深さ 0）を生成します。 */
+  /** {@link Issue} エンティティからレスポンス DTO（表示階層深さ 0、子チケット有無 false）を生成します。 */
   public static IssueResponse from(Issue issue) {
-    return from(issue, 0);
+    return from(issue, 0, false);
   }
 
   /**
-   * {@link Issue} エンティティと一覧表示用の階層深さからレスポンス DTO を生成します。
+   * {@link Issue} エンティティと一覧表示用の階層深さからレスポンス DTO（子チケット有無 false）を生成します。
    *
    * @param issue チケットエンティティ
    * @param depth 表示階層深さ（0 以上、負数が渡された場合は 0 に丸める）
    * @return レスポンス DTO
    */
   public static IssueResponse from(Issue issue, int depth) {
+    return from(issue, depth, false);
+  }
+
+  /**
+   * {@link Issue} エンティティ・表示階層深さ・子チケット有無からレスポンス DTO を生成します。
+   *
+   * @param issue チケットエンティティ
+   * @param depth 表示階層深さ（0 以上、負数が渡された場合は 0 に丸める）
+   * @param hasChildren 子チケットが 1 件以上存在する場合は {@code true}
+   * @return レスポンス DTO
+   */
+  public static IssueResponse from(Issue issue, int depth, boolean hasChildren) {
     return new IssueResponse(
         issue.getId(),
         issue.getProject().getId(),
@@ -77,6 +90,7 @@ public record IssueResponse(
         issue.getDoneRatio(),
         issue.getCreatedAt(),
         issue.getUpdatedAt(),
-        Math.max(depth, 0));
+        Math.max(depth, 0),
+        hasChildren);
   }
 }

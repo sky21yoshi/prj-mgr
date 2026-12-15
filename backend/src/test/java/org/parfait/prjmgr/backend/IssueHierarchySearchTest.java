@@ -140,6 +140,10 @@ class IssueHierarchySearchTest {
     Long closedParent = createIssue(auth.token(), projectId, closedStatusId, null, "クローズ親");
     Long openChild = createIssue(auth.token(), projectId, openStatusId, closedParent, "未クローズ子");
     Long openGrandChild = createIssue(auth.token(), projectId, openStatusId, openChild, "未クローズ孫");
+    // 親チケット自動ロールアップにより未クローズ子作成時に親が未クローズへ更新されるため、
+    // フィルタで親が除外されたケースを再現するため直接クローズ状態へ戻す
+    jdbcTemplate.update(
+        "UPDATE issues SET status_id = ? WHERE id = ?", closedStatusId, closedParent);
 
     JsonNode body = searchIssues(auth.token(), projectId, true, true, 0, 20, "updatedAt,desc");
     assertThat(extractIds(body.get("content"))).containsExactly(openChild, openGrandChild);

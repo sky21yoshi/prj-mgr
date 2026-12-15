@@ -298,16 +298,17 @@ Authorization: Bearer <accessToken>
 - `hierarchical`（任意、`boolean`、デフォルト `false`：`true` の場合はフィルタ条件に一致した全チケットを親子階層順［親の直下に子・孫を再帰配置、同一階層内は更新日時降順・同値時 ID 降順、親が条件外の子はトップレベル扱い］へ並べ替えて各要素に `depth` を設定したうえでページングを適用。未指定または `false` の場合は従来どおりフラット検索で全件 `depth: 0`）
 - `page`（デフォルト `0`）、`size`（デフォルト `20`）、`sort`（例: `updatedAt,desc`）
 
-**レスポンス (`200 OK`)**: Spring Data の `Page<IssueResponse>` JSON（`content`, `totalElements`, `totalPages`, `number`, `size` 等）。各 `IssueResponse` 要素には一覧内での表示階層深さを表す `depth`（`0`=トップレベル、`1`=子、`2`=孫…）を含む。
+**レスポンス (`200 OK`)**: Spring Data の `Page<IssueResponse>` JSON（`content`, `totalElements`, `totalPages`, `number`, `size` 等）。各 `IssueResponse` 要素には一覧内での表示階層深さを表す `depth`（`0`=トップレベル、`1`=子、`2`=孫…）および子チケット有無を表す `hasChildren`（詳細取得・更新時に実 DB 判定値を設定）を含む。
 
 #### `GET /api/issues/{id}`
 
-指定チケットの詳細（`IssueResponse`）を返却します。
+指定チケットの詳細（`IssueResponse`、`hasChildren` を含む）を返却します。
 
 #### `POST /api/issues` / `PUT /api/issues/{id}`
 
 チケットを作成（`201 Created`、作成者は認証ユーザー）または更新（`200 OK`）します。
-更新時は `subject` / `statusId` / `assigneeId` / `doneRatio` の変更差分と `notes` が自動的に `issue_journals` に記録されます。
+更新時は `subject` / `statusId` / `assigneeId` / `assigneeGroupId` / `doneRatio` の変更差分と `notes` が自動的に `issue_journals` に記録されます。
+子チケットの作成・更新・削除・親変更・テンプレート一括起票・一括編集・CSV 一括インポート時には、親〜全祖先チケットのステータス（「却下」除外で全新規→新規／全完了→完了／その他→進行中）・予定工数（有効な子チケットの合計）・進捗率（予定工数による加重平均、工数合計 0 時は単純平均）が自動再計算され、値に変化がある場合のみ親チケットの変更履歴に差分が記録されます。また、子チケットが 1 件以上存在する親チケットに対する `statusId`・`estimatedHours`・`doneRatio` の手動変更指定（単体更新・一括編集・CSV 更新）はエラーにせず無視され、自動集計値が維持されます。
 
 **リクエストボディ**:
 

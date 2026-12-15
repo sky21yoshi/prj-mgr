@@ -62,6 +62,7 @@ public class IssueBulkCsvService {
   private final UserGroupRepository userGroupRepository;
   private final IssueJournalRepository issueJournalRepository;
   private final AuthorizationService authorizationService;
+  private final IssueRollupService issueRollupService;
 
   /**
    * コンストラクタ。
@@ -76,6 +77,7 @@ public class IssueBulkCsvService {
    * @param userGroupRepository グループリポジトリ
    * @param issueJournalRepository 履歴リポジトリ
    * @param authorizationService 認可サービス
+   * @param issueRollupService 親チケット自動集計サービス
    */
   public IssueBulkCsvService(
       IssueRepository issueRepository,
@@ -87,7 +89,8 @@ public class IssueBulkCsvService {
       UserRepository userRepository,
       UserGroupRepository userGroupRepository,
       IssueJournalRepository issueJournalRepository,
-      AuthorizationService authorizationService) {
+      AuthorizationService authorizationService,
+      IssueRollupService issueRollupService) {
     this.issueRepository = issueRepository;
     this.projectRepository = projectRepository;
     this.trackerRepository = trackerRepository;
@@ -98,6 +101,7 @@ public class IssueBulkCsvService {
     this.userGroupRepository = userGroupRepository;
     this.issueJournalRepository = issueJournalRepository;
     this.authorizationService = authorizationService;
+    this.issueRollupService = issueRollupService;
   }
 
   /**
@@ -263,16 +267,18 @@ public class IssueBulkCsvService {
             .findById(editorUserId)
             .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + editorUserId));
 
-    List<IssueResponse> updatedResponses = new ArrayList<>();
+    List<Issue> savedIssues = new ArrayList<>();
+    Set<Long> affectedParentIds = new LinkedHashSet<>();
     for (Issue issue : targets) {
       List<Map<String, Object>> details = new ArrayList<>();
+      boolean hasChildren = issueRollupService.hasChildren(issue.getId());
 
       if (newTracker != null) {
         Long oldVal = issue.getTracker().getId();
         issue.setTracker(newTracker);
         recordDiff(details, "trackerId", oldVal, newTracker.getId());
       }
-      if (newStatus != null) {
+      if (newStatus != null && !hasChildren) {
         Long oldVal = issue.getStatus().getId();
         issue.setStatus(newStatus);
         recordDiff(details, "statusId", oldVal, newStatus.getId());
@@ -339,26 +345,31 @@ public class IssueBulkCsvService {
         issue.setDueDate(request.dueDate());
         recordDiff(details, "dueDate", formatDate(oldVal), formatDate(request.dueDate()));
       }
-      if (request.clearEstimatedHours()) {
-        BigDecimal oldVal = issue.getEstimatedHours();
-        issue.setEstimatedHours(null);
-        recordDiff(details, "estimatedHours", formatDecimal(oldVal), null);
-      } else if (request.estimatedHours() != null) {
-        BigDecimal oldVal = issue.getEstimatedHours();
-        issue.setEstimatedHours(request.estimatedHours());
-        recordDiff(
-            details,
-            "estimatedHours",
-            formatDecimal(oldVal),
-            formatDecimal(request.estimatedHours()));
-      }
-      if (request.doneRatio() != null) {
-        short oldVal = issue.getDoneRatio();
-        issue.setDoneRatio(request.doneRatio());
-        recordDiff(details, "doneRatio", oldVal, request.doneRatio());
+      if (!hasChildren) {
+        if (request.clearEstimatedHours()) {
+          BigDecimal oldVal = issue.getEstimatedHours();
+          issue.setEstimatedHours(null);
+          recordDiff(details, "estimatedHours", formatDecimal(oldVal), null);
+        } else if (request.estimatedHours() != null) {
+          BigDecimal oldVal = issue.getEstimatedHours();
+          issue.setEstimatedHours(request.estimatedHours());
+          recordDiff(
+              details,
+              "estimatedHours",
+              formatDecimal(oldVal),
+              formatDecimal(request.estimatedHours()));
+        }
+        if (request.doneRatio() != null) {
+          short oldVal = issue.getDoneRatio();
+          issue.setDoneRatio(request.doneRatio());
+          recordDiff(details, "doneRatio", oldVal, request.doneRatio());
+        }
       }
 
       Issue saved = issueRepository.save(issue);
+      if (saved.getParent() != null) {
+        affectedParentIds.add(saved.getParent().getId());
+      }
       if (hasNotes || !details.isEmpty()) {
         IssueJournal journal = new IssueJournal();
         journal.setIssue(saved);
@@ -367,7 +378,17 @@ public class IssueBulkCsvService {
         journal.setDetails(details);
         issueJournalRepository.save(journal);
       }
-      updatedResponses.add(IssueResponse.from(saved));
+      savedIssues.add(saved);
+    }
+
+    issueRepository.flush();
+    issueRollupService.recalculateAncestors(affectedParentIds, editor);
+
+    List<IssueResponse> updatedResponses = new ArrayList<>(savedIssues.size());
+    for (Issue saved : savedIssues) {
+      Issue latest = issueRepository.findById(saved.getId()).orElse(saved);
+      updatedResponses.add(
+          IssueResponse.from(latest, 0, issueRollupService.hasChildren(latest.getId())));
     }
 
     log.info("チケットを一括更新しました: count={}, editorUserId={}", updatedResponses.size(), editorUserId);
@@ -842,14 +863,19 @@ public class IssueBulkCsvService {
 
     int createdCount = 0;
     int updatedCount = 0;
-    List<IssueResponse> resultIssues = new ArrayList<>();
+    List<Issue> savedIssues = new ArrayList<>();
+    Set<Long> affectedParentIds = new LinkedHashSet<>();
 
     for (PlannedImportRow planned : plannedRows) {
       if (planned.isUpdate()) {
         Issue issue = planned.existingIssue();
+        boolean hasChildren = issueRollupService.hasChildren(issue.getId());
+        Long oldParentId = issue.getParent() != null ? issue.getParent().getId() : null;
         List<Map<String, Object>> details = new ArrayList<>();
         recordDiff(details, "trackerId", issue.getTracker().getId(), planned.tracker().getId());
-        recordDiff(details, "statusId", issue.getStatus().getId(), planned.status().getId());
+        if (!hasChildren) {
+          recordDiff(details, "statusId", issue.getStatus().getId(), planned.status().getId());
+        }
         recordDiff(details, "priorityId", issue.getPriority().getId(), planned.priority().getId());
         recordDiff(details, "subject", issue.getSubject(), planned.subject());
         recordDiff(details, "description", issue.getDescription(), planned.description());
@@ -871,7 +897,7 @@ public class IssueBulkCsvService {
         recordDiff(
             details,
             "parentId",
-            issue.getParent() != null ? issue.getParent().getId() : null,
+            oldParentId,
             planned.parent() != null ? planned.parent().getId() : null);
         recordDiff(
             details,
@@ -880,15 +906,23 @@ public class IssueBulkCsvService {
             formatDate(planned.startDate()));
         recordDiff(
             details, "dueDate", formatDate(issue.getDueDate()), formatDate(planned.dueDate()));
-        recordDiff(
-            details,
-            "estimatedHours",
-            formatDecimal(issue.getEstimatedHours()),
-            formatDecimal(planned.estimatedHours()));
-        recordDiff(details, "doneRatio", issue.getDoneRatio(), planned.doneRatio());
+        if (!hasChildren) {
+          recordDiff(
+              details,
+              "estimatedHours",
+              formatDecimal(issue.getEstimatedHours()),
+              formatDecimal(planned.estimatedHours()));
+          recordDiff(details, "doneRatio", issue.getDoneRatio(), planned.doneRatio());
+        }
 
-        applyPlannedFields(issue, planned);
+        applyPlannedFields(issue, planned, hasChildren);
         Issue saved = issueRepository.save(issue);
+        if (oldParentId != null) {
+          affectedParentIds.add(oldParentId);
+        }
+        if (saved.getParent() != null) {
+          affectedParentIds.add(saved.getParent().getId());
+        }
         if (!details.isEmpty()) {
           IssueJournal journal = new IssueJournal();
           journal.setIssue(saved);
@@ -898,16 +932,29 @@ public class IssueBulkCsvService {
           issueJournalRepository.save(journal);
         }
         updatedCount++;
-        resultIssues.add(IssueResponse.from(saved));
+        savedIssues.add(saved);
       } else {
         Issue issue = new Issue();
         issue.setAuthor(operator);
         issue.setProject(planned.project());
-        applyPlannedFields(issue, planned);
+        applyPlannedFields(issue, planned, false);
         Issue saved = issueRepository.save(issue);
+        if (saved.getParent() != null) {
+          affectedParentIds.add(saved.getParent().getId());
+        }
         createdCount++;
-        resultIssues.add(IssueResponse.from(saved));
+        savedIssues.add(saved);
       }
+    }
+
+    issueRepository.flush();
+    issueRollupService.recalculateAncestors(affectedParentIds, operator);
+
+    List<IssueResponse> resultIssues = new ArrayList<>(savedIssues.size());
+    for (Issue saved : savedIssues) {
+      Issue latest = issueRepository.findById(saved.getId()).orElse(saved);
+      resultIssues.add(
+          IssueResponse.from(latest, 0, issueRollupService.hasChildren(latest.getId())));
     }
 
     log.info(
@@ -920,9 +967,11 @@ public class IssueBulkCsvService {
         resultIssues.size(), createdCount, updatedCount, resultIssues);
   }
 
-  private void applyPlannedFields(Issue issue, PlannedImportRow planned) {
+  private void applyPlannedFields(Issue issue, PlannedImportRow planned, boolean preserveRollup) {
     issue.setTracker(planned.tracker());
-    issue.setStatus(planned.status());
+    if (!preserveRollup) {
+      issue.setStatus(planned.status());
+    }
     issue.setPriority(planned.priority());
     issue.setSubject(planned.subject());
     issue.setDescription(planned.description());
@@ -932,8 +981,10 @@ public class IssueBulkCsvService {
     issue.setParent(planned.parent());
     issue.setStartDate(planned.startDate());
     issue.setDueDate(planned.dueDate());
-    issue.setEstimatedHours(planned.estimatedHours());
-    issue.setDoneRatio(planned.doneRatio());
+    if (!preserveRollup) {
+      issue.setEstimatedHours(planned.estimatedHours());
+      issue.setDoneRatio(planned.doneRatio());
+    }
   }
 
   private boolean isBlank(String value) {

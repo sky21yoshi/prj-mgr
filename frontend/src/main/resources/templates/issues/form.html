@@ -49,10 +49,17 @@
           </div>
           <div class="form-group">
             <label for="statusId">ステータス *</label>
-            <select id="statusId" name="statusId" class="form-control" required>
+            <select id="statusId" name="statusId" class="form-control" required
+                    th:disabled="${isEdit && issue != null && issue.hasChildren}">
               <option th:each="s : ${masters.statuses}" th:value="${s.id}" th:text="${s.name}"
                       th:selected="${issue != null && issue.statusId == s.id}"></option>
             </select>
+            <input type="hidden" name="statusId"
+                   th:if="${isEdit && issue != null && issue.hasChildren}"
+                   th:value="${issue.statusId}">
+            <small class="muted" th:if="${isEdit && issue != null && issue.hasChildren}">
+              ※ 子チケットから自動集計されます
+            </small>
           </div>
           <div class="form-group">
             <label for="priorityId">優先度 *</label>
@@ -122,13 +129,21 @@
             <label for="estimatedHours">予定工数（時間）</label>
             <input id="estimatedHours" name="estimatedHours" type="number" step="0.25" min="0"
                    class="form-control"
+                   th:readonly="${isEdit && issue != null && issue.hasChildren}"
                    th:value="${issue != null && issue.estimatedHours != null} ? ${issue.estimatedHours} : ''">
+            <small class="muted" th:if="${isEdit && issue != null && issue.hasChildren}">
+              ※ 子チケットから自動集計されます
+            </small>
           </div>
           <div class="form-group">
             <label for="doneRatio">進捗率（%）</label>
             <input id="doneRatio" name="doneRatio" type="number" min="0" max="100" step="10"
                    class="form-control"
+                   th:readonly="${isEdit && issue != null && issue.hasChildren}"
                    th:value="${issue != null} ? ${issue.doneRatio} : 0">
+            <small class="muted" th:if="${isEdit && issue != null && issue.hasChildren}">
+              ※ 子チケットから自動集計されます
+            </small>
           </div>
           <div class="form-group">
             <label for="parentId">親チケット番号（任意）</label>

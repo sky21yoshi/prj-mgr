@@ -1,5 +1,6 @@
 package org.parfait.prjmgr.backend.service;
 
+import java.math.BigDecimal;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -69,6 +70,7 @@ public class IssueService {
   private final IssueRelationRepository issueRelationRepository;
   private final IssueWatcherRepository issueWatcherRepository;
   private final AuthorizationService authorizationService;
+  private final IssueRollupService issueRollupService;
 
   public IssueService(
       IssueRepository issueRepository,
@@ -82,7 +84,8 @@ public class IssueService {
       IssueJournalRepository issueJournalRepository,
       IssueRelationRepository issueRelationRepository,
       IssueWatcherRepository issueWatcherRepository,
-      AuthorizationService authorizationService) {
+      AuthorizationService authorizationService,
+      IssueRollupService issueRollupService) {
     this.issueRepository = issueRepository;
     this.projectRepository = projectRepository;
     this.trackerRepository = trackerRepository;
@@ -95,6 +98,7 @@ public class IssueService {
     this.issueRelationRepository = issueRelationRepository;
     this.issueWatcherRepository = issueWatcherRepository;
     this.authorizationService = authorizationService;
+    this.issueRollupService = issueRollupService;
   }
 
   /**
@@ -396,7 +400,7 @@ public class IssueService {
   public IssueResponse findIssue(Long id, Long userId) {
     Issue issue = getIssueEntity(id);
     authorizationService.requireProjectView(issue.getProject(), userId);
-    return IssueResponse.from(issue);
+    return IssueResponse.from(issue, 0, issueRollupService.hasChildren(issue.getId()));
   }
 
   /**
@@ -415,7 +419,10 @@ public class IssueService {
     Issue issue = new Issue();
     issue.setAuthor(author);
     applyIssueFields(issue, request);
-    Issue saved = issueRepository.save(issue);
+    Issue saved = issueRepository.saveAndFlush(issue);
+    if (saved.getParent() != null) {
+      issueRollupService.recalculateAncestors(saved.getParent().getId(), author);
+    }
     log.info(
         "チケットを作成しました: issueId={}, projectId={}, authorUserId={}",
         saved.getId(),
@@ -450,15 +457,25 @@ public class IssueService {
     }
 
     // 変更差分を抽出するため更新前の主要フィールド値を退避する
+    boolean hasChildren = issueRollupService.hasChildren(id);
+    Long oldParentId = issue.getParent() != null ? issue.getParent().getId() : null;
     String oldSubject = issue.getSubject();
-    Long oldStatusId = issue.getStatus().getId();
+    IssueStatus oldStatus = issue.getStatus();
+    Long oldStatusId = oldStatus.getId();
     Long oldAssigneeId = issue.getAssignee() != null ? issue.getAssignee().getId() : null;
     Long oldAssigneeGroupId =
         issue.getAssigneeGroup() != null ? issue.getAssigneeGroup().getId() : null;
+    BigDecimal oldEstimatedHours = issue.getEstimatedHours();
     short oldDoneRatio = issue.getDoneRatio();
 
     applyIssueFields(issue, request);
-    Issue saved = issueRepository.save(issue);
+    if (hasChildren) {
+      // 子チケットを持つ親チケットのステータス・予定工数・進捗率は自動集計対象のため手動上書きを無視する
+      issue.setStatus(oldStatus);
+      issue.setEstimatedHours(oldEstimatedHours);
+      issue.setDoneRatio(oldDoneRatio);
+    }
+    Issue saved = issueRepository.saveAndFlush(issue);
 
     // 更新前後の値を比較して変更があった項目のみ差分リストに追加する
     List<Map<String, Object>> details = new ArrayList<>();
@@ -487,12 +504,20 @@ public class IssueService {
       issueJournalRepository.save(journal);
     }
 
+    Long newParentId = saved.getParent() != null ? saved.getParent().getId() : null;
+    if (oldParentId != null && !oldParentId.equals(newParentId)) {
+      issueRollupService.recalculateAncestors(oldParentId, editor);
+    }
+    if (newParentId != null) {
+      issueRollupService.recalculateAncestors(newParentId, editor);
+    }
+
     log.info(
         "チケットを更新しました: issueId={}, editorUserId={}, diffCount={}",
         saved.getId(),
         editorUserId,
         details.size());
-    return IssueResponse.from(saved);
+    return IssueResponse.from(saved, 0, hasChildren);
   }
 
   /**
@@ -506,7 +531,13 @@ public class IssueService {
     Issue issue = getIssueEntity(id);
     authorizationService.requireProjectPermission(
         issue.getProject().getId(), operatorUserId, "ISSUE_DELETE");
+    Long parentId = issue.getParent() != null ? issue.getParent().getId() : null;
+    User operator = parentId != null ? getUserEntity(operatorUserId) : null;
     issueRepository.delete(issue);
+    issueRepository.flush();
+    if (parentId != null) {
+      issueRollupService.recalculateAncestors(parentId, operator);
+    }
     log.info("チケットを削除しました: issueId={}, operatorUserId={}", id, operatorUserId);
   }
 
