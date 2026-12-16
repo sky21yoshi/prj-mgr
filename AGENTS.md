@@ -120,6 +120,9 @@ prj-mgr/
   - `docs/02_table_design.md`
   - `docs/03_interface.md`
   - `docs/04_display.md`
+  - `docs/screens/README.md`（画面の追加・削除、共通レイアウトや共通認証・エラーハンドリング仕様の変更時）
+  - `docs/screens/SCR-*.md`（該当画面のレイアウト・項目定義・バリデーション・イベント／JS 動作・連携 API・エラー処理の変更時）
+  - `docs/screens/images/SCR-*.png`（画面レイアウト・UI に変更があった場合、アプリ起動環境が利用可能であればスクリーンショットを再撮影して差し替え）
   - `docs/05_uml.md`
   - `docs/06_file.md`
   - `docs/10_setup_manual.md`
