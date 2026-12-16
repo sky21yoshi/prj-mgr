@@ -752,6 +752,15 @@ public class IssueBulkCsvService {
             parent = issueRepository.findById(parentId).orElse(null);
             if (parent == null) {
               errors.add(prefix + " [親チケットID]: 指定された親チケットが見つかりません (ID=" + parentId + ")");
+            } else {
+              Long existingParentId =
+                  (isUpdate && existingIssue != null && existingIssue.getParent() != null)
+                      ? existingIssue.getParent().getId()
+                      : null;
+              if (!isUpdate || !parent.getId().equals(existingParentId)) {
+                authorizationService.requireProjectPermission(
+                    parent.getProject().getId(), operatorUserId, "ISSUE_EDIT");
+              }
             }
           }
         }

@@ -420,6 +420,11 @@ public class IssueService {
     validateExclusiveAssignee(request.assigneeId(), request.assigneeGroupId());
     authorizationService.requireProjectPermission(
         request.projectId(), authorUserId, "ISSUE_CREATE");
+    if (request.parentId() != null) {
+      Issue parent = getIssueEntity(request.parentId());
+      authorizationService.requireProjectPermission(
+          parent.getProject().getId(), authorUserId, "ISSUE_EDIT");
+    }
     User author = getUserEntity(authorUserId);
     Issue issue = new Issue();
     issue.setAuthor(author);
@@ -459,6 +464,12 @@ public class IssueService {
     // 親子関係の循環を防ぐため、自分自身を親チケットには設定不可とする
     if (request.parentId() != null && request.parentId().equals(id)) {
       throw new IllegalArgumentException("自分自身を親チケットに設定できません");
+    }
+    Long currentParentId = issue.getParent() != null ? issue.getParent().getId() : null;
+    if (request.parentId() != null && !request.parentId().equals(currentParentId)) {
+      Issue newParent = getIssueEntity(request.parentId());
+      authorizationService.requireProjectPermission(
+          newParent.getProject().getId(), editorUserId, "ISSUE_EDIT");
     }
 
     // 変更差分を抽出するため更新前の全 13 項目を退避する
@@ -643,6 +654,7 @@ public class IssueService {
     authorizationService.requireProjectPermission(
         from.getProject().getId(), operatorUserId, "ISSUE_EDIT");
     Issue to = getIssueEntity(request.issueToId());
+    authorizationService.requireProjectView(to.getProject(), operatorUserId);
     if (issueRelationRepository.existsByIssueFromIdAndIssueToIdAndRelationType(
         issueId, request.issueToId(), request.relationType())) {
       throw new ConflictException("同じ関連チケットが既に登録されています");
@@ -791,7 +803,11 @@ public class IssueService {
     issue.setStatus(status);
     issue.setPriority(priority);
     issue.setParent(request.parentId() != null ? getIssueEntity(request.parentId()) : null);
-    issue.setVersion(request.versionId() != null ? getVersionEntity(request.versionId()) : null);
+    Version version = request.versionId() != null ? getVersionEntity(request.versionId()) : null;
+    if (version != null && !version.getProject().getId().equals(project.getId())) {
+      throw new IllegalArgumentException("指定されたバージョンは対象プロジェクトに属していません");
+    }
+    issue.setVersion(version);
     issue.setSubject(request.subject());
     issue.setDescription(request.description());
     issue.setAssignee(request.assigneeId() != null ? getUserEntity(request.assigneeId()) : null);
