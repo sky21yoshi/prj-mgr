@@ -137,7 +137,11 @@
           <strong th:text="${j.userName}">User</strong>
           <span class="muted" th:text="${j.createdAt}">timestamp</span>
         </div>
-        <ul th:if="${j.details != null && !j.details.isEmpty()}" class="muted" style="margin:0.3rem 0;">
+        <ul th:if="${j.displayDetails != null && !j.displayDetails.isEmpty()}" class="muted" style="margin:0.3rem 0;">
+          <li th:each="line : ${j.displayDetails}" th:text="${line}">diff</li>
+        </ul>
+        <ul th:if="${(j.displayDetails == null || j.displayDetails.isEmpty()) && j.details != null && !j.details.isEmpty()}"
+            class="muted" style="margin:0.3rem 0;">
           <li th:each="d : ${j.details}"
               th:text="${d['field']} + ': ' + ${d['oldValue']} + ' → ' + ${d['newValue']}">diff</li>
         </ul>

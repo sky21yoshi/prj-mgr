@@ -317,7 +317,21 @@ public final class ApiDtos {
       String userName,
       String notes,
       List<Map<String, Object>> details,
-      OffsetDateTime createdAt) {}
+      OffsetDateTime createdAt,
+      List<String> displayDetails) {
+
+    /** 既存呼び出し元（7 引数）との後方互換用コンストラクタ。 */
+    public IssueJournalDto(
+        Long id,
+        Long issueId,
+        Long userId,
+        String userName,
+        String notes,
+        List<Map<String, Object>> details,
+        OffsetDateTime createdAt) {
+      this(id, issueId, userId, userName, notes, details, createdAt, List.of());
+    }
+  }
 
   /** 関連チケット情報 DTO。 */
   public record IssueRelationDto(

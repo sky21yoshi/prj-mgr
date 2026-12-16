@@ -1,6 +1,8 @@
 package org.parfait.prjmgr.backend.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -71,6 +73,7 @@ public class IssueService {
   private final IssueWatcherRepository issueWatcherRepository;
   private final AuthorizationService authorizationService;
   private final IssueRollupService issueRollupService;
+  private final IssueJournalFormatterService issueJournalFormatterService;
 
   public IssueService(
       IssueRepository issueRepository,
@@ -85,7 +88,8 @@ public class IssueService {
       IssueRelationRepository issueRelationRepository,
       IssueWatcherRepository issueWatcherRepository,
       AuthorizationService authorizationService,
-      IssueRollupService issueRollupService) {
+      IssueRollupService issueRollupService,
+      IssueJournalFormatterService issueJournalFormatterService) {
     this.issueRepository = issueRepository;
     this.projectRepository = projectRepository;
     this.trackerRepository = trackerRepository;
@@ -99,6 +103,7 @@ public class IssueService {
     this.issueWatcherRepository = issueWatcherRepository;
     this.authorizationService = authorizationService;
     this.issueRollupService = issueRollupService;
+    this.issueJournalFormatterService = issueJournalFormatterService;
   }
 
   /**
@@ -456,15 +461,21 @@ public class IssueService {
       throw new IllegalArgumentException("自分自身を親チケットに設定できません");
     }
 
-    // 変更差分を抽出するため更新前の主要フィールド値を退避する
+    // 変更差分を抽出するため更新前の全 13 項目を退避する
     boolean hasChildren = issueRollupService.hasChildren(id);
-    Long oldParentId = issue.getParent() != null ? issue.getParent().getId() : null;
-    String oldSubject = issue.getSubject();
+    Long oldTrackerId = issue.getTracker().getId();
     IssueStatus oldStatus = issue.getStatus();
     Long oldStatusId = oldStatus.getId();
+    Long oldPriorityId = issue.getPriority().getId();
+    String oldSubject = issue.getSubject();
+    String oldDescription = normalizeBlankToNull(issue.getDescription());
     Long oldAssigneeId = issue.getAssignee() != null ? issue.getAssignee().getId() : null;
     Long oldAssigneeGroupId =
         issue.getAssigneeGroup() != null ? issue.getAssigneeGroup().getId() : null;
+    Long oldVersionId = issue.getVersion() != null ? issue.getVersion().getId() : null;
+    Long oldParentId = issue.getParent() != null ? issue.getParent().getId() : null;
+    LocalDate oldStartDate = issue.getStartDate();
+    LocalDate oldDueDate = issue.getDueDate();
     BigDecimal oldEstimatedHours = issue.getEstimatedHours();
     short oldDoneRatio = issue.getDoneRatio();
 
@@ -479,8 +490,12 @@ public class IssueService {
 
     // 更新前後の値を比較して変更があった項目のみ差分リストに追加する
     List<Map<String, Object>> details = new ArrayList<>();
-    recordDiff(details, "subject", oldSubject, saved.getSubject());
+    recordDiff(details, "trackerId", oldTrackerId, saved.getTracker().getId());
     recordDiff(details, "statusId", oldStatusId, saved.getStatus().getId());
+    recordDiff(details, "priorityId", oldPriorityId, saved.getPriority().getId());
+    recordDiff(details, "subject", oldSubject, saved.getSubject());
+    recordDiff(
+        details, "description", oldDescription, normalizeBlankToNull(saved.getDescription()));
     recordDiff(
         details,
         "assigneeId",
@@ -491,6 +506,23 @@ public class IssueService {
         "assigneeGroupId",
         oldAssigneeGroupId,
         saved.getAssigneeGroup() != null ? saved.getAssigneeGroup().getId() : null);
+    recordDiff(
+        details,
+        "versionId",
+        oldVersionId,
+        saved.getVersion() != null ? saved.getVersion().getId() : null);
+    recordDiff(
+        details,
+        "parentId",
+        oldParentId,
+        saved.getParent() != null ? saved.getParent().getId() : null);
+    recordDiff(details, "startDate", formatDate(oldStartDate), formatDate(saved.getStartDate()));
+    recordDiff(details, "dueDate", formatDate(oldDueDate), formatDate(saved.getDueDate()));
+    recordDiff(
+        details,
+        "estimatedHours",
+        formatDecimal(oldEstimatedHours),
+        formatDecimal(saved.getEstimatedHours()));
     recordDiff(details, "doneRatio", oldDoneRatio, saved.getDoneRatio());
 
     // コメントまたはフィールド変更差分のいずれかが存在する場合のみ履歴レコードを作成する
@@ -533,6 +565,7 @@ public class IssueService {
         issue.getProject().getId(), operatorUserId, "ISSUE_DELETE");
     Long parentId = issue.getParent() != null ? issue.getParent().getId() : null;
     User operator = parentId != null ? getUserEntity(operatorUserId) : null;
+    issueJournalRepository.deleteByIssueId(id);
     issueRepository.delete(issue);
     issueRepository.flush();
     if (parentId != null) {
@@ -552,9 +585,8 @@ public class IssueService {
   public List<IssueJournalResponse> findJournals(Long issueId, Long userId) {
     Issue issue = getIssueEntity(issueId);
     authorizationService.requireProjectView(issue.getProject(), userId);
-    return issueJournalRepository.findByIssueIdOrderByCreatedAtAsc(issueId).stream()
-        .map(IssueJournalResponse::from)
-        .toList();
+    List<IssueJournal> journals = issueJournalRepository.findByIssueIdOrderByCreatedAtAsc(issueId);
+    return issueJournalFormatterService.formatJournals(journals, userId);
   }
 
   /**
@@ -794,6 +826,18 @@ public class IssueService {
               "newValue",
               newVal != null ? newVal : ""));
     }
+  }
+
+  private String normalizeBlankToNull(String value) {
+    return value == null || value.isEmpty() ? null : value;
+  }
+
+  private String formatDate(LocalDate date) {
+    return date != null ? date.toString() : null;
+  }
+
+  private String formatDecimal(BigDecimal value) {
+    return value != null ? value.setScale(2, RoundingMode.HALF_UP).toPlainString() : null;
   }
 
   /**

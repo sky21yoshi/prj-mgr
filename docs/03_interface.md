@@ -337,6 +337,8 @@ Authorization: Bearer <accessToken>
 #### 履歴・コメント (`/api/issues/{id}/journals`)
 
 - **`GET /api/issues/{id}/journals`**: 変更履歴・コメント一覧（`IssueJournalResponse[]`、作成日時昇順）を取得 (`200 OK`)。
+  - 各要素の `details`（生の差分配列・後方互換）に加え、日本語項目名・名称解決・単位（`%`/`時間`）・空値「未設定」・担当者/担当グループ 1 行統合（グループは「（グループ）」付記）・説明の「説明を更新しました」・削除済み/閲覧権限のない非公開親チケットの `#ID` フォールバックを適用した表示行配列 `displayDetails`（`string[]`）を返却する。
+  - 単体チケット更新（`PUT /api/issues/{id}`）では全 13 項目（`trackerId`, `statusId`, `priorityId`, `subject`, `description`, `assigneeId`, `assigneeGroupId`, `versionId`, `parentId`, `startDate`, `dueDate`, `estimatedHours`, `doneRatio`）の変更差分を記録する（変更なし・コメント空時は履歴を作成しない）。
 - **`POST /api/issues/{id}/journals`**: コメントを投稿 (`201 Created`)。
   - リクエスト: `{ "notes": "調査を開始しました" }`（`notes` 必須）
 
