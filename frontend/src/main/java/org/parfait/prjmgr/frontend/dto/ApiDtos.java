@@ -434,12 +434,35 @@ public final class ApiDtos {
       Long parentId,
       Boolean createParentChildSet,
       Map<String, String> variables,
-      List<BulkIssueItemOverride> items) {
+      List<BulkIssueItemOverride> items,
+      LocalDate startDate) {
 
-    /** 既存呼び出し元との後方互換用コンストラクタ。 */
+    /** 既存呼び出し元（5 引数）との後方互換用コンストラクタ。 */
     public BulkIssueCreateRequest(
         Long projectId, Long versionId, Long assigneeId, Long assigneeGroupId, Long parentId) {
-      this(projectId, versionId, assigneeId, assigneeGroupId, parentId, null, null, null);
+      this(projectId, versionId, assigneeId, assigneeGroupId, parentId, null, null, null, null);
+    }
+
+    /** 既存呼び出し元（8 引数）との後方互換用コンストラクタ。 */
+    public BulkIssueCreateRequest(
+        Long projectId,
+        Long versionId,
+        Long assigneeId,
+        Long assigneeGroupId,
+        Long parentId,
+        Boolean createParentChildSet,
+        Map<String, String> variables,
+        List<BulkIssueItemOverride> items) {
+      this(
+          projectId,
+          versionId,
+          assigneeId,
+          assigneeGroupId,
+          parentId,
+          createParentChildSet,
+          variables,
+          items,
+          null);
     }
   }
 

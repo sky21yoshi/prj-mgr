@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -314,6 +315,7 @@ public class IssueController {
       @RequestParam(required = false) Long assigneeId,
       @RequestParam(required = false) Long assigneeGroupId,
       @RequestParam(required = false) Long parentId,
+      @RequestParam(required = false) String startDate,
       @RequestParam(defaultValue = "false") boolean createParentChildSet,
       @RequestParam(required = false) String submissionToken,
       HttpServletRequest httpRequest,
@@ -332,6 +334,7 @@ public class IssueController {
       return "redirect:/issues/bulk-new";
     }
     try {
+      LocalDate parsedStartDate = parseOptionalDate(startDate, "開始日");
       ParsedAssignee commonAssignee = resolveFormAssignee(assignee, assigneeId, assigneeGroupId);
       Map<String, String> variables = extractVariables(httpRequest);
       List<BulkIssueItemOverride> itemOverrides = extractItemOverrides(httpRequest);
@@ -347,7 +350,8 @@ public class IssueController {
                   parentId,
                   createParentChildSet,
                   variables,
-                  itemOverrides));
+                  itemOverrides,
+                  parsedStartDate));
       redirectAttributes.addFlashAttribute("bulkResult", result);
       redirectAttributes.addFlashAttribute(
           "successMessage", result.createdCount() + " 件のチケットを一括登録しました。");
@@ -407,6 +411,18 @@ public class IssueController {
       }
       Set<String> tokens = (Set<String>) rawSet;
       return tokens.remove(normalized);
+    }
+  }
+
+  /** 任意の日付入力文字列を ISO-8601（YYYY-MM-DD）として検証・変換します。 */
+  private LocalDate parseOptionalDate(String raw, String fieldLabel) {
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    try {
+      return LocalDate.parse(raw.trim());
+    } catch (DateTimeParseException ex) {
+      throw new IllegalArgumentException(fieldLabel + "は YYYY-MM-DD 形式で指定してください");
     }
   }
 

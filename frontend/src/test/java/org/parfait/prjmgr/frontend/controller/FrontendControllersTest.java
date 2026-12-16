@@ -1,10 +1,12 @@
 package org.parfait.prjmgr.frontend.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -18,12 +20,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.AuthResponse;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateDto;
@@ -552,5 +557,128 @@ class FrontendControllersTest {
         .andExpect(redirectedUrl("/issues/bulk-new?projectId=1&templateId=100"))
         .andExpect(flash().attribute("bulkResult", bulkResp))
         .andExpect(flash().attributeExists("successMessage"));
+  }
+
+  @Test
+  void bulkCreateFormDisplaysStartDateFieldAndValidatesSubmittedStartDate() throws Exception {
+    MockHttpSession session = new MockHttpSession();
+    UserDto adminUser =
+        new UserDto(
+            1L, "admin", "admin@example.com", "Admin", "ja", true, true, OffsetDateTime.now());
+    session.setAttribute(SessionAuthHelper.SESSION_TOKEN_KEY, "sd-jwt-token");
+    session.setAttribute(SessionAuthHelper.SESSION_USER_KEY, adminUser);
+
+    ProjectDto project =
+        new ProjectDto(
+            1L,
+            null,
+            "prj-alpha",
+            "Alpha Project",
+            "説明",
+            "ACTIVE",
+            true,
+            OffsetDateTime.now(),
+            OffsetDateTime.now());
+    IssueTemplateItemDto itemDto =
+        new IssueTemplateItemDto(1L, 1, 1L, "Feature", 1L, "新規", 2L, "通常", "基本設計", "詳細", null);
+    IssueTemplateDto templateDto =
+        new IssueTemplateDto(
+            100L,
+            1L,
+            "Alpha Project",
+            "開発セット",
+            "説明",
+            true,
+            1L,
+            "Admin",
+            List.of(itemDto),
+            OffsetDateTime.now(),
+            OffsetDateTime.now());
+
+    when(apiClient.listProjects("sd-jwt-token")).thenReturn(List.of(project));
+    when(apiClient.listIssueTemplates("sd-jwt-token", 1L, true)).thenReturn(List.of(templateDto));
+    when(apiClient.listVersions("sd-jwt-token", 1L)).thenReturn(List.of());
+    when(apiClient.listUsers("sd-jwt-token")).thenReturn(List.of(adminUser));
+    when(apiClient.listGroups("sd-jwt-token")).thenReturn(List.of());
+
+    BulkIssueCreateResponseDto bulkResp = new BulkIssueCreateResponseDto(1, List.of());
+    when(apiClient.bulkCreateIssues(eq("sd-jwt-token"), eq(100L), any())).thenReturn(bulkResp);
+
+    // 1. 画面初期表示: 開始日（共通・任意）が空欄（value 未設定）で表示される
+    var form1 =
+        mockMvc
+            .perform(get("/issues/bulk-new").session(session))
+            .andExpect(status().isOk())
+            .andExpect(view().name("issues/bulk-form"))
+            .andExpect(content().string(containsString("開始日（共通・任意）")))
+            .andExpect(
+                content()
+                    .string(containsString("id=\"b-start-date\" name=\"startDate\" type=\"date\"")))
+            .andReturn();
+    String token1 = (String) form1.getModelAndView().getModel().get("submissionToken");
+
+    // 2. 有効な startDate 指定で POST → BackendApiClient に LocalDate として渡される
+    mockMvc
+        .perform(
+            post("/issues/bulk-new")
+                .with(csrf())
+                .session(session)
+                .param("projectId", "1")
+                .param("templateId", "100")
+                .param("startDate", "2026-12-20")
+                .param("submissionToken", token1))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/issues/bulk-new?projectId=1&templateId=100"))
+        .andExpect(flash().attributeExists("successMessage"));
+
+    ArgumentCaptor<BulkIssueCreateRequest> captor =
+        ArgumentCaptor.forClass(BulkIssueCreateRequest.class);
+    verify(apiClient).bulkCreateIssues(eq("sd-jwt-token"), eq(100L), captor.capture());
+    assertThat(captor.getValue().startDate()).isEqualTo(LocalDate.of(2026, 12, 20));
+
+    // 3. 空欄で POST → BackendApiClient に startDate = null として渡される
+    var form2 =
+        mockMvc
+            .perform(get("/issues/bulk-new").session(session))
+            .andExpect(status().isOk())
+            .andReturn();
+    String token2 = (String) form2.getModelAndView().getModel().get("submissionToken");
+    mockMvc
+        .perform(
+            post("/issues/bulk-new")
+                .with(csrf())
+                .session(session)
+                .param("projectId", "1")
+                .param("templateId", "100")
+                .param("startDate", "")
+                .param("submissionToken", token2))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(flash().attributeExists("successMessage"));
+
+    // 4. 不正な日付形式で POST → BackendApiClient は呼ばれず errorMessage でリダイレクトされる
+    var form3 =
+        mockMvc
+            .perform(get("/issues/bulk-new").session(session))
+            .andExpect(status().isOk())
+            .andReturn();
+    String token3 = (String) form3.getModelAndView().getModel().get("submissionToken");
+    mockMvc
+        .perform(
+            post("/issues/bulk-new")
+                .with(csrf())
+                .session(session)
+                .param("projectId", "1")
+                .param("templateId", "100")
+                .param("startDate", "2026-99-99")
+                .param("submissionToken", token3))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/issues/bulk-new?projectId=1&templateId=100"))
+        .andExpect(flash().attribute("errorMessage", "開始日は YYYY-MM-DD 形式で指定してください"));
+
+    ArgumentCaptor<BulkIssueCreateRequest> allCaptor =
+        ArgumentCaptor.forClass(BulkIssueCreateRequest.class);
+    verify(apiClient, times(2)).bulkCreateIssues(eq("sd-jwt-token"), eq(100L), allCaptor.capture());
+    assertThat(allCaptor.getAllValues().get(0).startDate()).isEqualTo(LocalDate.of(2026, 12, 20));
+    assertThat(allCaptor.getAllValues().get(1).startDate()).isNull();
   }
 }

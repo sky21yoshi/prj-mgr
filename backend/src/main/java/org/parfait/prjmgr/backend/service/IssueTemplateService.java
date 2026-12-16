@@ -301,7 +301,7 @@ public class IssueTemplateService {
               resolvedDescription,
               resolvedAssigneeId,
               resolvedAssigneeGroupId,
-              null,
+              request.startDate(),
               null,
               resolvedEstimatedHours,
               (short) 0,

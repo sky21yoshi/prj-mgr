@@ -2,6 +2,7 @@ package org.parfait.prjmgr.backend.dto;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -16,6 +17,7 @@ import java.util.Map;
  * @param createParentChildSet 1件目を親、2件目以降を子として作成するフラグ（任意）
  * @param variables プレースホルダー変数マップ（任意）
  * @param items 明細単位の選択・上書きリスト（任意）
+ * @param startDate 共通開始日（任意）
  */
 public record BulkIssueCreateRequest(
     @NotNull(message = "対象プロジェクトは必須です") Long projectId,
@@ -25,11 +27,34 @@ public record BulkIssueCreateRequest(
     Long parentId,
     Boolean createParentChildSet,
     Map<String, String> variables,
-    @Valid List<BulkIssueItemOverride> items) {
+    @Valid List<BulkIssueItemOverride> items,
+    LocalDate startDate) {
 
-  /** 既存呼び出し元との後方互換用コンストラクタ。 */
+  /** 既存呼び出し元（5 引数）との後方互換用コンストラクタ。 */
   public BulkIssueCreateRequest(
       Long projectId, Long versionId, Long assigneeId, Long assigneeGroupId, Long parentId) {
-    this(projectId, versionId, assigneeId, assigneeGroupId, parentId, null, null, null);
+    this(projectId, versionId, assigneeId, assigneeGroupId, parentId, null, null, null, null);
+  }
+
+  /** 既存呼び出し元（8 引数）との後方互換用コンストラクタ。 */
+  public BulkIssueCreateRequest(
+      Long projectId,
+      Long versionId,
+      Long assigneeId,
+      Long assigneeGroupId,
+      Long parentId,
+      Boolean createParentChildSet,
+      Map<String, String> variables,
+      List<BulkIssueItemOverride> items) {
+    this(
+        projectId,
+        versionId,
+        assigneeId,
+        assigneeGroupId,
+        parentId,
+        createParentChildSet,
+        variables,
+        items,
+        null);
   }
 }
