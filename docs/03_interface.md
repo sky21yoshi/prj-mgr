@@ -318,8 +318,8 @@ Authorization: Bearer <accessToken>
 | `trackerId` | `number` | ○ | トラッカーID |
 | `statusId` | `number` | ○ | ステータスID |
 | `priorityId` | `number` | ○ | 優先度ID |
-| `parentId` | `number` | - | 親チケットID |
-| `versionId` | `number` | - | バージョンID |
+| `parentId` | `number` | - | 親チケットID（新規設定・変更時は親チケット所属プロジェクトの `ISSUE_EDIT` 権限必須、権限不足は `403 Forbidden`） |
+| `versionId` | `number` | - | バージョンID（対象プロジェクト所属バージョンのみ可、別プロジェクトは `400 Bad Request`） |
 | `subject` | `string` | ○ | 題名（最大255文字） |
 | `description` | `string` | - | 説明 |
 | `assigneeId` | `number` | - | 担当者ユーザーID |
@@ -345,7 +345,7 @@ Authorization: Bearer <accessToken>
 #### 関連チケット (`/api/issues/{id}/relations`)
 
 - **`GET /api/issues/{id}/relations`**: 関連チケット一覧（`IssueRelationResponse[]`）を取得 (`200 OK`)。
-- **`POST /api/issues/{id}/relations`**: 関連チケットを追加 (`201 Created`)。
+- **`POST /api/issues/{id}/relations`**: 関連チケットを追加 (`201 Created`)。関連元プロジェクトの `ISSUE_EDIT` 権限に加え、関連先チケット所属プロジェクトの閲覧権限必須（権限不足時は `403 Forbidden`）。
   - リクエスト: `{ "issueToId": 2, "relationType": "blocks" }`（両方必須）
 - **`DELETE /api/issues/{id}/relations/{relationId}`**: 関連チケットを削除 (`204 No Content`)。
 
@@ -409,7 +409,7 @@ Authorization: Bearer <accessToken>
 - **`GET /api/issue-templates/{id}`**: テンプレート詳細を取得 (`200 OK`)。
 - **`POST /api/issue-templates` / `PUT /api/issue-templates/{id}`**: テンプレートを登録 (`201 Created`) または更新 (`200 OK`)。グローバル（`projectId == null`）はシステム管理者のみ、プロジェクト専用は `PROJECT_MANAGE` 権限が必要。
 - **`DELETE /api/issue-templates/{id}`**: テンプレートを削除 (`204 No Content`)。
-- **`POST /api/issue-templates/{id}/bulk-create`**: テンプレート内の明細から対象プロジェクトへ複数チケットを一括起票 (`201 Created`, `BulkIssueCreateResponse`)。`ISSUE_CREATE` 権限必須、途中エラー時は全件ロールバック。
+- **`POST /api/issue-templates/{id}/bulk-create`**: テンプレート内の明細から対象プロジェクトへ複数チケットを一括起票 (`201 Created`, `BulkIssueCreateResponse`)。`ISSUE_CREATE` 権限必須（`parentId` 指定時は親チケット所属プロジェクトの `ISSUE_EDIT` 権限も必須）、途中エラー時は全件ロールバック。
   - 拡張パラメータ（任意・後方互換）:
     - `startDate` (`string`, ISO-8601 `YYYY-MM-DD`): 共通開始日。指定した場合は作成される全対象チケット（親子セット同時起票時の親・子を含む）の開始日に設定（未指定時は `null`、不正日付形式は `400 Bad Request` で全件ロールバック）。
     - `createParentChildSet` (`boolean`): `true` の場合、チェック ON の先頭明細を親チケット、2 件目以降をその子チケットとして紐づけて作成（`parentId` 併用時は 1 件目の親に `parentId` を設定）。

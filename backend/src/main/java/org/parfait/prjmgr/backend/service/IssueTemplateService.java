@@ -18,6 +18,7 @@ import org.parfait.prjmgr.backend.dto.IssueResponse;
 import org.parfait.prjmgr.backend.dto.IssueTemplateItemRequest;
 import org.parfait.prjmgr.backend.dto.IssueTemplateRequest;
 import org.parfait.prjmgr.backend.dto.IssueTemplateResponse;
+import org.parfait.prjmgr.backend.entity.Issue;
 import org.parfait.prjmgr.backend.entity.IssueStatus;
 import org.parfait.prjmgr.backend.entity.IssueTemplate;
 import org.parfait.prjmgr.backend.entity.IssueTemplateItem;
@@ -225,8 +226,14 @@ public class IssueTemplateService {
         throw new IllegalArgumentException("指定されたバージョンは対象プロジェクトに属していません");
       }
     }
-    if (request.parentId() != null && !issueRepository.existsById(request.parentId())) {
-      throw new ResourceNotFoundException("親チケットが見つかりません: " + request.parentId());
+    if (request.parentId() != null) {
+      Issue parent =
+          issueRepository
+              .findById(request.parentId())
+              .orElseThrow(
+                  () -> new ResourceNotFoundException("親チケットが見つかりません: " + request.parentId()));
+      authorizationService.requireProjectPermission(
+          parent.getProject().getId(), operatorUserId, "ISSUE_EDIT");
     }
 
     Map<Long, BulkIssueItemOverride> overrideMap = buildOverrideMap(template, request.items());
