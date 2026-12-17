@@ -44,16 +44,20 @@
             </td>
           </tr>
           <tr>
-            <th>開始日 / 期日</th>
+            <th>開始予定日 / 期日</th>
             <td th:text="(${issue.startDate != null} ? ${issue.startDate} : '-') + ' 〜 ' + (${issue.dueDate != null} ? ${issue.dueDate} : '-')">-</td>
-            <th>バージョン</th>
-            <td th:text="${issue.versionName != null} ? ${issue.versionName} : '-'">-</td>
+            <th>開始日 / 完了日</th>
+            <td th:text="(${issue.actualStartDate != null} ? ${issue.actualStartDate} : '-') + ' 〜 ' + (${issue.actualEndDate != null} ? ${issue.actualEndDate} : '-')">-</td>
           </tr>
           <tr>
+            <th>バージョン</th>
+            <td th:text="${issue.versionName != null} ? ${issue.versionName} : '-'">-</td>
             <th>予定工数</th>
             <td th:text="${issue.estimatedHours != null} ? ${issue.estimatedHours} + ' 時間' : '-'">-</td>
+          </tr>
+          <tr>
             <th>進捗率</th>
-            <td>
+            <td colspan="3">
               <div style="display:flex; align-items:center; gap:0.5rem;">
                 <div class="progress-bar" style="max-width:160px;">
                   <div class="progress-fill" th:style="'width:' + ${issue.doneRatio} + '%'"></div>

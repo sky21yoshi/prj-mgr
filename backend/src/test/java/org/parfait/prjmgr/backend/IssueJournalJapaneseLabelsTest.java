@@ -101,13 +101,16 @@ class IssueJournalJapaneseLabelsTest {
     update1.put("notes", "全項目更新テスト");
     updateIssue(owner.token(), issueId, update1);
 
-    // 2. 変更なし・コメント空で保存 → 履歴が増えないこと
+    // 2. 変更なし・コメント空で保存 → 履歴が増えないこと（update1 で自動入力された actualStartDate を保持）
+    String todayIso = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Tokyo")).toString();
     Map<String, Object> noopUpdate = new LinkedHashMap<>(update1);
+    noopUpdate.put("actualStartDate", todayIso);
     noopUpdate.put("notes", "");
     updateIssue(owner.token(), issueId, noopUpdate);
 
     // 3. 担当グループ → 個人ユーザーへ切替 → 「担当者」1 行に統合表示されること
     Map<String, Object> update2 = new LinkedHashMap<>(update1);
+    update2.put("actualStartDate", todayIso);
     update2.remove("assigneeGroupId");
     update2.put("assigneeId", owner.userId());
     update2.put("notes", "");
@@ -117,6 +120,7 @@ class IssueJournalJapaneseLabelsTest {
     assertThat(journals.size()).isEqualTo(2);
 
     List<String> firstDisplay = toStringList(journals.get(0).get("displayDetails"));
+    String todayStr = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Tokyo")).toString();
     assertThat(firstDisplay)
         .containsExactly(
             "トラッカー: Feature → Issue",
@@ -127,8 +131,9 @@ class IssueJournalJapaneseLabelsTest {
             "担当者: 未設定 → 開発チーム_" + suffix + "（グループ）",
             "対象バージョン: 未設定 → v1.0",
             "親チケット: 未設定 → #" + parentId + " 親チケット題名",
-            "開始日: 未設定 → 2026-12-20",
+            "開始予定日: 未設定 → 2026-12-20",
             "期日: 未設定 → 2026-12-30",
+            "開始日: 未設定 → " + todayStr,
             "予定工数: 未設定 → 4.00時間",
             "進捗率: 0% → 50%");
 
@@ -211,8 +216,14 @@ class IssueJournalJapaneseLabelsTest {
 
     JsonNode rollupJournals = getJournals(owner.token(), rollupParentId);
     assertThat(rollupJournals.size()).isEqualTo(1);
+    String todayStr = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Tokyo")).toString();
     assertThat(toStringList(rollupJournals.get(0).get("displayDetails")))
-        .containsExactly("ステータス: 新規 → 完了", "予定工数: 未設定 → 2.50時間", "進捗率: 0% → 100%");
+        .containsExactly(
+            "ステータス: 新規 → 完了",
+            "予定工数: 未設定 → 2.50時間",
+            "進捗率: 0% → 100%",
+            "開始日: 未設定 → " + todayStr,
+            "完了日: 未設定 → " + todayStr);
   }
 
   private Map<String, Object> diff(String field, Object oldVal, Object newVal) {

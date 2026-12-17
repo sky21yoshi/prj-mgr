@@ -118,8 +118,10 @@
           <tr><td><code>担当グループ</code></td><td><code>assignee_group</code>, <code>group</code></td><td>任意</td><td>登録済みグループ名</td></tr>
           <tr><td><code>対象バージョン</code></td><td><code>version</code>, <code>version_name</code></td><td>任意</td><td>対象プロジェクト内のバージョン名</td></tr>
           <tr><td><code>親チケットID</code></td><td><code>parent_id</code>, <code>parent</code></td><td>任意</td><td>既存チケットの ID（正の整数）</td></tr>
-          <tr><td><code>開始日</code></td><td><code>start_date</code></td><td>任意</td><td><code>YYYY-MM-DD</code></td></tr>
-          <tr><td><code>期日</code></td><td><code>due_date</code></td><td>任意</td><td><code>YYYY-MM-DD</code>（開始日以降であること）</td></tr>
+          <tr><td><code>開始予定日</code></td><td><code>start_date</code>, <code>planned_start_date</code></td><td>任意</td><td><code>YYYY-MM-DD</code></td></tr>
+          <tr><td><code>期日</code></td><td><code>due_date</code></td><td>任意</td><td><code>YYYY-MM-DD</code>（開始予定日以降であること）</td></tr>
+          <tr><td><code>開始日</code></td><td><code>actual_start_date</code></td><td>任意</td><td><code>YYYY-MM-DD</code>（実績開始日。新規・却下以外で未設定時は当日を自動入力）</td></tr>
+          <tr><td><code>完了日</code></td><td><code>actual_end_date</code>, <code>completed_date</code></td><td>任意</td><td><code>YYYY-MM-DD</code>（実績完了日・開始日以降。完了遷移時に当日を自動入力）</td></tr>
           <tr><td><code>予定工数</code></td><td><code>estimated_hours</code></td><td>任意</td><td>0 以上の数値（例: 4.5）</td></tr>
           <tr><td><code>進捗率</code></td><td><code>done_ratio</code></td><td>任意</td><td>0〜100 の整数（新規時省略で 0）</td></tr>
         </tbody>

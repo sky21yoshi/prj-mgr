@@ -59,8 +59,10 @@
 | `担当グループ` | `assignee_group`, `group` | `assigneeGroup` | 任意 | 登録済みグループ名。`担当者` と完全排他 |
 | `対象バージョン` | `version`, `version_name` | `version` | 任意 | 対象プロジェクト内のバージョン名 |
 | `親チケットID` | `parent_id`, `parent` | `parentId` | 任意 | 既存チケットの正の整数 ID。自分自身の指定は不可。設定／変更時は親チケット所属プロジェクトの `ISSUE_EDIT` 権限が必要 |
-| `開始日` | `start_date` | `startDate` | 任意 | `YYYY-MM-DD` 形式。期日以前であること |
-| `期日` | `due_date` | `dueDate` | 任意 | `YYYY-MM-DD` 形式。開始日以降であること |
+| `開始予定日` | `start_date`, `planned_start_date` | `startDate` | 任意 | `YYYY-MM-DD` 形式。期日以前であること |
+| `期日` | `due_date` | `dueDate` | 任意 | `YYYY-MM-DD` 形式。開始予定日以降であること |
+| `開始日` | `actual_start_date` | `actualStartDate` | 任意 | `YYYY-MM-DD` 形式。完了日以前であること（新規・却下以外で未設定時は当日自動入力、未来日は未入力扱い） |
+| `完了日` | `actual_end_date`, `completed_date` | `actualEndDate` | 任意 | `YYYY-MM-DD` 形式。開始日以降であること（完了遷移時は当日自動入力／再完了時上書き、未来日は未入力扱い） |
 | `予定工数` | `estimated_hours` | `estimatedHours` | 任意 | 0 以上の数値。**子持ち親は更新スキップ** |
 | `進捗率` | `done_ratio` | `doneRatio` | 任意 | 0〜100 の整数（新規省略時は 0）。更新時に列あり空欄はエラー。**子持ち親は更新スキップ** |
 

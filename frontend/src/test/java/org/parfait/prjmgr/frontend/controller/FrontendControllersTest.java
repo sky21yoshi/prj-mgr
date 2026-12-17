@@ -30,7 +30,10 @@ import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.AuthResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateResponseDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueBulkEditRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueBulkEditResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateItemDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
@@ -610,7 +613,7 @@ class FrontendControllersTest {
             .perform(get("/issues/bulk-new").session(session))
             .andExpect(status().isOk())
             .andExpect(view().name("issues/bulk-form"))
-            .andExpect(content().string(containsString("開始日（共通・任意）")))
+            .andExpect(content().string(containsString("開始予定日（共通・任意）")))
             .andExpect(
                 content()
                     .string(containsString("id=\"b-start-date\" name=\"startDate\" type=\"date\"")))
@@ -673,12 +676,167 @@ class FrontendControllersTest {
                 .param("submissionToken", token3))
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/issues/bulk-new?projectId=1&templateId=100"))
-        .andExpect(flash().attribute("errorMessage", "開始日は YYYY-MM-DD 形式で指定してください"));
+        .andExpect(flash().attribute("errorMessage", "開始予定日は YYYY-MM-DD 形式で指定してください"));
 
     ArgumentCaptor<BulkIssueCreateRequest> allCaptor =
         ArgumentCaptor.forClass(BulkIssueCreateRequest.class);
     verify(apiClient, times(2)).bulkCreateIssues(eq("sd-jwt-token"), eq(100L), allCaptor.capture());
     assertThat(allCaptor.getAllValues().get(0).startDate()).isEqualTo(LocalDate.of(2026, 12, 20));
     assertThat(allCaptor.getAllValues().get(1).startDate()).isNull();
+  }
+
+  @Test
+  void issueActualDatesListDetailFormAndBulkEditBinding() throws Exception {
+    MockHttpSession session = new MockHttpSession();
+    session.setAttribute(SessionAuthHelper.SESSION_TOKEN_KEY, "ad-jwt-token");
+    session.setAttribute(
+        SessionAuthHelper.SESSION_USER_KEY,
+        new UserDto(
+            1L, "user1", "u1@example.com", "ユーザー1", "ja", false, true, OffsetDateTime.now()));
+
+    IssueDto sampleIssue =
+        new IssueDto(
+            10L,
+            1L,
+            "デモPJ",
+            1L,
+            "Feature",
+            2L,
+            "進行中",
+            false,
+            2L,
+            "通常",
+            null,
+            null,
+            null,
+            "日付項目テスト",
+            "本文",
+            1L,
+            "ユーザー1",
+            null,
+            null,
+            null,
+            null,
+            LocalDate.of(2026, 12, 1),
+            LocalDate.of(2026, 12, 20),
+            LocalDate.of(2026, 12, 2),
+            LocalDate.of(2026, 12, 15),
+            null,
+            (short) 50,
+            OffsetDateTime.now(),
+            OffsetDateTime.now(),
+            0,
+            false);
+
+    when(apiClient.listProjects("ad-jwt-token"))
+        .thenReturn(
+            List.of(new ProjectDto(1L, null, "demo", "デモPJ", "", "ACTIVE", true, null, null)));
+    when(apiClient.getMasters("ad-jwt-token"))
+        .thenReturn(new MasterResponse(List.of(), List.of(), List.of(), List.of()));
+    when(apiClient.listUsers("ad-jwt-token")).thenReturn(List.of());
+    when(apiClient.listGroups("ad-jwt-token")).thenReturn(List.of());
+    when(apiClient.searchIssues(
+            eq("ad-jwt-token"),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            eq(Boolean.TRUE),
+            anyInt(),
+            anyInt()))
+        .thenReturn(new PageDto<>(List.of(sampleIssue), 0, 20, 1L, 1));
+    when(apiClient.getIssue("ad-jwt-token", 10L)).thenReturn(sampleIssue);
+    when(apiClient.listJournals("ad-jwt-token", 10L)).thenReturn(List.of());
+    when(apiClient.listRelations("ad-jwt-token", 10L)).thenReturn(List.of());
+    when(apiClient.listWatchers("ad-jwt-token", 10L)).thenReturn(List.of());
+    when(apiClient.createIssue(eq("ad-jwt-token"), any())).thenReturn(sampleIssue);
+    when(apiClient.updateIssue(eq("ad-jwt-token"), eq(10L), any())).thenReturn(sampleIssue);
+    when(apiClient.bulkEditIssues(eq("ad-jwt-token"), any()))
+        .thenReturn(new IssueBulkEditResponseDto(1, List.of(sampleIssue)));
+
+    // 1. 一覧画面: 開始予定日・期日・開始日・完了日の列ヘッダーと値が表示される
+    mockMvc
+        .perform(get("/issues").session(session))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("<th>開始予定日</th>")))
+        .andExpect(content().string(containsString("<th>期日</th>")))
+        .andExpect(content().string(containsString("<th>開始日</th>")))
+        .andExpect(content().string(containsString("<th>完了日</th>")))
+        .andExpect(content().string(containsString("2026-12-01")))
+        .andExpect(content().string(containsString("2026-12-02")))
+        .andExpect(content().string(containsString("2026-12-15")));
+
+    // 2. 詳細画面: 「開始予定日 / 期日」「開始日 / 完了日」が表示される
+    mockMvc
+        .perform(get("/issues/10").session(session))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("開始予定日 / 期日")))
+        .andExpect(content().string(containsString("開始日 / 完了日")));
+
+    // 3. 単体作成・更新: actualStartDate / actualEndDate が IssueRequest へバインドされる
+    mockMvc
+        .perform(
+            post("/issues")
+                .with(csrf())
+                .session(session)
+                .param("projectId", "1")
+                .param("trackerId", "1")
+                .param("statusId", "2")
+                .param("priorityId", "2")
+                .param("subject", "作成テスト")
+                .param("startDate", "2026-12-01")
+                .param("dueDate", "2026-12-20")
+                .param("actualStartDate", "2026-12-02")
+                .param("actualEndDate", "2026-12-15"))
+        .andExpect(status().is3xxRedirection());
+
+    ArgumentCaptor<IssueRequest> createCaptor = ArgumentCaptor.forClass(IssueRequest.class);
+    verify(apiClient).createIssue(eq("ad-jwt-token"), createCaptor.capture());
+    assertThat(createCaptor.getValue().actualStartDate()).isEqualTo(LocalDate.of(2026, 12, 2));
+    assertThat(createCaptor.getValue().actualEndDate()).isEqualTo(LocalDate.of(2026, 12, 15));
+
+    mockMvc
+        .perform(
+            post("/issues/10")
+                .with(csrf())
+                .session(session)
+                .param("projectId", "1")
+                .param("trackerId", "1")
+                .param("statusId", "2")
+                .param("priorityId", "2")
+                .param("subject", "更新テスト")
+                .param("actualStartDate", "2026-12-03")
+                .param("actualEndDate", "2026-12-16"))
+        .andExpect(status().is3xxRedirection());
+
+    ArgumentCaptor<IssueRequest> updateCaptor = ArgumentCaptor.forClass(IssueRequest.class);
+    verify(apiClient).updateIssue(eq("ad-jwt-token"), eq(10L), updateCaptor.capture());
+    assertThat(updateCaptor.getValue().actualStartDate()).isEqualTo(LocalDate.of(2026, 12, 3));
+    assertThat(updateCaptor.getValue().actualEndDate()).isEqualTo(LocalDate.of(2026, 12, 16));
+
+    // 4. 一括編集: actualStartDate / clearActualEndDate が IssueBulkEditRequest へバインドされる
+    mockMvc
+        .perform(
+            post("/issues/bulk-edit")
+                .with(csrf())
+                .session(session)
+                .param("issueIds", "10")
+                .param("actualStartDate", "2026-12-04")
+                .param("clearActualEndDate", "true"))
+        .andExpect(status().is3xxRedirection());
+
+    ArgumentCaptor<IssueBulkEditRequest> bulkCaptor =
+        ArgumentCaptor.forClass(IssueBulkEditRequest.class);
+    verify(apiClient).bulkEditIssues(eq("ad-jwt-token"), bulkCaptor.capture());
+    assertThat(bulkCaptor.getValue().actualStartDate()).isEqualTo(LocalDate.of(2026, 12, 4));
+    assertThat(bulkCaptor.getValue().clearActualStartDate()).isFalse();
+    assertThat(bulkCaptor.getValue().actualEndDate()).isNull();
+    assertThat(bulkCaptor.getValue().clearActualEndDate()).isTrue();
   }
 }

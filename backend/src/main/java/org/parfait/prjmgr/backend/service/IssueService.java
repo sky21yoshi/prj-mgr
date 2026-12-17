@@ -74,6 +74,7 @@ public class IssueService {
   private final AuthorizationService authorizationService;
   private final IssueRollupService issueRollupService;
   private final IssueJournalFormatterService issueJournalFormatterService;
+  private final IssueActualDateService issueActualDateService;
 
   public IssueService(
       IssueRepository issueRepository,
@@ -89,7 +90,8 @@ public class IssueService {
       IssueWatcherRepository issueWatcherRepository,
       AuthorizationService authorizationService,
       IssueRollupService issueRollupService,
-      IssueJournalFormatterService issueJournalFormatterService) {
+      IssueJournalFormatterService issueJournalFormatterService,
+      IssueActualDateService issueActualDateService) {
     this.issueRepository = issueRepository;
     this.projectRepository = projectRepository;
     this.trackerRepository = trackerRepository;
@@ -104,6 +106,7 @@ public class IssueService {
     this.authorizationService = authorizationService;
     this.issueRollupService = issueRollupService;
     this.issueJournalFormatterService = issueJournalFormatterService;
+    this.issueActualDateService = issueActualDateService;
   }
 
   /**
@@ -429,6 +432,20 @@ public class IssueService {
     Issue issue = new Issue();
     issue.setAuthor(author);
     applyIssueFields(issue, request);
+    IssueActualDateService.ResolvedActualDates resolvedDates =
+        issueActualDateService.resolveForStatusTransition(
+            null,
+            issue.getStatus().getName(),
+            request.actualStartDate(),
+            request.actualEndDate(),
+            request.actualEndDate() != null);
+    issue.setActualStartDate(resolvedDates.actualStartDate());
+    issue.setActualEndDate(resolvedDates.actualEndDate());
+    issueActualDateService.validateDateRanges(
+        issue.getStartDate(),
+        issue.getDueDate(),
+        issue.getActualStartDate(),
+        issue.getActualEndDate());
     Issue saved = issueRepository.saveAndFlush(issue);
     if (saved.getParent() != null) {
       issueRollupService.recalculateAncestors(saved.getParent().getId(), author);
@@ -487,6 +504,8 @@ public class IssueService {
     Long oldParentId = issue.getParent() != null ? issue.getParent().getId() : null;
     LocalDate oldStartDate = issue.getStartDate();
     LocalDate oldDueDate = issue.getDueDate();
+    LocalDate oldActualStartDate = issue.getActualStartDate();
+    LocalDate oldActualEndDate = issue.getActualEndDate();
     BigDecimal oldEstimatedHours = issue.getEstimatedHours();
     short oldDoneRatio = issue.getDoneRatio();
 
@@ -497,6 +516,23 @@ public class IssueService {
       issue.setEstimatedHours(oldEstimatedHours);
       issue.setDoneRatio(oldDoneRatio);
     }
+    boolean explicitlyProvidedEnd =
+        request.actualEndDate() != null
+            && !Objects.equals(request.actualEndDate(), oldActualEndDate);
+    IssueActualDateService.ResolvedActualDates resolvedDates =
+        issueActualDateService.resolveForStatusTransition(
+            oldStatus.getName(),
+            issue.getStatus().getName(),
+            request.actualStartDate(),
+            request.actualEndDate(),
+            explicitlyProvidedEnd);
+    issue.setActualStartDate(resolvedDates.actualStartDate());
+    issue.setActualEndDate(resolvedDates.actualEndDate());
+    issueActualDateService.validateDateRanges(
+        issue.getStartDate(),
+        issue.getDueDate(),
+        issue.getActualStartDate(),
+        issue.getActualEndDate());
     Issue saved = issueRepository.saveAndFlush(issue);
 
     // 更新前後の値を比較して変更があった項目のみ差分リストに追加する
@@ -529,6 +565,16 @@ public class IssueService {
         saved.getParent() != null ? saved.getParent().getId() : null);
     recordDiff(details, "startDate", formatDate(oldStartDate), formatDate(saved.getStartDate()));
     recordDiff(details, "dueDate", formatDate(oldDueDate), formatDate(saved.getDueDate()));
+    recordDiff(
+        details,
+        "actualStartDate",
+        formatDate(oldActualStartDate),
+        formatDate(saved.getActualStartDate()));
+    recordDiff(
+        details,
+        "actualEndDate",
+        formatDate(oldActualEndDate),
+        formatDate(saved.getActualEndDate()));
     recordDiff(
         details,
         "estimatedHours",

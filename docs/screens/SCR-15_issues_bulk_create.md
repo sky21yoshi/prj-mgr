@@ -45,7 +45,7 @@
 | 対象バージョン（共通） | `name="versionId"` / `id="b-version"` | select | 任意 | `""`（指定なし） | 対象プロジェクトに属するバージョン ID | 対象プロジェクトのバージョン一覧（`versions`）を展開 |
 | 親チケット番号（共通） | `name="parentId"` / `id="b-parent"` | number | 任意 | 空文字 | `min="1"`（既存チケット ID） | 入力時に 250ms デバウンスで `/issues/{id}/summary` を非同期取得し、直下の `#parent-summary-preview` へ概要表示 |
 | 担当者（共通） | `name="assignee"` / `id="b-assignee"` | select | 任意 | `""`（未割り当て） | `""` / `user:<id>` / `group:<id>` | 統合担当者セレクト（`optgroup` でユーザー／グループ分類）。Controller は後方互換で `assigneeId` / `assigneeGroupId` も受理 |
-| 開始日（共通） | `name="startDate"` / `id="b-start-date"` | date | 任意 | 空文字 | `YYYY-MM-DD` 形式（Controller で `LocalDate.parse` 検証） | 起票する全チケットに共通の開始日として適用 |
+| 開始予定日（共通） | `name="startDate"` / `id="b-start-date"` | date | 任意 | 空文字 | `YYYY-MM-DD` 形式（Controller で `LocalDate.parse` 検証） | 起票する全チケットに共通の開始予定日として適用 |
 | 親子セット作成フラグ | `name="createParentChildSet"` / `id="b-parent-child-set"` | checkbox | 任意 | 未チェック | `value="true"` | ON 時は 1 件目の有効明細を親チケット、2 件目以降をその子チケットとして作成（共通 `parentId` 併用時は 1 件目の親に `parentId` を設定） |
 | プレースホルダー変数名 | `name="varName"` | hidden（動的） | — | 抽出された変数名 | 正規表現 `/\{\{\s*([^\s{}]+)\s*\}\}/g` で明細の出現順に重複排除して抽出 | 変数が 1 つ以上ある場合のみ生成 |
 | プレースホルダー変数値 | `name="varValue"` | text または textarea（動的） | 任意 | 空文字 | 説明欄のみに出現する変数は `<textarea rows="3">`（`gridColumn = '1 / -1'`）、題名に出現する変数は `<input type="text">` | 未入力の変数はプレビュー上では `{{変数名}}` のまま表示し、サーバー送信時は空文字に置換 |

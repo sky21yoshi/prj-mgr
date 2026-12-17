@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+
 import org.parfait.prjmgr.backend.dto.IssueBulkEditRequest;
 import org.parfait.prjmgr.backend.dto.IssueBulkEditResponse;
 import org.parfait.prjmgr.backend.dto.IssueCsvImportRequest;
@@ -63,6 +64,7 @@ public class IssueBulkCsvService {
   private final IssueJournalRepository issueJournalRepository;
   private final AuthorizationService authorizationService;
   private final IssueRollupService issueRollupService;
+  private final IssueActualDateService issueActualDateService;
 
   /**
    * コンストラクタ。
@@ -78,6 +80,7 @@ public class IssueBulkCsvService {
    * @param issueJournalRepository 履歴リポジトリ
    * @param authorizationService 認可サービス
    * @param issueRollupService 親チケット自動集計サービス
+   * @param issueActualDateService 実績日付自動入力・検証サービス
    */
   public IssueBulkCsvService(
       IssueRepository issueRepository,
@@ -90,7 +93,8 @@ public class IssueBulkCsvService {
       UserGroupRepository userGroupRepository,
       IssueJournalRepository issueJournalRepository,
       AuthorizationService authorizationService,
-      IssueRollupService issueRollupService) {
+      IssueRollupService issueRollupService,
+      IssueActualDateService issueActualDateService) {
     this.issueRepository = issueRepository;
     this.projectRepository = projectRepository;
     this.trackerRepository = trackerRepository;
@@ -102,6 +106,7 @@ public class IssueBulkCsvService {
     this.issueJournalRepository = issueJournalRepository;
     this.authorizationService = authorizationService;
     this.issueRollupService = issueRollupService;
+    this.issueActualDateService = issueActualDateService;
   }
 
   /**
@@ -142,6 +147,10 @@ public class IssueBulkCsvService {
             || request.clearStartDate()
             || request.dueDate() != null
             || request.clearDueDate()
+            || request.actualStartDate() != null
+            || request.clearActualStartDate()
+            || request.actualEndDate() != null
+            || request.clearActualEndDate()
             || request.estimatedHours() != null
             || request.clearEstimatedHours()
             || request.doneRatio() != null;
@@ -163,10 +172,16 @@ public class IssueBulkCsvService {
       errors.add("対象バージョン: 値の指定とクリアは同時に指定できません");
     }
     if (request.clearStartDate() && request.startDate() != null) {
-      errors.add("開始日: 値の指定とクリアは同時に指定できません");
+      errors.add("開始予定日: 値の指定とクリアは同時に指定できません");
     }
     if (request.clearDueDate() && request.dueDate() != null) {
       errors.add("期日: 値の指定とクリアは同時に指定できません");
+    }
+    if (request.clearActualStartDate() && request.actualStartDate() != null) {
+      errors.add("開始日: 値の指定とクリアは同時に指定できません");
+    }
+    if (request.clearActualEndDate() && request.actualEndDate() != null) {
+      errors.add("完了日: 値の指定とクリアは同時に指定できません");
     }
     if (request.clearEstimatedHours() && request.estimatedHours() != null) {
       errors.add("予定工数: 値の指定とクリアは同時に指定できません");
@@ -249,10 +264,44 @@ public class IssueBulkCsvService {
         errors.add(
             "チケット #"
                 + id
-                + " [開始日/期日]: 開始日("
+                + " [開始予定日/期日]: 開始予定日("
                 + effectiveStart
                 + ")が期日("
                 + effectiveDue
+                + ")より後になっています");
+      }
+      boolean hasChildren = issueRollupService.hasChildren(issue.getId());
+      IssueStatus effectiveStatus =
+          (newStatus != null && !hasChildren) ? newStatus : issue.getStatus();
+      LocalDate candidateActualStart =
+          request.clearActualStartDate()
+              ? null
+              : (request.actualStartDate() != null
+                  ? request.actualStartDate()
+                  : issue.getActualStartDate());
+      LocalDate candidateActualEnd =
+          request.clearActualEndDate()
+              ? null
+              : (request.actualEndDate() != null
+                  ? request.actualEndDate()
+                  : issue.getActualEndDate());
+      IssueActualDateService.ResolvedActualDates resolvedActual =
+          issueActualDateService.resolveForStatusTransition(
+              issue.getStatus().getName(),
+              effectiveStatus.getName(),
+              candidateActualStart,
+              candidateActualEnd,
+              request.actualEndDate() != null);
+      if (resolvedActual.actualStartDate() != null
+          && resolvedActual.actualEndDate() != null
+          && resolvedActual.actualStartDate().isAfter(resolvedActual.actualEndDate())) {
+        errors.add(
+            "チケット #"
+                + id
+                + " [開始日/完了日]: 開始日("
+                + resolvedActual.actualStartDate()
+                + ")が完了日("
+                + resolvedActual.actualEndDate()
                 + ")より後になっています");
       }
       targets.add(issue);
@@ -280,8 +329,13 @@ public class IssueBulkCsvService {
       }
       if (newStatus != null && !hasChildren) {
         Long oldVal = issue.getStatus().getId();
+        String oldStatusName = issue.getStatus().getName();
         issue.setStatus(newStatus);
         recordDiff(details, "statusId", oldVal, newStatus.getId());
+        applyBulkActualDates(issue, request, oldStatusName, newStatus.getName(), details);
+      } else {
+        applyBulkActualDates(
+            issue, request, issue.getStatus().getName(), issue.getStatus().getName(), details);
       }
       if (newPriority != null) {
         Long oldVal = issue.getPriority().getId();
@@ -766,7 +820,7 @@ public class IssueBulkCsvService {
         }
       }
 
-      // 開始日（任意）
+      // 開始予定日（任意）
       LocalDate startDate = existingIssue != null ? existingIssue.getStartDate() : null;
       boolean dateError = false;
       if (!isUpdate || presentColumns.contains("startDate")) {
@@ -776,7 +830,7 @@ public class IssueBulkCsvService {
           try {
             startDate = LocalDate.parse(row.startDate().trim());
           } catch (DateTimeParseException ex) {
-            errors.add(prefix + " [開始日]: YYYY-MM-DD 形式で指定してください (" + row.startDate() + ")");
+            errors.add(prefix + " [開始予定日]: YYYY-MM-DD 形式で指定してください (" + row.startDate() + ")");
             dateError = true;
           }
         }
@@ -797,7 +851,70 @@ public class IssueBulkCsvService {
         }
       }
       if (!dateError && startDate != null && dueDate != null && startDate.isAfter(dueDate)) {
-        errors.add(prefix + " [開始日/期日]: 開始日(" + startDate + ")が期日(" + dueDate + ")より後になっています");
+        errors.add(prefix + " [開始予定日/期日]: 開始予定日(" + startDate + ")が期日(" + dueDate + ")より後になっています");
+      }
+
+      // 開始日（実績・任意）
+      LocalDate actualStartDate = existingIssue != null ? existingIssue.getActualStartDate() : null;
+      boolean actualDateError = false;
+      if (!isUpdate || presentColumns.contains("actualStartDate")) {
+        if (isBlank(row.actualStartDate())) {
+          actualStartDate = null;
+        } else {
+          try {
+            actualStartDate = LocalDate.parse(row.actualStartDate().trim());
+          } catch (DateTimeParseException ex) {
+            errors.add(prefix + " [開始日]: YYYY-MM-DD 形式で指定してください (" + row.actualStartDate() + ")");
+            actualDateError = true;
+          }
+        }
+      }
+
+      // 完了日（実績・任意）
+      LocalDate actualEndDate = existingIssue != null ? existingIssue.getActualEndDate() : null;
+      boolean explicitlyProvidedActualEnd = false;
+      if (!isUpdate || presentColumns.contains("actualEndDate")) {
+        if (isBlank(row.actualEndDate())) {
+          actualEndDate = null;
+        } else {
+          try {
+            actualEndDate = LocalDate.parse(row.actualEndDate().trim());
+            explicitlyProvidedActualEnd = true;
+          } catch (DateTimeParseException ex) {
+            errors.add(prefix + " [完了日]: YYYY-MM-DD 形式で指定してください (" + row.actualEndDate() + ")");
+            actualDateError = true;
+          }
+        }
+      }
+      if (!actualDateError) {
+        String oldStatusName = existingIssue != null ? existingIssue.getStatus().getName() : null;
+        IssueStatus effectiveCsvStatus =
+            (isUpdate
+                    && existingIssue != null
+                    && issueRollupService.hasChildren(existingIssue.getId()))
+                ? existingIssue.getStatus()
+                : status;
+        String newStatusName = effectiveCsvStatus != null ? effectiveCsvStatus.getName() : null;
+        IssueActualDateService.ResolvedActualDates resolvedActual =
+            issueActualDateService.resolveForStatusTransition(
+                oldStatusName,
+                newStatusName,
+                actualStartDate,
+                actualEndDate,
+                explicitlyProvidedActualEnd);
+        actualStartDate = resolvedActual.actualStartDate();
+        actualEndDate = resolvedActual.actualEndDate();
+        if (actualStartDate != null
+            && actualEndDate != null
+            && actualStartDate.isAfter(actualEndDate)) {
+          errors.add(
+              prefix
+                  + " [開始日/完了日]: 開始日("
+                  + actualStartDate
+                  + ")が完了日("
+                  + actualEndDate
+                  + ")より後になっています");
+        }
       }
 
       // 予定工数（任意）
@@ -857,6 +974,8 @@ public class IssueBulkCsvService {
               parent,
               startDate,
               dueDate,
+              actualStartDate,
+              actualEndDate,
               estimatedHours,
               doneRatio));
     }
@@ -915,6 +1034,16 @@ public class IssueBulkCsvService {
             formatDate(planned.startDate()));
         recordDiff(
             details, "dueDate", formatDate(issue.getDueDate()), formatDate(planned.dueDate()));
+        recordDiff(
+            details,
+            "actualStartDate",
+            formatDate(issue.getActualStartDate()),
+            formatDate(planned.actualStartDate()));
+        recordDiff(
+            details,
+            "actualEndDate",
+            formatDate(issue.getActualEndDate()),
+            formatDate(planned.actualEndDate()));
         if (!hasChildren) {
           recordDiff(
               details,
@@ -990,6 +1119,8 @@ public class IssueBulkCsvService {
     issue.setParent(planned.parent());
     issue.setStartDate(planned.startDate());
     issue.setDueDate(planned.dueDate());
+    issue.setActualStartDate(planned.actualStartDate());
+    issue.setActualEndDate(planned.actualEndDate());
     if (!preserveRollup) {
       issue.setEstimatedHours(planned.estimatedHours());
       issue.setDoneRatio(planned.doneRatio());
@@ -1036,8 +1167,44 @@ public class IssueBulkCsvService {
       Issue parent,
       LocalDate startDate,
       LocalDate dueDate,
+      LocalDate actualStartDate,
+      LocalDate actualEndDate,
       BigDecimal estimatedHours,
       short doneRatio) {}
+
+  private void applyBulkActualDates(
+      Issue issue,
+      IssueBulkEditRequest request,
+      String oldStatusName,
+      String newStatusName,
+      List<Map<String, Object>> details) {
+    LocalDate oldActualStart = issue.getActualStartDate();
+    LocalDate oldActualEnd = issue.getActualEndDate();
+    LocalDate candidateStart =
+        request.clearActualStartDate()
+            ? null
+            : (request.actualStartDate() != null ? request.actualStartDate() : oldActualStart);
+    LocalDate candidateEnd =
+        request.clearActualEndDate()
+            ? null
+            : (request.actualEndDate() != null ? request.actualEndDate() : oldActualEnd);
+    IssueActualDateService.ResolvedActualDates resolved =
+        issueActualDateService.resolveForStatusTransition(
+            oldStatusName,
+            newStatusName,
+            candidateStart,
+            candidateEnd,
+            request.actualEndDate() != null);
+    issue.setActualStartDate(resolved.actualStartDate());
+    issue.setActualEndDate(resolved.actualEndDate());
+    recordDiff(
+        details,
+        "actualStartDate",
+        formatDate(oldActualStart),
+        formatDate(resolved.actualStartDate()));
+    recordDiff(
+        details, "actualEndDate", formatDate(oldActualEnd), formatDate(resolved.actualEndDate()));
+  }
 
   /**
    * 変更前後の値を比較し、差異がある場合に履歴詳細リストへ追加します。

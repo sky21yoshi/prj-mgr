@@ -216,8 +216,10 @@ erDiagram
 | `author_id` | `BIGINT` | NO | - | FK → `users(id)` | 作成者ID |
 | `assignee_id` | `BIGINT` | YES | - | FK → `users(id)` (`ON DELETE SET NULL`) | 担当者ID |
 | `assignee_group_id` | `BIGINT` | YES | - | FK → `user_groups(id)` (`ON DELETE SET NULL`) | 担当グループID |
-| `start_date` | `DATE` | YES | - | - | 開始日 |
+| `start_date` | `DATE` | YES | - | - | 開始予定日（旧「開始日」） |
 | `due_date` | `DATE` | YES | - | - | 期日 |
+| `actual_start_date` | `DATE` | YES | - | - | 開始日（実績。既存環境向けマイグレーション: `DDL/05_add_issue_actual_dates.sql`） |
+| `actual_end_date` | `DATE` | YES | - | - | 完了日（実績。既存環境向けマイグレーション: `DDL/05_add_issue_actual_dates.sql`） |
 | `estimated_hours` | `NUMERIC(8, 2)` | YES | - | - | 予定工数（時間） |
 | `done_ratio` | `SMALLINT` | NO | `0` | CHECK (`0` 〜 `100`) | 進捗率（%） |
 | `created_at` | `TIMESTAMPTZ` | NO | `CURRENT_TIMESTAMP` | - | 作成日時 |

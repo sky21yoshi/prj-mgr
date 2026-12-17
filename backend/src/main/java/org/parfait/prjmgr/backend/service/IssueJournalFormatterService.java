@@ -277,8 +277,10 @@ public class IssueJournalFormatterService {
       case "assigneeGroupId" -> "担当グループ";
       case "versionId" -> "対象バージョン";
       case "parentId" -> "親チケット";
-      case "startDate" -> "開始日";
+      case "startDate" -> "開始予定日";
       case "dueDate" -> "期日";
+      case "actualStartDate" -> "開始日";
+      case "actualEndDate" -> "完了日";
       case "estimatedHours" -> "予定工数";
       case "doneRatio" -> "進捗率";
       default -> field;

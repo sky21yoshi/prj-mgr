@@ -95,7 +95,8 @@
         </div>
       </div>
 
-      <table th:if="${issuePage.content != null && !issuePage.content.isEmpty()}">
+      <div style="overflow-x:auto;" th:if="${issuePage.content != null && !issuePage.content.isEmpty()}">
+      <table>
         <thead>
           <tr>
             <th style="width:2.25rem; text-align:center;">
@@ -108,7 +109,10 @@
             <th>優先度</th>
             <th>題名</th>
             <th>担当者</th>
+            <th>開始予定日</th>
             <th>期日</th>
+            <th>開始日</th>
+            <th>完了日</th>
             <th>進捗</th>
           </tr>
         </thead>
@@ -139,11 +143,15 @@
               <span class="badge" th:if="${i.assigneeName == null && i.assigneeGroupName != null}" th:text="'グループ: ' + ${i.assigneeGroupName}">Group</span>
               <span th:if="${i.assigneeName == null && i.assigneeGroupName == null}">-</span>
             </td>
+            <td th:text="${i.startDate != null} ? ${i.startDate} : '-'">-</td>
             <td th:text="${i.dueDate != null} ? ${i.dueDate} : '-'">-</td>
+            <td th:text="${i.actualStartDate != null} ? ${i.actualStartDate} : '-'">-</td>
+            <td th:text="${i.actualEndDate != null} ? ${i.actualEndDate} : '-'">-</td>
             <td th:text="${i.doneRatio} + '%'">0%</td>
           </tr>
         </tbody>
       </table>
+      </div>
 
       <div class="pagination" th:if="${issuePage.totalPages > 1}">
         <a class="btn btn-sm"

@@ -116,7 +116,7 @@
             </select>
           </div>
           <div class="form-group">
-            <label for="startDate">開始日</label>
+            <label for="startDate">開始予定日</label>
             <input id="startDate" name="startDate" type="date" class="form-control"
                    th:value="${issue != null && issue.startDate != null} ? ${issue.startDate} : ''">
           </div>
@@ -124,6 +124,16 @@
             <label for="dueDate">期日</label>
             <input id="dueDate" name="dueDate" type="date" class="form-control"
                    th:value="${issue != null && issue.dueDate != null} ? ${issue.dueDate} : ''">
+          </div>
+          <div class="form-group">
+            <label for="actualStartDate">開始日</label>
+            <input id="actualStartDate" name="actualStartDate" type="date" class="form-control"
+                   th:value="${issue != null && issue.actualStartDate != null} ? ${issue.actualStartDate} : ''">
+          </div>
+          <div class="form-group">
+            <label for="actualEndDate">完了日</label>
+            <input id="actualEndDate" name="actualEndDate" type="date" class="form-control"
+                   th:value="${issue != null && issue.actualEndDate != null} ? ${issue.actualEndDate} : ''">
           </div>
           <div class="form-group">
             <label for="estimatedHours">予定工数（時間）</label>
@@ -259,6 +269,7 @@
       };
       setVal('trackerId', firstItem.trackerId);
       setVal('statusId', firstItem.statusId);
+      applyStatusAutoDates();
       setVal('priorityId', firstItem.priorityId);
       setVal('subject', firstItem.subject || '');
       setVal('description', firstItem.description || '');
@@ -314,7 +325,61 @@
       }
     }
 
+    function getTodayJstIso() {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Tokyo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).formatToParts(new Date());
+      const map = {};
+      parts.forEach(p => { map[p.type] = p.value; });
+      return map.year + '-' + map.month + '-' + map.day;
+    }
+
+    let previousStatusName = '';
+    function getSelectedStatusName() {
+      const statusEl = document.getElementById('statusId');
+      if (!statusEl || statusEl.selectedIndex < 0) return '';
+      const opt = statusEl.options[statusEl.selectedIndex];
+      return opt ? (opt.textContent || '').trim() : '';
+    }
+
+    function applyStatusAutoDates() {
+      const statusName = getSelectedStatusName();
+      if (!statusName) return;
+      const today = getTodayJstIso();
+      const actualStartEl = document.getElementById('actualStartDate');
+      const actualEndEl = document.getElementById('actualEndDate');
+
+      if (actualStartEl) {
+        const curStart = (actualStartEl.value || '').trim();
+        const isFutureStart = curStart && curStart > today;
+        if (isFutureStart) {
+          actualStartEl.value = '';
+        }
+        if (statusName !== '新規' && statusName !== '却下' && !(actualStartEl.value || '').trim()) {
+          actualStartEl.value = today;
+        }
+      }
+      if (actualEndEl) {
+        const curEnd = (actualEndEl.value || '').trim();
+        if (curEnd && curEnd > today) {
+          actualEndEl.value = '';
+        }
+        if (statusName === '完了' && previousStatusName !== '完了') {
+          actualEndEl.value = today;
+        }
+      }
+      previousStatusName = statusName;
+    }
+
     (function () {
+      const statusEl = document.getElementById('statusId');
+      if (statusEl) {
+        previousStatusName = getSelectedStatusName();
+        statusEl.addEventListener('change', applyStatusAutoDates);
+      }
       const issueForm = document.getElementById('issueForm');
       if (issueForm) {
         issueForm.addEventListener('submit', function () {

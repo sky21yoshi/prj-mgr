@@ -26,8 +26,58 @@ public record IssueBulkEditRequest(
     boolean clearStartDate,
     LocalDate dueDate,
     boolean clearDueDate,
+    LocalDate actualStartDate,
+    boolean clearActualStartDate,
+    LocalDate actualEndDate,
+    boolean clearActualEndDate,
     @DecimalMin(value = "0.0", message = "予定工数は0以上で指定してください") BigDecimal estimatedHours,
     boolean clearEstimatedHours,
     @Min(value = 0, message = "進捗率は0以上で指定してください") @Max(value = 100, message = "進捗率は100以下で指定してください")
         Short doneRatio,
-    String notes) {}
+    String notes) {
+
+  /** 既存呼び出し元・テスト互換のための 18 引数コンストラクタ（実績開始日・完了日なし）。 */
+  public IssueBulkEditRequest(
+      List<Long> issueIds,
+      Long trackerId,
+      Long statusId,
+      Long priorityId,
+      Long assigneeId,
+      boolean clearAssignee,
+      Long assigneeGroupId,
+      boolean clearAssigneeGroup,
+      Long versionId,
+      boolean clearVersion,
+      LocalDate startDate,
+      boolean clearStartDate,
+      LocalDate dueDate,
+      boolean clearDueDate,
+      BigDecimal estimatedHours,
+      boolean clearEstimatedHours,
+      Short doneRatio,
+      String notes) {
+    this(
+        issueIds,
+        trackerId,
+        statusId,
+        priorityId,
+        assigneeId,
+        clearAssignee,
+        assigneeGroupId,
+        clearAssigneeGroup,
+        versionId,
+        clearVersion,
+        startDate,
+        clearStartDate,
+        dueDate,
+        clearDueDate,
+        null,
+        false,
+        null,
+        false,
+        estimatedHours,
+        clearEstimatedHours,
+        doneRatio,
+        notes);
+  }
+}

@@ -48,10 +48,14 @@
 | 対象バージョン | `name="versionValue"` / `id="be-version"` | select | 任意 | `""`（（変更しない）） | `""` / `__CLEAR__` / 対象プロジェクト内のバージョン ID | 選択チケットが単一プロジェクト（`singleProject == true`）の場合のみ活性。複数プロジェクト混在時は `disabled` となり注記を表示 |
 | 予定工数（時間） | `name="estimatedHours"` / `id="be-estimated-hours"` | number | 任意 | 空文字 | `step="0.25"`, `min="0"`（0 以上の数値） | **子チケットを持つ親チケットに対しては変更・クリアを自動スキップ（保護）** |
 | 予定工数をクリア | `name="clearEstimatedHours"` | checkbox | 任意 | 未チェック | `value="true"`（チェック時は `estimatedHours` を `null` 送信してクリア） | チェック時は値入力よりクリアが優先される（Controller 側で `clearEstimatedHours ? null : estimatedHours` に正規化） |
-| 開始日 | `name="startDate"` / `id="be-start-date"` | date | 任意 | 空文字 | `YYYY-MM-DD` 形式。各チケットの有効な期日（更新後または既存値）以前であること | 整合性違反が 1 件でもあれば全件エラー |
-| 開始日をクリア | `name="clearStartDate"` | checkbox | 任意 | 未チェック | `value="true"`（チェック時は `startDate` を `null` 送信してクリア） | チェック時は値入力よりクリアが優先される |
-| 期日 | `name="dueDate"` / `id="be-due-date"` | date | 任意 | 空文字 | `YYYY-MM-DD` 形式。各チケットの有効な開始日（更新後または既存値）以降であること | 整合性違反が 1 件でもあれば全件エラー |
+| 開始予定日 | `name="startDate"` / `id="be-start-date"` | date | 任意 | 空文字 | `YYYY-MM-DD` 形式。各チケットの有効な期日（更新後または既存値）以前であること | 整合性違反が 1 件でもあれば全件エラー |
+| 開始予定日をクリア | `name="clearStartDate"` | checkbox | 任意 | 未チェック | `value="true"`（チェック時は `startDate` を `null` 送信してクリア） | チェック時は値入力よりクリアが優先される |
+| 期日 | `name="dueDate"` / `id="be-due-date"` | date | 任意 | 空文字 | `YYYY-MM-DD` 形式。各チケットの有効な開始予定日（更新後または既存値）以降であること | 整合性違反が 1 件でもあれば全件エラー |
 | 期日をクリア | `name="clearDueDate"` | checkbox | 任意 | 未チェック | `value="true"`（チェック時は `dueDate` を `null` 送信してクリア） | チェック時は値入力よりクリアが優先される |
+| 開始日 | `name="actualStartDate"` / `id="be-actual-start-date"` | date | 任意 | 空文字 | `YYYY-MM-DD` 形式。各チケットの有効な完了日以前であること（未来日は未入力扱い） | ステータス変更時は自動入力ルール（新規・却下以外で未設定なら当日）が連動適用される |
+| 開始日をクリア | `name="clearActualStartDate"` | checkbox | 任意 | 未チェック | `value="true"`（チェック時は `actualStartDate` を `null` 送信してクリア） | 自動入力条件を満たすステータス変更時は当日補完が優先される |
+| 完了日 | `name="actualEndDate"` / `id="be-actual-end-date"` | date | 任意 | 空文字 | `YYYY-MM-DD` 形式。各チケットの有効な開始日以降であること（未来日は未入力扱い） | ステータス「完了」への遷移時は当日自動入力／再完了時上書きが連動適用される |
+| 完了日をクリア | `name="clearActualEndDate"` | checkbox | 任意 | 未チェック | `value="true"`（チェック時は `actualEndDate` を `null` 送信してクリア） | ステータス「完了」遷移時は当日補完が優先される |
 | 更新コメント | `name="notes"` / `id="be-notes"` | textarea | 任意 | 空文字 | `rows="3"` | 全対象チケットの更新履歴に記録。全属性が「変更しない」でもコメントのみ入力されていれば更新実行可能 |
 
 ---

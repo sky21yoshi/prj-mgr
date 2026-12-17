@@ -17,6 +17,7 @@
 
 - `DDL/01_create_tables.sql`: `issues` テーブル定義の `due_date DATE,` の直後に `actual_start_date DATE,` および `actual_end_date DATE,` を追加。
 - `DDL/05_add_issue_actual_dates.sql`（新規作成）:
+
   ```sql
   ALTER TABLE issues ADD COLUMN IF NOT EXISTS actual_start_date DATE;
   ALTER TABLE issues ADD COLUMN IF NOT EXISTS actual_end_date DATE;
@@ -25,9 +26,10 @@
 ## 2. バリデーションルール
 
 1. **日付形式**: 4 項目すべて ISO-8601 日付形式（`YYYY-MM-DD`）または未設定（`null`）。
-2. **予定日付の前後関係**: `startDate != null && dueDate != null` の場合、`startDate <= dueDate` を満たすこと（違反時はエラー）。
-3. **実績日付の前後関係**: `actualStartDate != null && actualEndDate != null` の場合、`actualStartDate <= actualEndDate` を満たすこと（違反時はエラー）。
-4. **予定と実績の関係**: `startDate` と `actualStartDate`、`dueDate` と `actualEndDate` の間には前後制約を設けない。
+2. **実績日付の未来日正規化**: `actualStartDate > today` または `actualEndDate > today`（`today = LocalDate.now(ZoneId.of("Asia/Tokyo"))`）が指定・保持されている場合は、入力ミスとして未入力（`null`）と同等に正規化してから自動入力ルールを適用する（自動入力条件を満たせば `today` が設定され、満たさなければ `null` となる）。
+3. **予定日付の前後関係**: `startDate != null && dueDate != null` の場合、`startDate <= dueDate` を満たすこと（違反時はエラー）。
+4. **実績日付の前後関係**: `actualStartDate != null && actualEndDate != null` の場合、`actualStartDate <= actualEndDate` を満たすこと（違反時はエラー）。
+5. **予定と実績の関係**: `startDate` と `actualStartDate`、`dueDate` と `actualEndDate` の間には前後制約を設けない。
 
 ## 3. ステータス遷移と自動入力ステートマシン
 

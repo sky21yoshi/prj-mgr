@@ -334,7 +334,7 @@ public class IssueController {
       return "redirect:/issues/bulk-new";
     }
     try {
-      LocalDate parsedStartDate = parseOptionalDate(startDate, "開始日");
+      LocalDate parsedStartDate = parseOptionalDate(startDate, "開始予定日");
       ParsedAssignee commonAssignee = resolveFormAssignee(assignee, assigneeId, assigneeGroupId);
       Map<String, String> variables = extractVariables(httpRequest);
       List<BulkIssueItemOverride> itemOverrides = extractItemOverrides(httpRequest);
@@ -530,8 +530,10 @@ public class IssueController {
    * @param description 説明（任意）
    * @param assigneeId 担当者ユーザー ID（任意）
    * @param assigneeGroupId 担当グループ ID（任意）
-   * @param startDate 開始日（任意）
+   * @param startDate 開始予定日（任意）
    * @param dueDate 期日（任意）
+   * @param actualStartDate 開始日（実績・任意）
+   * @param actualEndDate 完了日（実績・任意）
    * @param estimatedHours 予定工数（任意）
    * @param doneRatio 進捗率（既定値: 0）
    * @param session HTTP セッション
@@ -555,6 +557,10 @@ public class IssueController {
           LocalDate startDate,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
           LocalDate dueDate,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate actualStartDate,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate actualEndDate,
       @RequestParam(required = false) BigDecimal estimatedHours,
       @RequestParam(defaultValue = "0") Short doneRatio,
       HttpSession session,
@@ -578,6 +584,8 @@ public class IssueController {
                   resolved.groupId(),
                   startDate,
                   dueDate,
+                  actualStartDate,
+                  actualEndDate,
                   estimatedHours,
                   doneRatio,
                   null));
@@ -684,8 +692,10 @@ public class IssueController {
    * @param description 説明（任意）
    * @param assigneeId 担当者ユーザー ID（任意）
    * @param assigneeGroupId 担当グループ ID（任意）
-   * @param startDate 開始日（任意）
+   * @param startDate 開始予定日（任意）
    * @param dueDate 期日（任意）
+   * @param actualStartDate 開始日（実績・任意）
+   * @param actualEndDate 完了日（実績・任意）
    * @param estimatedHours 予定工数（任意）
    * @param doneRatio 進捗率（既定値: 0）
    * @param notes 更新時コメント（任意）
@@ -711,6 +721,10 @@ public class IssueController {
           LocalDate startDate,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
           LocalDate dueDate,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate actualStartDate,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate actualEndDate,
       @RequestParam(required = false) BigDecimal estimatedHours,
       @RequestParam(defaultValue = "0") Short doneRatio,
       @RequestParam(required = false) String notes,
@@ -735,6 +749,8 @@ public class IssueController {
               resolved.groupId(),
               startDate,
               dueDate,
+              actualStartDate,
+              actualEndDate,
               estimatedHours,
               doneRatio,
               notes));
@@ -922,10 +938,14 @@ public class IssueController {
    * @param assigneeValue 担当者指定（空＝変更しない、"__CLEAR__"＝クリア、数値＝ユーザー ID）
    * @param assigneeGroupValue 担当グループ指定（空＝変更しない、"__CLEAR__"＝クリア、数値＝グループ ID）
    * @param versionValue 対象バージョン指定（空＝変更しない、"__CLEAR__"＝クリア、数値＝バージョン ID）
-   * @param startDate 開始日（任意）
-   * @param clearStartDate 開始日クリアフラグ
+   * @param startDate 開始予定日（任意）
+   * @param clearStartDate 開始予定日クリアフラグ
    * @param dueDate 期日（任意）
    * @param clearDueDate 期日クリアフラグ
+   * @param actualStartDate 開始日（実績・任意）
+   * @param clearActualStartDate 開始日クリアフラグ
+   * @param actualEndDate 完了日（実績・任意）
+   * @param clearActualEndDate 完了日クリアフラグ
    * @param estimatedHours 予定工数（任意）
    * @param clearEstimatedHours 予定工数クリアフラグ
    * @param doneRatio 進捗率（任意）
@@ -951,6 +971,12 @@ public class IssueController {
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
           LocalDate dueDate,
       @RequestParam(defaultValue = "false") boolean clearDueDate,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate actualStartDate,
+      @RequestParam(defaultValue = "false") boolean clearActualStartDate,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate actualEndDate,
+      @RequestParam(defaultValue = "false") boolean clearActualEndDate,
       @RequestParam(required = false) BigDecimal estimatedHours,
       @RequestParam(defaultValue = "false") boolean clearEstimatedHours,
       @RequestParam(required = false) Short doneRatio,
@@ -1011,6 +1037,10 @@ public class IssueController {
             clearStartDate,
             clearDueDate ? null : dueDate,
             clearDueDate,
+            clearActualStartDate ? null : actualStartDate,
+            clearActualStartDate,
+            clearActualEndDate ? null : actualEndDate,
+            clearActualEndDate,
             clearEstimatedHours ? null : estimatedHours,
             clearEstimatedHours,
             doneRatio,

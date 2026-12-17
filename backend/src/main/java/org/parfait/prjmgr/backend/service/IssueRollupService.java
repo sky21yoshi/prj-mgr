@@ -36,14 +36,17 @@ public class IssueRollupService {
   private final IssueRepository issueRepository;
   private final IssueStatusRepository issueStatusRepository;
   private final IssueJournalRepository issueJournalRepository;
+  private final IssueActualDateService issueActualDateService;
 
   public IssueRollupService(
       IssueRepository issueRepository,
       IssueStatusRepository issueStatusRepository,
-      IssueJournalRepository issueJournalRepository) {
+      IssueJournalRepository issueJournalRepository,
+      IssueActualDateService issueActualDateService) {
     this.issueRepository = issueRepository;
     this.issueStatusRepository = issueStatusRepository;
     this.issueJournalRepository = issueJournalRepository;
+    this.issueActualDateService = issueActualDateService;
   }
 
   /**
@@ -149,21 +152,37 @@ public class IssueRollupService {
     IssueStatus newStatus =
         issueStatusRepository.findByName(targetStatusName).orElse(parent.getStatus());
 
+    String oldStatusName = parent.getStatus().getName();
     Long oldStatusId = parent.getStatus().getId();
     BigDecimal oldEstimatedHours = parent.getEstimatedHours();
     short oldDoneRatio = parent.getDoneRatio();
+    java.time.LocalDate oldActualStartDate = parent.getActualStartDate();
+    java.time.LocalDate oldActualEndDate = parent.getActualEndDate();
+
+    IssueActualDateService.ResolvedActualDates resolvedDates =
+        issueActualDateService.resolveForStatusTransition(
+            oldStatusName, newStatus.getName(), oldActualStartDate, oldActualEndDate, false);
 
     boolean statusChanged = !Objects.equals(oldStatusId, newStatus.getId());
     boolean hoursChanged = !sameBigDecimal(oldEstimatedHours, newEstimatedHours);
     boolean doneRatioChanged = oldDoneRatio != newDoneRatio;
+    boolean actualStartChanged =
+        !Objects.equals(oldActualStartDate, resolvedDates.actualStartDate());
+    boolean actualEndChanged = !Objects.equals(oldActualEndDate, resolvedDates.actualEndDate());
 
-    if (!statusChanged && !hoursChanged && !doneRatioChanged) {
+    if (!statusChanged
+        && !hoursChanged
+        && !doneRatioChanged
+        && !actualStartChanged
+        && !actualEndChanged) {
       return;
     }
 
     parent.setStatus(newStatus);
     parent.setEstimatedHours(newEstimatedHours);
     parent.setDoneRatio(newDoneRatio);
+    parent.setActualStartDate(resolvedDates.actualStartDate());
+    parent.setActualEndDate(resolvedDates.actualEndDate());
     Issue savedParent = issueRepository.saveAndFlush(parent);
 
     List<Map<String, Object>> details = new ArrayList<>();
@@ -175,6 +194,24 @@ public class IssueRollupService {
     }
     if (doneRatioChanged) {
       details.add(diffEntry("doneRatio", oldDoneRatio, savedParent.getDoneRatio()));
+    }
+    if (actualStartChanged) {
+      details.add(
+          diffEntry(
+              "actualStartDate",
+              oldActualStartDate != null ? oldActualStartDate.toString() : "",
+              savedParent.getActualStartDate() != null
+                  ? savedParent.getActualStartDate().toString()
+                  : ""));
+    }
+    if (actualEndChanged) {
+      details.add(
+          diffEntry(
+              "actualEndDate",
+              oldActualEndDate != null ? oldActualEndDate.toString() : "",
+              savedParent.getActualEndDate() != null
+                  ? savedParent.getActualEndDate().toString()
+                  : ""));
     }
 
     if (operator != null && !details.isEmpty()) {

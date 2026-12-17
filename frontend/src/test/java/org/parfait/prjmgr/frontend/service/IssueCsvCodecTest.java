@@ -36,6 +36,8 @@ class IssueCsvCodecTest {
             5L,
             LocalDate.of(2026, 12, 1),
             LocalDate.of(2026, 12, 15),
+            LocalDate.of(2026, 12, 2),
+            LocalDate.of(2026, 12, 14),
             new BigDecimal("4.50"),
             (short) 50,
             "admin",
@@ -52,7 +54,7 @@ class IssueCsvCodecTest {
     String csvText = new String(bytes, 3, bytes.length - 3, StandardCharsets.UTF_8);
     assertThat(csvText)
         .startsWith(
-            "ID,プロジェクト,トラッカー,ステータス,優先度,題名,説明,担当者,担当グループ,対象バージョン,親チケットID,開始日,期日,予定工数,進捗率,作成者,作成日時,更新日時\r\n");
+            "ID,プロジェクト,トラッカー,ステータス,優先度,題名,説明,担当者,担当グループ,対象バージョン,親チケットID,開始予定日,期日,開始日,完了日,予定工数,進捗率,作成者,作成日時,更新日時\r\n");
     // 先頭 = のテキストセルが '= に無害化され、カンマとダブルクォートが RFC 4180 エスケープされていること
     assertThat(csvText).contains("\"'=SUM(A1:A2), \"\"引用\"\"\"");
     // 改行を含む説明文がダブルクォート囲みされていること
@@ -64,6 +66,9 @@ class IssueCsvCodecTest {
     assertThat(parsed.rows().get(0).subject()).isEqualTo("=SUM(A1:A2), \"引用\"");
     assertThat(parsed.rows().get(0).description()).isEqualTo("1行目\n+2行目");
     assertThat(parsed.rows().get(0).startDate()).isEqualTo("2026-12-01");
+    assertThat(parsed.rows().get(0).dueDate()).isEqualTo("2026-12-15");
+    assertThat(parsed.rows().get(0).actualStartDate()).isEqualTo("2026-12-02");
+    assertThat(parsed.rows().get(0).actualEndDate()).isEqualTo("2026-12-14");
     assertThat(parsed.rows().get(0).estimatedHours()).isEqualTo("4.5");
   }
 

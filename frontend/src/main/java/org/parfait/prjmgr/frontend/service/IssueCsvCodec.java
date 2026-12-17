@@ -37,7 +37,7 @@ public class IssueCsvCodec {
   private static final List<String> EXPORT_HEADERS =
       List.of(
           "ID", "プロジェクト", "トラッカー", "ステータス", "優先度", "題名", "説明", "担当者", "担当グループ", "対象バージョン",
-          "親チケットID", "開始日", "期日", "予定工数", "進捗率", "作成者", "作成日時", "更新日時");
+          "親チケットID", "開始予定日", "期日", "開始日", "完了日", "予定工数", "進捗率", "作成者", "作成日時", "更新日時");
 
   private static final Map<String, String> HEADER_TO_CANONICAL = buildHeaderMap();
 
@@ -75,6 +75,8 @@ public class IssueCsvCodec {
                 row.parentId() != null ? row.parentId().toString() : "",
                 row.startDate() != null ? row.startDate().toString() : "",
                 row.dueDate() != null ? row.dueDate().toString() : "",
+                row.actualStartDate() != null ? row.actualStartDate().toString() : "",
+                row.actualEndDate() != null ? row.actualEndDate().toString() : "",
                 row.estimatedHours() != null
                     ? row.estimatedHours().stripTrailingZeros().toPlainString()
                     : "",
@@ -108,7 +110,7 @@ public class IssueCsvCodec {
         sb,
         List.of(
             "ID", "プロジェクト", "トラッカー", "ステータス", "優先度", "題名", "説明", "担当者", "担当グループ", "対象バージョン",
-            "親チケットID", "開始日", "期日", "予定工数", "進捗率"));
+            "親チケットID", "開始予定日", "期日", "開始日", "完了日", "予定工数", "進捗率"));
     appendCsvRow(
         sb,
         List.of(
@@ -125,6 +127,8 @@ public class IssueCsvCodec {
             "",
             "2026-12-01",
             "2026-12-15",
+            "",
+            "",
             "4.0",
             "0"));
     return toUtf8BomBytes(sb.toString());
@@ -207,6 +211,8 @@ public class IssueCsvCodec {
               trimOrEmpty(values.get("parentId")),
               trimOrEmpty(values.get("startDate")),
               trimOrEmpty(values.get("dueDate")),
+              trimOrEmpty(values.get("actualStartDate")),
+              trimOrEmpty(values.get("actualEndDate")),
               trimOrEmpty(values.get("estimatedHours")),
               trimOrEmpty(values.get("doneRatio"))));
     }
@@ -432,11 +438,19 @@ public class IssueCsvCodec {
     map.put("parent_id", "parentId");
     map.put("parent", "parentId");
 
-    map.put("開始日", "startDate");
+    map.put("開始予定日", "startDate");
     map.put("start_date", "startDate");
+    map.put("planned_start_date", "startDate");
 
     map.put("期日", "dueDate");
     map.put("due_date", "dueDate");
+
+    map.put("開始日", "actualStartDate");
+    map.put("actual_start_date", "actualStartDate");
+
+    map.put("完了日", "actualEndDate");
+    map.put("actual_end_date", "actualEndDate");
+    map.put("completed_date", "actualEndDate");
 
     map.put("予定工数", "estimatedHours");
     map.put("estimated_hours", "estimatedHours");

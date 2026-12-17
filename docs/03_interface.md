@@ -324,8 +324,10 @@ Authorization: Bearer <accessToken>
 | `description` | `string` | - | 説明 |
 | `assigneeId` | `number` | - | 担当者ユーザーID |
 | `assigneeGroupId` | `number` | - | 担当グループID |
-| `startDate` | `string` | - | `YYYY-MM-DD` |
-| `dueDate` | `string` | - | `YYYY-MM-DD` |
+| `startDate` | `string` | - | 開始予定日（`YYYY-MM-DD`、`startDate <= dueDate`） |
+| `dueDate` | `string` | - | 期日（`YYYY-MM-DD`） |
+| `actualStartDate` | `string` | - | 開始日（実績、`YYYY-MM-DD`。新規・却下以外で未設定時は JST 当日を自動入力、未来日は未入力扱い） |
+| `actualEndDate` | `string` | - | 完了日（実績、`YYYY-MM-DD`、`actualStartDate <= actualEndDate`。完了遷移時に JST 当日を自動入力／再完了時上書き、未来日は未入力扱い） |
 | `estimatedHours` | `number` | - | 予定工数 |
 | `doneRatio` | `number` | - | `0` 〜 `100` |
 | `notes` | `string` | - | 更新時のコメント |
@@ -338,7 +340,7 @@ Authorization: Bearer <accessToken>
 
 - **`GET /api/issues/{id}/journals`**: 変更履歴・コメント一覧（`IssueJournalResponse[]`、作成日時昇順）を取得 (`200 OK`)。
   - 各要素の `details`（生の差分配列・後方互換）に加え、日本語項目名・名称解決・単位（`%`/`時間`）・空値「未設定」・担当者/担当グループ 1 行統合（グループは「（グループ）」付記）・説明の「説明を更新しました」・削除済み/閲覧権限のない非公開親チケットの `#ID` フォールバックを適用した表示行配列 `displayDetails`（`string[]`）を返却する。
-  - 単体チケット更新（`PUT /api/issues/{id}`）では全 13 項目（`trackerId`, `statusId`, `priorityId`, `subject`, `description`, `assigneeId`, `assigneeGroupId`, `versionId`, `parentId`, `startDate`, `dueDate`, `estimatedHours`, `doneRatio`）の変更差分を記録する（変更なし・コメント空時は履歴を作成しない）。
+  - 単体チケット更新（`PUT /api/issues/{id}`）では全 15 項目（`trackerId`, `statusId`, `priorityId`, `subject`, `description`, `assigneeId`, `assigneeGroupId`, `versionId`, `parentId`, `startDate`［開始予定日］, `dueDate`, `actualStartDate`［開始日］, `actualEndDate`［完了日］, `estimatedHours`, `doneRatio`）の変更差分を記録する（変更なし・コメント空時は履歴を作成しない）。
 - **`POST /api/issues/{id}/journals`**: コメントを投稿 (`201 Created`)。
   - リクエスト: `{ "notes": "調査を開始しました" }`（`notes` 必須）
 
@@ -411,7 +413,7 @@ Authorization: Bearer <accessToken>
 - **`DELETE /api/issue-templates/{id}`**: テンプレートを削除 (`204 No Content`)。
 - **`POST /api/issue-templates/{id}/bulk-create`**: テンプレート内の明細から対象プロジェクトへ複数チケットを一括起票 (`201 Created`, `BulkIssueCreateResponse`)。`ISSUE_CREATE` 権限必須（`parentId` 指定時は親チケット所属プロジェクトの `ISSUE_EDIT` 権限も必須）、途中エラー時は全件ロールバック。
   - 拡張パラメータ（任意・後方互換）:
-    - `startDate` (`string`, ISO-8601 `YYYY-MM-DD`): 共通開始日。指定した場合は作成される全対象チケット（親子セット同時起票時の親・子を含む）の開始日に設定（未指定時は `null`、不正日付形式は `400 Bad Request` で全件ロールバック）。
+    - `startDate` (`string`, ISO-8601 `YYYY-MM-DD`): 共通開始予定日。指定した場合は作成される全対象チケット（親子セット同時起票時の親・子を含む）の開始予定日に設定（未指定時は `null`、不正日付形式は `400 Bad Request` で全件ロールバック）。
     - `createParentChildSet` (`boolean`): `true` の場合、チェック ON の先頭明細を親チケット、2 件目以降をその子チケットとして紐づけて作成（`parentId` 併用時は 1 件目の親に `parentId` を設定）。
     - `variables` (`Map<String, String>`): 題名・説明内の `{{変数名}}` プレースホルダー置換マップ（未指定キーは空文字 `""` に置換）。
     - `items` (`List<BulkIssueItemOverride>`): 明細単位の `templateItemId`、`included`（起票対象 ON/OFF）、`subject`、`assigneeId`、`estimatedHours` 上書き指定（0 件選択や不正明細 ID は `400 Bad Request`）。

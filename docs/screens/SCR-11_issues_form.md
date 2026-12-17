@@ -22,11 +22,12 @@
 ![SCR-11: チケット新規作成／編集 詳細設計書](images/SCR-11_issues_form.png)
 
 ### 主要セクション解説
+
 1. **ページヘッダー**: `isEdit` に応じて見出し（「新規チケット起票」／「チケット `#<id>` 編集」）および「戻る」ボタン遷移先（`/issues` ／ `/issues/{id}`）を切り替える。
 2. **テンプレート適用パネル（新規作成専用）**: 有効なテンプレートが存在する場合にフォーム上部に表示。テンプレート選択で先頭明細を自動入力し、題名・説明に `{{変数名}}` が含まれる場合は変数入力欄を動的生成する。
 3. **基本属性グリッド（2 カラム）**: プロジェクト、トラッカー、ステータス、優先度を配置。
 4. **題名・説明エリア**: 説明欄には `data-markdown-editor` コンポーネントを適用し、「編集」「プレビュー」タブ切替を提供する。
-5. **詳細属性グリッド（2 カラム）**: 統合担当者（ユーザー／グループ排他）、対象バージョン（`versions != null` 時のみ表示）、開始日、期日、予定工数、進捗率、親チケット番号（題名プレビュー付き）を配置。
+5. **詳細属性グリッド（2 カラム）**: 統合担当者（ユーザー／グループ排他）、対象バージョン（`versions != null` 時のみ表示）、開始予定日、期日、開始日、完了日、予定工数、進捗率、親チケット番号（題名プレビュー付き）を配置。
 6. **更新コメント欄（編集専用）**: 変更理由や作業メモを履歴（ジャーナル）に記録するためのテキストエリア。
 
 ---
@@ -45,8 +46,10 @@
 | 説明 | `name="description"`<br>`id="description"`<br>`data-md-input` | `<textarea>` | 任意 | 新規: `""`<br>編集: `issue.description` | マークダウン記法（GFM 相当）対応 | 「編集」「プレビュー」タブ付き。プレビュー表示中もフォーム送信値が欠落しないよう `disabled` にはせず `hidden` のみ切り替え |
 | 担当者（統合） | `name="assignee"`<br>`id="assignee"` | `<select>` | 任意 | 新規: `""`（未割り当て）<br>編集: `user:<assigneeId>` または `group:<assigneeGroupId>` | `""` / `"user:<正の整数>"` / `"group:<正の整数>"`（個人・グループ排他） | `<optgroup label="ユーザー">` と `<optgroup label="グループ">` に分類。サーバー側で `resolveFormAssignee` により `assigneeId` / `assigneeGroupId` へ排他変換（旧パラメータも後方互換対応） |
 | 対象バージョン | `name="versionId"`<br>`id="versionId"` | `<select>` | 任意 | 新規: `""`（なし）<br>編集: `issue.versionId` | 対象プロジェクトに属するバージョン ID | `versions != null` の場合のみ表示（新規作成で `projectId` 未指定時は非表示） |
-| 開始日 | `name="startDate"`<br>`id="startDate"` | `<input type="date">` | 任意 | 新規: `""`<br>編集: `issue.startDate` | ISO-8601 日付（`YYYY-MM-DD`） | - |
-| 期日 | `name="dueDate"`<br>`id="dueDate"` | `<input type="date">` | 任意 | 新規: `""`<br>編集: `issue.dueDate` | ISO-8601 日付（`YYYY-MM-DD`） | - |
+| 開始予定日 | `name="startDate"`<br>`id="startDate"` | `<input type="date">` | 任意 | 新規: `""`<br>編集: `issue.startDate` | ISO-8601 日付（`YYYY-MM-DD`、期日以前） | 旧「開始日」から名称変更 |
+| 期日 | `name="dueDate"`<br>`id="dueDate"` | `<input type="date">` | 任意 | 新規: `""`<br>編集: `issue.dueDate` | ISO-8601 日付（`YYYY-MM-DD`、開始予定日以降） | - |
+| 開始日 | `name="actualStartDate"`<br>`id="actualStartDate"` | `<input type="date">` | 任意 | 新規: `""`<br>編集: `issue.actualStartDate` | ISO-8601 日付（`YYYY-MM-DD`、完了日以前。未来日は未入力扱い） | ステータスを「新規」「却下」以外へ変更時、未設定なら JS で JST 当日を自動反映（保存時にもサーバー側で補完） |
+| 完了日 | `name="actualEndDate"`<br>`id="actualEndDate"` | `<input type="date">` | 任意 | 新規: `""`<br>編集: `issue.actualEndDate` | ISO-8601 日付（`YYYY-MM-DD`、開始日以降。未来日は未入力扱い） | ステータスを「完了」へ変更時、JS で JST 当日を自動反映／再完了時も上書き（保存時にもサーバー側で補完） |
 | 予定工数（時間） | `name="estimatedHours"`<br>`id="estimatedHours"` | `<input type="number">` | 任意 | 新規: `""`<br>編集: `issue.estimatedHours` | `step="0.25"`, `min="0"`、`BigDecimal` | **子持ち親保護**: `isEdit && issue.hasChildren` 時は `readonly`＋「※ 子チケットから自動集計されます」表示。サーバー側でも手動上書きを無視 |
 | 進捗率（%） | `name="doneRatio"`<br>`id="doneRatio"` | `<input type="number">` | 任意（既定 0） | 新規: `0`<br>編集: `issue.doneRatio` | `min="0"`, `max="100"`, `step="10"`、サーバー `@Min(0) @Max(100)` | **子持ち親保護**: `isEdit && issue.hasChildren` 時は `readonly`＋「※ 子チケットから自動集計されます」表示。サーバー側でも手動上書きを無視 |
 | 親チケット番号 | `name="parentId"`<br>`id="parentId"` | `<input type="number">` | 任意 | 新規: `""`<br>編集: `issue.parentId` | `min="1"`（正の整数）。編集時に自分自身の ID 指定不可 | 直下の `#parentSubjectPreview` に非同期取得した `#<id> <題名>（<プロジェクト名>）` を表示 |

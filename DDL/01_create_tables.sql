@@ -155,6 +155,8 @@ CREATE TABLE issues (
   assignee_group_id BIGINT REFERENCES user_groups (id) ON DELETE SET NULL,
   start_date DATE,
   due_date DATE,
+  actual_start_date DATE,
+  actual_end_date DATE,
   estimated_hours NUMERIC(8, 2),
   done_ratio SMALLINT NOT NULL DEFAULT 0 CHECK (done_ratio BETWEEN 0 AND 100),
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -17,7 +17,7 @@ import java.util.Map;
  * @param createParentChildSet 1件目を親、2件目以降を子として作成するフラグ（任意）
  * @param variables プレースホルダー変数マップ（任意）
  * @param items 明細単位の選択・上書きリスト（任意）
- * @param startDate 共通開始日（任意）
+ * @param startDate 共通開始予定日（任意）
  */
 public record BulkIssueCreateRequest(
     @NotNull(message = "対象プロジェクトは必須です") Long projectId,

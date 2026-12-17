@@ -72,6 +72,12 @@ public class Issue {
   @Column(name = "due_date")
   private LocalDate dueDate;
 
+  @Column(name = "actual_start_date")
+  private LocalDate actualStartDate;
+
+  @Column(name = "actual_end_date")
+  private LocalDate actualEndDate;
+
   @Column(name = "estimated_hours", precision = 8, scale = 2)
   private BigDecimal estimatedHours;
 
@@ -204,6 +210,22 @@ public class Issue {
 
   public void setDueDate(LocalDate dueDate) {
     this.dueDate = dueDate;
+  }
+
+  public LocalDate getActualStartDate() {
+    return actualStartDate;
+  }
+
+  public void setActualStartDate(LocalDate actualStartDate) {
+    this.actualStartDate = actualStartDate;
+  }
+
+  public LocalDate getActualEndDate() {
+    return actualEndDate;
+  }
+
+  public void setActualEndDate(LocalDate actualEndDate) {
+    this.actualEndDate = actualEndDate;
   }
 
   public BigDecimal getEstimatedHours() {

@@ -30,6 +30,48 @@ public record IssueCsvImportRequest(
       String parentId,
       String startDate,
       String dueDate,
+      String actualStartDate,
+      String actualEndDate,
       String estimatedHours,
-      String doneRatio) {}
+      String doneRatio) {
+
+    /** 既存テスト互換のための 16 引数コンストラクタ（実績開始日・完了日なし）。 */
+    public IssueCsvImportRow(
+        int rowNumber,
+        String id,
+        String projectIdentifier,
+        String trackerName,
+        String statusName,
+        String priorityName,
+        String subject,
+        String description,
+        String assigneeUsername,
+        String assigneeGroupName,
+        String versionName,
+        String parentId,
+        String startDate,
+        String dueDate,
+        String estimatedHours,
+        String doneRatio) {
+      this(
+          rowNumber,
+          id,
+          projectIdentifier,
+          trackerName,
+          statusName,
+          priorityName,
+          subject,
+          description,
+          assigneeUsername,
+          assigneeGroupName,
+          versionName,
+          parentId,
+          startDate,
+          dueDate,
+          "",
+          "",
+          estimatedHours,
+          doneRatio);
+    }
+  }
 }
