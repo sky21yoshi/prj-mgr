@@ -20,6 +20,10 @@ backend:
   api:
     base-url: ${BACKEND_API_BASE_URL:http://localhost:8080}
 
+app:
+  webhook:
+    public-base-url: ${APP_WEBHOOK_PUBLIC_BASE_URL:}
+
 management:
   endpoints:
     web:

@@ -36,10 +36,15 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateItemDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.LinkedIssueSummaryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PasswordResetResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectRepositoryDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectRepositoryRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.RepositoryCommitDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.RepositoryConnectionTestDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserGroupDto;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
@@ -838,5 +843,150 @@ class FrontendControllersTest {
     assertThat(bulkCaptor.getValue().clearActualStartDate()).isFalse();
     assertThat(bulkCaptor.getValue().actualEndDate()).isNull();
     assertThat(bulkCaptor.getValue().clearActualEndDate()).isTrue();
+  }
+
+  @Test
+  void githubRepositoryScreenSaveTestDeleteAndIssueCommitsDisplay() throws Exception {
+    MockHttpSession session = new MockHttpSession();
+    session.setAttribute(SessionAuthHelper.SESSION_TOKEN_KEY, "gh-jwt-token");
+    session.setAttribute(
+        SessionAuthHelper.SESSION_USER_KEY,
+        new UserDto(
+            1L, "admin", "admin@example.com", "管理者", "ja", true, true, OffsetDateTime.now()));
+
+    ProjectDto project = new ProjectDto(1L, null, "demo", "デモPJ", "説明", "ACTIVE", true, null, null);
+    ProjectRepositoryDto repoDto =
+        new ProjectRepositoryDto(
+            1L,
+            1L,
+            "octocat",
+            "hello-world",
+            "main",
+            true,
+            true,
+            "/webhooks/github/token-abc",
+            OffsetDateTime.now(),
+            "SUCCESS",
+            "1件のコミットを取り込みました",
+            OffsetDateTime.now(),
+            OffsetDateTime.now());
+    RepositoryCommitDto commitDto =
+        new RepositoryCommitDto(
+            100L,
+            "a1b2c3d4e5f6",
+            "a1b2c3d",
+            "fixes #10 不具合修正",
+            "Taro",
+            "taro@example.com",
+            OffsetDateTime.now(),
+            "https://github.com/octocat/hello-world/commit/a1b2c3d4e5f6",
+            List.of(new LinkedIssueSummaryDto(10L, "不具合")));
+
+    when(apiClient.getProject("gh-jwt-token", 1L)).thenReturn(project);
+    when(apiClient.getMasters("gh-jwt-token"))
+        .thenReturn(new MasterResponse(List.of(), List.of(), List.of(), List.of()));
+    when(apiClient.listVersions("gh-jwt-token", 1L)).thenReturn(List.of());
+    when(apiClient.listProjectMembers("gh-jwt-token", 1L)).thenReturn(List.of());
+    when(apiClient.listUsers("gh-jwt-token")).thenReturn(List.of());
+    when(apiClient.getProjectRepository("gh-jwt-token", 1L)).thenReturn(repoDto);
+    when(apiClient.listProjectCommits("gh-jwt-token", 1L, 0, 20))
+        .thenReturn(new PageDto<>(List.of(commitDto), 0, 20, 1L, 1));
+    when(apiClient.upsertProjectRepository(eq("gh-jwt-token"), eq(1L), any())).thenReturn(repoDto);
+    when(apiClient.testProjectRepository("gh-jwt-token", 1L))
+        .thenReturn(new RepositoryConnectionTestDto(true, "接続に成功しました。"));
+    IssueDto sampleIssue =
+        new IssueDto(
+            10L,
+            1L,
+            "デモPJ",
+            1L,
+            "Feature",
+            2L,
+            "進行中",
+            false,
+            2L,
+            "通常",
+            null,
+            null,
+            null,
+            "不具合修正チケット",
+            "説明",
+            1L,
+            "管理者",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            (short) 50,
+            OffsetDateTime.now(),
+            OffsetDateTime.now(),
+            0,
+            false);
+    when(apiClient.getIssue("gh-jwt-token", 10L)).thenReturn(sampleIssue);
+    when(apiClient.listJournals("gh-jwt-token", 10L)).thenReturn(List.of());
+    when(apiClient.listRelations("gh-jwt-token", 10L)).thenReturn(List.of());
+    when(apiClient.listWatchers("gh-jwt-token", 10L)).thenReturn(List.of());
+    when(apiClient.listIssueCommits("gh-jwt-token", 10L)).thenReturn(List.of(commitDto));
+
+    // 0. プロジェクト詳細画面に「リポジトリ」リンクが表示される
+    mockMvc
+        .perform(get("/projects/1").session(session))
+        .andExpect(status().isOk())
+        .andExpect(view().name("projects/detail"))
+        .andExpect(content().string(containsString("/projects/1/repository")))
+        .andExpect(content().string(containsString("リポジトリ")));
+
+    // 1. 専用画面表示: Webhook URL・コミット一覧・紐付きチケットリンクが表示される
+    mockMvc
+        .perform(get("/projects/1/repository").session(session))
+        .andExpect(status().isOk())
+        .andExpect(view().name("projects/repository"))
+        .andExpect(content().string(containsString("octocat/hello-world")))
+        .andExpect(content().string(containsString("/webhooks/github/token-abc")))
+        .andExpect(content().string(containsString("a1b2c3d")))
+        .andExpect(content().string(containsString("fixes #10 不具合修正")));
+
+    // 2. チケット詳細画面に「関連コミット」カードとコミット情報が表示される
+    mockMvc
+        .perform(get("/issues/10").session(session))
+        .andExpect(status().isOk())
+        .andExpect(view().name("issues/detail"))
+        .andExpect(content().string(containsString("関連コミット")))
+        .andExpect(content().string(containsString("a1b2c3d")))
+        .andExpect(content().string(containsString("fixes #10 不具合修正")));
+
+    // 2. 設定保存 POST
+    mockMvc
+        .perform(
+            post("/projects/1/repository")
+                .with(csrf())
+                .session(session)
+                .param("owner", "octocat")
+                .param("repoName", "hello-world")
+                .param("targetBranch", "main")
+                .param("webhookSecret", "secret-123456"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/projects/1/repository"))
+        .andExpect(flash().attributeExists("successMessage"));
+    verify(apiClient)
+        .upsertProjectRepository(eq("gh-jwt-token"), eq(1L), any(ProjectRepositoryRequest.class));
+
+    // 3. 接続テスト POST
+    mockMvc
+        .perform(post("/projects/1/repository/test").with(csrf()).session(session))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(flash().attribute("successMessage", "接続に成功しました。"));
+
+    // 4. 連携解除 POST
+    mockMvc
+        .perform(post("/projects/1/repository/delete").with(csrf()).session(session))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(flash().attributeExists("successMessage"));
+    verify(apiClient).deleteProjectRepository("gh-jwt-token", 1L);
   }
 }

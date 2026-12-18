@@ -49,13 +49,14 @@ public class SecurityConfig {
             ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
         .authorizeHttpRequests(
             auth ->
-                // ヘルスチェックおよびログイン・ユーザー登録エンドポイントのみ未認証アクセスを許可する
+                // ヘルスチェック・ログイン・ユーザー登録・署名検証付き GitHub Webhook のみ JWT 認証対象外とする
                 auth.requestMatchers(
                         "/api/health",
                         "/api/auth/login",
                         "/api/auth/register",
                         "/actuator/health",
-                        "/actuator/info")
+                        "/actuator/info",
+                        "/webhooks/github/**")
                     .permitAll()
                     .anyRequest()
                     .authenticated())

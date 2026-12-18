@@ -153,3 +153,13 @@
 
 外部ツールやスクリプトからバックエンド REST API（`http://localhost:8080`）を直接利用する場合は、`/api/auth/login` で取得した `accessToken` を `Authorization: Bearer <accessToken>` ヘッダに設定してリクエストを送信します。
 詳細なエンドポイント仕様は [API インターフェース仕様書](03_interface.md) を参照してください。
+
+
+---
+
+## 8. GitHub リポジトリ連携（`/projects/{id}/repository`）
+
+1. プロジェクト詳細画面（`/projects/{id}`）の「**リポジトリ**」ボタンから専用画面（`/projects/{id}/repository`）を開きます。
+2. プロジェクト管理者は、GitHub オーナー名・リポジトリ名・対象ブランチ（既定 `main`）・Webhook シークレット（8 文字以上）・プライベートリポジトリ用の Personal Access Token（任意）を入力して保存し、「**接続テスト**」で到達可否を確認します。
+3. 画面に表示された **GitHub Webhook 受信先 URL** と登録した Webhook シークレットを GitHub 側（Settings > Webhooks、Content type: `application/json`、`Just the push event`）へ設定します。
+4. 対象ブランチへプッシュするとコミット履歴がリアルタイムに取り込まれ、コミットメッセージ内の `#チケット番号` で同一プロジェクトのチケットへ自動紐付け（チケット詳細の「関連コミット」欄に表示）されます。さらに `fixes #123` / `closes #123` / `resolves #123` 等を含めると、該当チケットが自動で「完了」・進捗率 `100%` となり、完了日自動入力・親チケット集計・変更履歴記録まで自動連動します。

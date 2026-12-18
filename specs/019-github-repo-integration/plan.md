@@ -25,6 +25,7 @@
 **Performance Goals**: Webhook 1 リクエスト（複数コミット含む）をタイムアウト（GitHub 10 秒）より十分短い時間内で冪等処理し、コミット一覧は `(repository_id, committed_at DESC, id DESC)` インデックス付きページング（20 件/ページ）で高速表示する
 
 **Constraints**:
+
 - すべての `/api/**` エンドポイントは Bearer JWT 認証必須を維持し、Webhook 受信は `/webhooks/github/{webhookToken}` として独立させ HMAC-SHA256 署名検証を必須とする
 - PAT・Webhook シークレットは AES-256-GCM で暗号化保存し、画面・API 応答・ログへ平文を一切露出しない
 - 外部 GitHub API 呼び出しはインターフェース抽象化し、自動テストは外部ネットワーク非依存で実行可能とする
@@ -94,13 +95,15 @@ backend/
 │   │   ├── ProjectRepositoryService.java    # 新規: 設定 CRUD・接続テスト・コミット一覧・チケット紐付け取得
 │   │   └── GitHubWebhookService.java        # 新規: 署名検証・ブランチ判定・冪等保存・紐付け・自動完了化
 │   └── controller/
-│       ├── ProjectRepositoryController.java # 新規: /api/projects/{projectId}/repository/** および /api/issues/{issueId}/commits
+│       ├── ProjectRepositoryController.java # 新規: @RequestMapping("/api") 配下に /projects/{projectId}/repository/** および /issues/{issueId}/commits を配置
 │       └── GitHubWebhookController.java     # 新規: POST /webhooks/github/{webhookToken}
 └── src/test/java/org/parfait/prjmgr/backend/
     ├── SecretCryptoAndCommitParserTest.java # 新規: 暗号化・復号・HMAC 検証・キーワード解析の単体テスト
     └── GitHubRepoIntegrationTest.java       # 新規: 設定 CRUD・権限・接続テスト・Webhook・自動完了化・冪等性の統合テスト
 
 frontend/
+├── src/main/resources/
+│   └── application.yml                    # app.webhook.public-base-url プロパティ追加（未設定時は backend.api.base-url フォールバック）
 ├── src/main/java/org/parfait/prjmgr/frontend/
 │   ├── dto/
 │   │   └── ApiDtos.java                   # ProjectRepositoryDto / Request / ConnectionTestDto / RepositoryCommitDto 追加

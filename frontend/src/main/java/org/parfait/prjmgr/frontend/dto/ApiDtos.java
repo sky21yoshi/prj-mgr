@@ -713,4 +713,47 @@ public final class ApiDtos {
   /** チケット CSV インポート結果 DTO。 */
   public record IssueCsvImportResponseDto(
       int totalCount, int createdCount, int updatedCount, List<IssueDto> issues) {}
+
+  /** プロジェクト連携 GitHub リポジトリ設定 DTO。 */
+  public record ProjectRepositoryDto(
+      Long id,
+      Long projectId,
+      String owner,
+      String repoName,
+      String targetBranch,
+      boolean hasAccessToken,
+      boolean hasWebhookSecret,
+      String webhookPath,
+      OffsetDateTime lastWebhookAt,
+      String lastWebhookStatus,
+      String lastWebhookMessage,
+      OffsetDateTime createdAt,
+      OffsetDateTime updatedAt) {}
+
+  /** プロジェクト連携 GitHub リポジトリ登録・更新リクエスト DTO。 */
+  public record ProjectRepositoryRequest(
+      String owner,
+      String repoName,
+      String targetBranch,
+      String accessToken,
+      boolean clearAccessToken,
+      String webhookSecret) {}
+
+  /** GitHub リポジトリ接続テスト結果 DTO。 */
+  public record RepositoryConnectionTestDto(boolean success, String message) {}
+
+  /** コミットに紐付いたチケット簡易サマリー DTO。 */
+  public record LinkedIssueSummaryDto(Long id, String subject) {}
+
+  /** GitHub コミット履歴 DTO。 */
+  public record RepositoryCommitDto(
+      Long id,
+      String commitSha,
+      String shortSha,
+      String message,
+      String authorName,
+      String authorEmail,
+      OffsetDateTime committedAt,
+      String htmlUrl,
+      List<LinkedIssueSummaryDto> linkedIssues) {}
 }

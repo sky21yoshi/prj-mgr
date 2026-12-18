@@ -162,3 +162,16 @@ mvn -f frontend/pom.xml spotless:apply
   - `5432`、`8080`、`8081` が他プロセスと競合している場合は、環境変数 `POSTGRES_PORT` / `BACKEND_PORT` / `FRONTEND_PORT` を変更して起動してください。
 - **バックエンド API を直接呼び出すと `401 Unauthorized` が返る**
   - `/api/health` および `/api/auth/register`・`/api/auth/login` 以外の `/api/**` は認証必須です。ログイン等で取得した JWT を `Authorization: Bearer <accessToken>` ヘッダに付与してください。
+
+
+---
+
+## 5. GitHub リポジトリ連携の環境設定
+
+- **既存 DB へのマイグレーション適用**:
+  ```powershell
+  Get-Content -Raw -Encoding UTF8 DDL\06_create_github_repositories.sql | docker compose exec -T db psql -U prjmgr -d prjmgr
+  ```
+- **環境変数（任意）**:
+  - `APP_CRYPTO_SECRET`: `backend` が PAT および Webhook シークレットを AES-256-GCM 暗号化する際の鍵シークレット（未設定時は `JWT_SECRET` から導出）。
+  - `APP_WEBHOOK_PUBLIC_BASE_URL`: `frontend` の `/projects/{id}/repository` 画面に表示する GitHub Webhook 受信先 URL のベース URL（未設定時は `BACKEND_API_BASE_URL` を使用）。

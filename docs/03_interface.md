@@ -432,3 +432,16 @@ Authorization: Bearer <accessToken>
 - **リクエスト (`application/json`)**: `{ "text": "## 見出し\\n- **強調**" }`
 - **レスポンス (`200 OK`, `application/json`)**: `{ "html": "<h2>見出し</h2>\\n<ul>\\n<li><strong>強調</strong></li>\\n</ul>" }`（空・空白入力時は `""`）
 - **変換・サニタイズ規則**: GFM 拡張（見出し・強調・取り消し線・リスト・タスクリスト閲覧専用・コード・引用・表・水平線・リンク・単一改行保持）、安全な一部 HTML タグ（`<br>`, `<details>`, `<summary>`）のみ許可リストで有効化、XSS・イベント属性・危険スキーム除去、同一サイト相対パス画像のみ許可（外部画像除去）、安全リンクすべてに `target="_blank" rel="noopener noreferrer"` を付与。
+
+
+---
+
+### 3.10 GitHub リポジトリ連携・Webhook
+
+- **`GET /api/projects/{projectId}/repository`**: 連携設定取得（プロジェクト閲覧権限必須、未登録時は `404`、PAT・Webhook シークレット平文非返却）。
+- **`PUT /api/projects/{projectId}/repository`**: 連携設定登録・更新（`PROJECT_MANAGE` 必須。新規時は `webhookSecret` 8〜255 文字必須、更新時は空欄で既存値維持）。
+- **`DELETE /api/projects/{projectId}/repository`**: 連携解除（`PROJECT_MANAGE` 必須、`204 No Content`。コミット・紐付けを削除しチケット本体は保持）。
+- **`POST /api/projects/{projectId}/repository/test`**: GitHub 接続テスト（`PROJECT_MANAGE` 必須、`{ "success": boolean, "message": string }`）。
+- **`GET /api/projects/{projectId}/repository/commits`**: 取り込み済みコミット一覧ページング取得（`page`, `size`、コミット日時降順）。
+- **`GET /api/issues/{issueId}/commits`**: 指定チケットの関連コミット一覧取得（チケット所属プロジェクトの閲覧権限必須）。
+- **`POST /webhooks/github/{webhookToken}`**: GitHub Webhook 受信エンドポイント（JWT 不要、代わりに `X-Hub-Signature-256` の HMAC-SHA256 署名検証必須。不一致は `401`）。`ping` イベント疎通、および対象ブランチへの `push` イベントによるコミット冪等保存・`#ID` チケット紐付け・クローズ用キーワード（`fixes`/`closes`/`resolves #ID` 等）による自動完了化（進捗率 `100%`・開始日/完了日自動入力・親自動集計・履歴記録）を実行。

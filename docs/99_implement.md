@@ -54,7 +54,7 @@
 
 | 機能 | 状況 | 実装済み内容 | 未実装・不足点 | 主な関連ファイル |
 | :--- | :--- | :--- | :--- | :--- |
-| **リポジトリ連携** | **未実装** | — | Git / SVN / Mercurial 連携、コミット参照・チケット紐付け全般 | — |
+| **リポジトリ連携** | **実装済み** | プロジェクト単位の GitHub リポジトリ連携設定（パブリック／プライベート PAT・Webhook シークレットの AES-256-GCM 暗号化保存・平文非露出・接続テスト）、`POST /webhooks/github/{webhookToken}` による HMAC-SHA256 署名検証付きプッシュ Webhook 受信、対象ブランチ判定・冪等コミット保存・一覧表示（`/projects/{id}/repository`）、`#ID` チケット紐付け（`/issues/{id}` 関連コミット表示）、クローズ用キーワード（`fixes`/`closes`/`resolves #ID` 等）によるチケット自動完了化（進捗率 100%・開始日/完了日自動入力・親自動集計・履歴記録） | SVN / Mercurial / GitLab・PR 連携・ソースコードブラウザ | `backend/.../controller/ProjectRepositoryController.java`<br>`backend/.../controller/GitHubWebhookController.java`<br>`backend/.../service/GitHubWebhookService.java`<br>`backend/.../service/SecretCryptoService.java`<br>`frontend/.../controller/ProjectRepositoryController.java`<br>`frontend/.../templates/projects/repository.html` |
 | **メール通知・メール受信** | **未実装** | — | メール送信通知、受信メールからのチケット作成・更新全般 | — |
 | **REST API・Webhooks** | **一部実装** | JWT 認証付きの REST API（認証、ユーザー／グループ、プロジェクト、チケット、工数、テンプレート、マスタ） | イベント駆動の Webhooks | `backend/.../controller/*.java` |
 | **全文検索・Atomフィード** | **一部実装** | チケット一覧の `keyword` 検索 | 複数機能をまたぐ横断全文検索、Atom フィード配信 | `backend/.../service/IssueService.java` |

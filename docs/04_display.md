@@ -24,6 +24,7 @@
 | 12 | テンプレート一覧・登録・編集 | `/issue-templates`, `/issue-templates/new`（`?copyFrom={id}` 対応）, `/issue-templates/{id}/edit` | [issue-templates/list.html](../frontend/src/main/resources/templates/issue-templates/list.html), [form.html](../frontend/src/main/resources/templates/issue-templates/form.html) | 必須 | チケットテンプレート（複数明細・複製・並び替え）の登録・編集・削除 |
 | 13 | テンプレート一括チケット起票 | `/issues/bulk-new` | [issues/bulk-form.html](../frontend/src/main/resources/templates/issues/bulk-form.html) | 必須 | 選択テンプレートと共通条件からの一括チケット起票 |
 | 14 | ユーザー情報変更 | `/profile` | [profile/edit.html](../frontend/src/main/resources/templates/profile/edit.html) | 必須 | 自分の基本情報・システム権限降格・パスワード変更・参加プロジェクト下位ロール追加 |
+| 15 | GitHub リポジトリ連携・コミット一覧 | `/projects/{id}/repository` | [projects/repository.html](../frontend/src/main/resources/templates/projects/repository.html) | 必須 | GitHub リポジトリ連携設定・接続確認・Webhook URL 表示・コミット履歴ページング一覧 |
 
 ---
 
@@ -37,6 +38,7 @@ flowchart LR
     PrjList["/projects (プロジェクト一覧)"]
     PrjForm["/projects/new, /edit"]
     PrjDetail["/projects/{id} (詳細)"]
+    PrjRepo["/projects/{id}/repository (GitHub リポジトリ連携)"]
     IssList["/issues (チケット一覧)"]
     IssForm["/issues/new, /edit"]
     IssDetail["/issues/{id} (詳細)"]
@@ -55,8 +57,10 @@ flowchart LR
     PrjList --> PrjForm
     PrjList --> PrjDetail
     PrjDetail --> PrjForm
+    PrjDetail --> PrjRepo
     PrjDetail --> IssList
     PrjDetail --> IssForm
+    PrjRepo --> IssDetail
 
     IssList --> IssForm
     IssList --> IssDetail
@@ -116,10 +120,16 @@ flowchart LR
 
 #### プロジェクト詳細 (`/projects/{id}`)
 
-- **概要カード**: プロジェクト名、識別子、ステータス、説明、操作ボタン群（`チケット一覧`、`チケット起票`、`編集`、`削除`）。
+- **概要カード**: プロジェクト名、識別子、ステータス、説明、操作ボタン群（`チケット一覧`、`チケット起票`、`リポジトリ`、`編集`、`削除`）。
 - **2 カラムグリッド**:
   - 左カード「バージョン（マイルストーン）」: バージョン名・期日・状態の一覧表 + 下部に「バージョン追加」フォーム（`バージョン名 *`、`期日`、`説明`）。
   - 右カード「メンバー管理」: ユーザー・ロールバッジ・削除ボタンの一覧表 + 下部に「メンバー追加・ロール変更」フォーム（`ユーザー` セレクト、`ロール` 複数チェックボックス）。
+
+#### GitHub リポジトリ連携・コミット一覧 (`/projects/{id}/repository`)
+
+- **連携ステータス・Webhook カード（連携済み時）**: 連携中リポジトリの GitHub リンク、対象ブランチ・PAT/Webhook シークレット設定済みバッジ、Webhook 受信先 URL、最終 Webhook 受信日時・ステータス・メッセージ、操作ボタン（`接続テスト`、`連携解除`）。
+- **連携設定フォーム（プロジェクト管理者のみ変更可）**: `GitHub オーナー名 *`、`GitHub リポジトリ名 *`、`対象ブランチ（単一・必須） *`（既定値 `main`）、`Webhook シークレット`（新規登録時必須・8文字以上、更新時空欄は既存値維持）、`Personal Access Token`（任意・暗号化保存、登録済み時はクリアチェックボックス表示）。
+- **取り込み済みコミット一覧カード（連携済み時）**: 新しい順のページング一覧（20 件/ページ）。列は `コミット`（短縮ハッシュの GitHub リンク）/ `メッセージ` / `作成者` / `コミット日時` / `関連チケット`（同一プロジェクトチケットへのリンク）。
 
 ### 4.4 チケット関連画面
 
@@ -159,6 +169,7 @@ flowchart LR
 - **2 カラムグリッド**:
   - 左カード「関連チケット」: 関連種別バッジ・対象チケットリンク・解除ボタン、関連追加フォーム（種別 `relates` / `blocks` / `duplicates` + チケット ID）。
   - 右カード「ウォッチャー」: ユーザー一覧・削除ボタン、ウォッチャー追加フォーム（ユーザーセレクト）。
+- **下部カード「関連コミット」**: 当該チケットに `#ID` で紐付いた GitHub コミット一覧（短縮ハッシュの GitHub リンク・メッセージ・作成者・日時）。
 - **下部カード「履歴・コメント」**: 時系列の変更履歴（更新者・日時・日本語ラベル＆名称解決済みの変更差分［担当者／担当グループは「担当者」1 行に統合しグループへ「（グループ）」付記、説明は「説明を更新しました」表示、空値は「未設定」、進捗率 `%`・予定工数 `時間` 単位付記、削除済みや閲覧権限のない非公開親チケットは `#ID` フォールバック］・マークダウン書式化済みコメント本文）および「コメントを投稿」フォーム（「編集 / プレビュー」タブ切替付き、プレビュー表示のまま投稿可能）。
 
 ### 4.5 工数管理 (`/time-entries`)

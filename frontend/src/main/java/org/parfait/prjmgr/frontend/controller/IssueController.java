@@ -627,6 +627,7 @@ public class IssueController {
     model.addAttribute("renderedJournalNotes", renderedJournalNotes);
     model.addAttribute("relations", apiClient.listRelations(token, id));
     model.addAttribute("watchers", apiClient.listWatchers(token, id));
+    model.addAttribute("relatedCommits", apiClient.listIssueCommits(token, id));
     model.addAttribute("users", apiClient.listUsers(token));
     return "issues/detail";
   }

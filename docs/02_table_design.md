@@ -338,3 +338,34 @@ erDiagram
 
 - **`issue_templates`**: `id`, `project_id`（nullable FK -> `projects.id`）, `name`, `description`, `is_active`, `created_by`（FK -> `users.id`）, `created_at`, `updated_at`
 - **`issue_template_items`**: `id`, `template_id`（FK -> `issue_templates.id` `ON DELETE CASCADE`）, `display_order`, `tracker_id`, `status_id`, `priority_id`, `subject`, `description`, `estimated_hours`
+
+
+---
+
+### 3.6 GitHub リポジトリ連携（`DDL/06_create_github_repositories.sql`）
+
+#### `project_repositories`（プロジェクト連携 GitHub リポジトリ設定）
+
+| カラム名 | データ型 | NULL | デフォルト | 制約・キー | 説明 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| `id` | `BIGINT` | NO | IDENTITY | PK | 連携設定 ID |
+| `project_id` | `BIGINT` | NO | - | FK → `projects(id)` (`ON DELETE CASCADE`), `UNIQUE` | 対象プロジェクト（1 対 1） |
+| `owner` | `VARCHAR(100)` | NO | - | - | GitHub オーナー名 |
+| `repo_name` | `VARCHAR(100)` | NO | - | - | GitHub リポジトリ名 |
+| `target_branch` | `VARCHAR(255)` | NO | `'main'` | - | 取り込み対象の単一ブランチ名 |
+| `encrypted_access_token` | `TEXT` | YES | - | - | AES-256-GCM 暗号化済み PAT（任意） |
+| `encrypted_webhook_secret` | `TEXT` | NO | - | - | AES-256-GCM 暗号化済み Webhook シークレット |
+| `webhook_token` | `VARCHAR(64)` | NO | - | `UNIQUE` | Webhook 受信パス用 UUID |
+| `created_by` | `BIGINT` | NO | - | FK → `users(id)` | 連携設定登録者 |
+| `last_webhook_at` | `TIMESTAMPTZ` | YES | - | - | 最終 Webhook 受信日時 |
+| `last_webhook_status` | `VARCHAR(64)` | YES | - | - | 最終 Webhook 処理ステータス |
+| `last_webhook_message` | `VARCHAR(500)` | YES | - | - | 最終 Webhook 処理メッセージ |
+| `created_at` / `updated_at` | `TIMESTAMPTZ` | NO | `CURRENT_TIMESTAMP` | - | 作成・更新日時 |
+
+#### `repository_commits`（GitHub 連携コミット履歴）
+
+- PK: `id`、FK: `repository_id` → `project_repositories(id)` (`ON DELETE CASCADE`)、`UNIQUE (repository_id, commit_sha)`、インデックス: `idx_repository_commits_repo_committed (repository_id, committed_at DESC, id DESC)`。
+
+#### `issue_commits`（チケット・コミット紐付け）
+
+- 複合 PK: `(issue_id, commit_id)`、FK: `issue_id` → `issues(id)` (`ON DELETE CASCADE`)、`commit_id` → `repository_commits(id)` (`ON DELETE CASCADE`)、インデックス: `idx_issue_commits_commit_id (commit_id)`。

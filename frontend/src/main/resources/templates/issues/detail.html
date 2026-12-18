@@ -134,6 +134,21 @@
     </div>
 
     <section class="card">
+      <h2>関連コミット</h2>
+      <p class="muted" th:if="${relatedCommits == null || relatedCommits.isEmpty()}">関連コミットはありません。</p>
+      <ul th:if="${relatedCommits != null && !relatedCommits.isEmpty()}" style="list-style:none; padding-left:0; margin:0;">
+        <li th:each="c : ${relatedCommits}" style="border-bottom:1px solid var(--border); padding:0.5rem 0;">
+          <a th:href="${c.htmlUrl}" target="_blank" rel="noopener noreferrer">
+            <code th:text="${c.shortSha}">a1b2c3d</code>
+          </a>
+          <span th:text="${c.message}" style="margin-left:0.5rem;">commit message</span>
+          <span class="muted" style="margin-left:0.5rem; font-size:0.85rem;"
+                th:text="${c.authorName} + ' / ' + ${c.committedAt}">author / timestamp</span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="card">
       <h2>履歴・コメント</h2>
       <p class="muted" th:if="${journals == null || journals.isEmpty()}">履歴やコメントはまだありません。</p>
       <div th:each="j : ${journals}" style="border-bottom:1px solid var(--border); padding:0.75rem 0;">

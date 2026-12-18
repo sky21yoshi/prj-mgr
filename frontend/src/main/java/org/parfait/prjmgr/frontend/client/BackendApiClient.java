@@ -32,9 +32,13 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.PasswordResetResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectMemberDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectMemberRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectRepositoryDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectRepositoryRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectRoleSummaryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.RegisterRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.RepositoryCommitDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.RepositoryConnectionTestDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeEntryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeEntryRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeSummaryDto;
@@ -1255,6 +1259,131 @@ public class BackendApiClient {
   /** Bearer 認証ヘッダ値を生成します。 */
   private String bearer(String token) {
     return "Bearer " + token;
+  }
+
+  /**
+   * 指定プロジェクトの GitHub リポジトリ連携設定を取得します。未登録（404）の場合は {@code null} を返します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @return 連携リポジトリ設定（未登録時は {@code null}）
+   */
+  public ProjectRepositoryDto getProjectRepository(String token, Long projectId) {
+    try {
+      return execute(
+          () ->
+              restClient
+                  .get()
+                  .uri("/api/projects/{projectId}/repository", projectId)
+                  .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                  .retrieve()
+                  .body(ProjectRepositoryDto.class));
+    } catch (BackendApiException ex) {
+      if (ex.getStatusCode() == 404) {
+        return null;
+      }
+      throw ex;
+    }
+  }
+
+  /**
+   * 指定プロジェクトの GitHub リポジトリ連携設定を登録または更新します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param request 連携設定リクエスト
+   * @return 保存後の連携リポジトリ設定
+   */
+  public ProjectRepositoryDto upsertProjectRepository(
+      String token, Long projectId, ProjectRepositoryRequest request) {
+    return execute(
+        () ->
+            restClient
+                .put()
+                .uri("/api/projects/{projectId}/repository", projectId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(ProjectRepositoryDto.class));
+  }
+
+  /**
+   * 指定プロジェクトの GitHub リポジトリ連携設定を削除します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   */
+  public void deleteProjectRepository(String token, Long projectId) {
+    executeVoid(
+        () ->
+            restClient
+                .delete()
+                .uri("/api/projects/{projectId}/repository", projectId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .toBodilessEntity());
+  }
+
+  /**
+   * 登録済み GitHub リポジトリへの接続テストを実行します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @return 接続テスト結果
+   */
+  public RepositoryConnectionTestDto testProjectRepository(String token, Long projectId) {
+    return execute(
+        () ->
+            restClient
+                .post()
+                .uri("/api/projects/{projectId}/repository/test", projectId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(RepositoryConnectionTestDto.class));
+  }
+
+  /**
+   * 指定プロジェクトの連携リポジトリに取り込まれたコミット一覧をページング取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param page ページ番号（0 始まり）
+   * @param size 1 ページあたりの件数
+   * @return コミット一覧ページ
+   */
+  public PageDto<RepositoryCommitDto> listProjectCommits(
+      String token, Long projectId, int page, int size) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri(
+                    "/api/projects/{projectId}/repository/commits?page={page}&size={size}",
+                    projectId,
+                    page,
+                    size)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(new ParameterizedTypeReference<PageDto<RepositoryCommitDto>>() {}));
+  }
+
+  /**
+   * 指定チケットに紐づく関連コミット一覧を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param issueId チケット ID
+   * @return 関連コミット一覧
+   */
+  public List<RepositoryCommitDto> listIssueCommits(String token, Long issueId) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri("/api/issues/{issueId}/commits", issueId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(new ParameterizedTypeReference<List<RepositoryCommitDto>>() {}));
   }
 
   /** 戻り値のある API 呼び出しを実行し、HTTP エラーを {@link BackendApiException} へ変換します。 */

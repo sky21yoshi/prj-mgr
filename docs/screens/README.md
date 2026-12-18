@@ -1,11 +1,11 @@
 # 画面詳細設計書 目次・共通仕様
 
-`prj-mgr` フロントエンド（Spring Boot + Thymeleaf）における全 17 画面の詳細設計書一覧および全画面共通仕様です。  
+`prj-mgr` フロントエンド（Spring Boot + Thymeleaf）における全 18 画面の詳細設計書一覧および全画面共通仕様です。  
 画面全体の概要・遷移方針は [画面レイアウト定義書](../04_display.md)、API の詳細契約は [API インターフェース仕様書](../03_interface.md) を参照してください。
 
 ---
 
-## 1. 画面詳細設計書一覧（全 17 画面）
+## 1. 画面詳細設計書一覧（全 18 画面）
 
 ### 1.1 認証・ホーム・ユーザー系（5 画面）
 
@@ -17,7 +17,7 @@
 | SCR-04 | ユーザー情報変更 | `/profile` | `templates/profile/edit.html` | 必須 | [SCR-04_profile_edit.md](SCR-04_profile_edit.md) |
 | SCR-05 | ユーザー管理 | `/admin/users` | `templates/admin/users.html` | 必須（システム管理者） | [SCR-05_admin_users.md](SCR-05_admin_users.md) |
 
-### 1.2 プロジェクト・工数系（4 画面）
+### 1.2 プロジェクト・工数系（5 画面）
 
 | 画面 ID | 画面名 | URL | テンプレート | 認証・権限 | 詳細設計書 |
 | :---: | :--- | :--- | :--- | :---: | :--- |
@@ -25,6 +25,7 @@
 | SCR-07 | プロジェクト作成・編集 | `/projects/new`, `/projects/{id}/edit` | `templates/projects/form.html` | 必須 | [SCR-07_projects_form.md](SCR-07_projects_form.md) |
 | SCR-08 | プロジェクト詳細 | `/projects/{id}` | `templates/projects/detail.html` | 必須 | [SCR-08_projects_detail.md](SCR-08_projects_detail.md) |
 | SCR-09 | 工数管理 | `/time-entries` | `templates/time-entries/list.html` | 必須 | [SCR-09_time_entries_list.md](SCR-09_time_entries_list.md) |
+| SCR-18 | GitHub リポジトリ連携・コミット一覧 | `/projects/{id}/repository` | `templates/projects/repository.html` | 必須（設定変更は `PROJECT_MANAGE`） | [SCR-18_projects_repository.md](SCR-18_projects_repository.md) |
 
 ### 1.3 チケット基本系（3 画面）
 
