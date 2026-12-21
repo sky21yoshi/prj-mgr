@@ -1,15 +1,15 @@
 # 実装状況一覧
 
 対象仕様: `docs/01_overview.md`  
-確認日: 2026-12-15
+確認日: 2026-12-21
 
 ## サマリー
 
 | 状況 | 件数 | 概要 |
 | :--- | :---: | :--- |
-| 実装済み | 6 | チケット基本機能・親子/関連、フィルタ・一括編集・CSV入出力、工数記録、ロール権限制御、チケットテンプレート |
+| 実装済み | 8 | チケット基本機能・親子/関連、フィルタ・一括編集・CSV入出力、ガントチャート、工数記録、リポジトリ連携、ロール権限制御、チケットテンプレート |
 | 一部実装 | 7 | ロードマップ（バージョンのみ）、工数集計、REST API、検索、プロジェクト管理、グループ、マイページ |
-| 未実装 | 14 | ガントチャート、カレンダー、工数代理入力/CSV、情報共有全般（Wiki等）、外部連携全般、カスタムフィールド、拡張ボード等 |
+| 未実装 | 12 | カレンダー、工数代理入力/CSV、情報共有全般（Wiki等）、メール通知/チャット連携、カスタムフィールド、拡張ボード等 |
 
 ---
 
@@ -22,7 +22,7 @@
 | **チケット作成・編集・履歴管理** | **実装済み** | トラッカー、ステータス、優先度、担当者（ユーザー／グループ）、開始予定日、期日、開始日（実績）、完了日（実績）、ステータス連動の開始日・完了日 JST 当日自動入力（却下除外・再完了時上書き・未来日の未入力正規化・単体/一括/CSV/親ロールアップ全経路対応）、予定工数、進捗率、ウォッチャー、変更履歴・コメント（`issue_journals`：単体編集の全 15 項目差分記録・過去履歴を含む日本語ラベル＆名称解決・担当者 1 行統合・説明簡潔表示・非公開親チケット権限フォールバック）、説明欄・コメント欄のマークダウン描画および編集/プレビュー切替（`commonmark` + `jsoup` 許可リストサニタイズ、`POST /markdown/preview`） | — | `backend/.../entity/Issue.java`<br>`backend/.../service/IssueActualDateService.java`<br>`backend/.../controller/IssueController.java`<br>`backend/.../service/IssueJournalFormatterService.java`<br>`frontend/.../service/MarkdownRenderer.java`<br>`frontend/.../controller/MarkdownPreviewController.java`<br>`frontend/.../templates/issues/detail.html`<br>`frontend/.../templates/issues/form.html` |
 | **親子チケット・関連チケット** | **実装済み** | 親子階層（`parent_id`）、プロジェクト横断認可チェック（全 4 経路の `parentId` 新規/変更時 `ISSUE_EDIT` 検証・単体 `versionId` 所属一致検証・`addRelation` 関連先閲覧権限検証）、子チケットからの親・祖先チケット自動反映（ステータス・予定工数合計・加重平均進捗率・却下除外・変化時履歴記録・子持ち親の 3 項目保護・編集画面読み取り専用）、チケット一覧での親子階層表示（`GET /api/issues?hierarchical=true`、親直下への子・孫再帰配置、`depth` 付与、インデント・`└` 記号・上限 5 段、循環参照安全処理）、親チケット番号入力時の題名プレビュー表示（`/issues/{id}/summary`）、関連チケットの追加・削除 | — | `backend/.../service/IssueRollupService.java`<br>`backend/.../service/IssueService.java`<br>`backend/.../service/IssueBulkCsvService.java`<br>`backend/.../controller/IssueController.java`<br>`frontend/.../templates/issues/list.html`<br>`frontend/.../templates/issues/form.html`<br>`frontend/.../templates/issues/bulk-form.html` |
 | **フィルタ・一括編集・インポート／エクスポート** | **実装済み** | 複数条件での絞り込み（未クローズ既定 / すべて / 個別ステータス、`openOnly` API 対応）、チェックボックス選択による一括編集（`/issues/bulk-edit`、`POST /api/issues/bulk-edit`、All-or-Nothing・履歴記録）、選択チケットの CSV エクスポート（UTF-8 BOM・日本語ヘッダー・数式無害化）、CSV 一括インポート（`/issues/import`、テンプレート提供・日英ヘッダー両対応・`CREATE_ONLY` / `UPSERT`・All-or-Nothing） | — | `backend/.../service/IssueBulkCsvService.java`<br>`backend/.../controller/IssueController.java`<br>`frontend/.../service/IssueCsvCodec.java`<br>`frontend/.../templates/issues/list.html`<br>`frontend/.../templates/issues/bulk-edit.html`<br>`frontend/.../templates/issues/import.html` |
-| **ガントチャート** | **未実装** | — | 工程表の自動描画機能全般 | — |
+| **ガントチャート** | **実装済み** | 専用画面（`/gantt`）および専用 API（`GET /api/gantt`）による工程表描画。共通ヘッダー・プロジェクト詳細からの導線、閲覧権限チェック（非公開プロジェクト `403` / 不在 `404`）、親子階層表示（開始予定日昇順・期日昇順・ID 昇順、視覚上限 5 段、折りたたみ／展開連動）、予定バー・進捗率・片側日付単日マーカー・2 段実績バー（初期 ON、ON/OFF でコンパクト表示切替、進行中実績の JST 当日延伸）、JST 基準の遅延強調（完了・却下除外）・今日ライン・週末背景色、バージョン期日のマイルストーン帯・破線表示、日／週／月切替・前後期間移動・今日へ移動、チケット一覧と統一された絞り込み条件、ツールチップ・詳細画面遷移、500 件上限切り詰め＋警告表示、Sticky 左ペインによる左右行高さ・縦スクロール完全同期 | ドラッグ＆ドロップによる日付編集、依存関係矢印の描画、クリティカルパス計算、PDF／画像エクスポート、日本の祝日判定（v1 スコープ外） | `backend/.../controller/GanttController.java`<br>`backend/.../service/GanttService.java`<br>`backend/.../dto/GanttResponse.java`<br>`frontend/.../controller/GanttController.java`<br>`frontend/.../templates/gantt/index.html`<br>`frontend/.../static/css/gantt.css`<br>`frontend/.../static/js/gantt-chart.js` |
 | **カレンダー** | **未実装** | — | カレンダー形式での一覧表示全般 | — |
 | **ロードマップ** | **一部実装** | バージョン（マイルストーン）の登録・一覧表示（API では更新も可） | バージョンごとのチケット達成状況・進捗率を集計表示するロードマップ画面 | `backend/.../controller/ProjectController.java`<br>`frontend/.../templates/projects/detail.html` |
 
@@ -56,7 +56,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **リポジトリ連携** | **実装済み** | プロジェクト単位の GitHub リポジトリ連携設定（パブリック／プライベート PAT・Webhook シークレットの AES-256-GCM 暗号化保存・平文非露出・接続テスト）、`POST /webhooks/github/{webhookToken}` による HMAC-SHA256 署名検証付きプッシュ Webhook 受信、対象ブランチ判定・冪等コミット保存・一覧表示（`/projects/{id}/repository`）、`#ID` チケット紐付け（`/issues/{id}` 関連コミット表示）、クローズ用キーワード（`fixes`/`closes`/`resolves #ID` 等）によるチケット自動完了化（進捗率 100%・開始日/完了日自動入力・親自動集計・履歴記録） | SVN / Mercurial / GitLab・PR 連携・ソースコードブラウザ | `backend/.../controller/ProjectRepositoryController.java`<br>`backend/.../controller/GitHubWebhookController.java`<br>`backend/.../service/GitHubWebhookService.java`<br>`backend/.../service/SecretCryptoService.java`<br>`frontend/.../controller/ProjectRepositoryController.java`<br>`frontend/.../templates/projects/repository.html` |
 | **メール通知・メール受信** | **未実装** | — | メール送信通知、受信メールからのチケット作成・更新全般 | — |
-| **REST API・Webhooks** | **一部実装** | JWT 認証付きの REST API（認証、ユーザー／グループ、プロジェクト、チケット、工数、テンプレート、マスタ） | イベント駆動の Webhooks | `backend/.../controller/*.java` |
+| **REST API・Webhooks** | **一部実装** | JWT 認証付きの REST API（認証、ユーザー／グループ、プロジェクト、チケット、ガントチャート、工数、テンプレート、マスタ） | イベント駆動の Webhooks | `backend/.../controller/*.java` |
 | **全文検索・Atomフィード** | **一部実装** | チケット一覧の `keyword` 検索 | 複数機能をまたぐ横断全文検索、Atom フィード配信 | `backend/.../service/IssueService.java` |
 
 ---
