@@ -25,6 +25,7 @@
 | 13 | テンプレート一括チケット起票 | `/issues/bulk-new` | [issues/bulk-form.html](../frontend/src/main/resources/templates/issues/bulk-form.html) | 必須 | 選択テンプレートと共通条件からの一括チケット起票 |
 | 14 | ユーザー情報変更 | `/profile` | [profile/edit.html](../frontend/src/main/resources/templates/profile/edit.html) | 必須 | 自分の基本情報・システム権限降格・パスワード変更・参加プロジェクト下位ロール追加 |
 | 15 | GitHub リポジトリ連携・コミット一覧 | `/projects/{id}/repository` | [projects/repository.html](../frontend/src/main/resources/templates/projects/repository.html) | 必須 | GitHub リポジトリ連携設定・接続確認・Webhook URL 表示・コミット履歴ページング一覧 |
+| 16 | ガントチャート | `/gantt` | [gantt/index.html](../frontend/src/main/resources/templates/gantt/index.html) | 必須 | 親子階層・予実 2 段バー・進捗率・遅延強調・マイルストーン・粒度切替対応の工程表描画 |
 
 ---
 
@@ -42,6 +43,7 @@ flowchart LR
     IssList["/issues (チケット一覧)"]
     IssForm["/issues/new, /edit"]
     IssDetail["/issues/{id} (詳細)"]
+    Gantt["/gantt (ガントチャート)"]
     Time["/time-entries (工数管理)"]
     Profile["/profile (ユーザー情報変更)"]
 
@@ -51,6 +53,7 @@ flowchart LR
     Register --> Home
     Home --> PrjList
     Home --> IssList
+    Home --> Gantt
     Home --> Time
     Home --> Profile
 
@@ -59,8 +62,10 @@ flowchart LR
     PrjDetail --> PrjForm
     PrjDetail --> PrjRepo
     PrjDetail --> IssList
+    PrjDetail --> Gantt
     PrjDetail --> IssForm
     PrjRepo --> IssDetail
+    Gantt --> IssDetail
 
     IssList --> IssForm
     IssList --> IssDetail
@@ -120,7 +125,7 @@ flowchart LR
 
 #### プロジェクト詳細 (`/projects/{id}`)
 
-- **概要カード**: プロジェクト名、識別子、ステータス、説明、操作ボタン群（`チケット一覧`、`チケット起票`、`リポジトリ`、`編集`、`削除`）。
+- **概要カード**: プロジェクト名、識別子、ステータス、説明、操作ボタン群（`チケット一覧`、`ガントチャート`、`チケット起票`、`リポジトリ`、`編集`、`削除`）。
 - **2 カラムグリッド**:
   - 左カード「バージョン（マイルストーン）」: バージョン名・期日・状態の一覧表 + 下部に「バージョン追加」フォーム（`バージョン名 *`、`期日`、`説明`）。
   - 右カード「メンバー管理」: ユーザー・ロールバッジ・削除ボタンの一覧表 + 下部に「メンバー追加・ロール変更」フォーム（`ユーザー` セレクト、`ロール` 複数チェックボックス）。
@@ -199,3 +204,10 @@ flowchart LR
 - **基本情報・システム権限カード**: `ユーザー名`（読み取り専用）、`表示名`、`メールアドレス`、`言語設定`（`ja` / `en`）、`システム権限`（管理者のみ「一般ユーザーへ降格」を選択可、一般ユーザーは昇格不可表示）。更新後はヘッダー表示およびセッション情報へ即時反映。
 - **パスワード変更カード**: `現在のパスワード`、`新しいパスワード（8文字以上）`、`新しいパスワード（確認用）`。変更後も現在のログインセッションを維持。
 - **参加プロジェクトのロール設定カード**: 参加プロジェクトごとに現在保持しているロールバッジ一覧と、現在の最上位ロールと同等以下の追加可能な下位ロール選択・追加フォーム（既存ロールの削除は不可）。
+
+### 4.9 ガントチャート (`/gantt`)
+
+- **導線**: 共通ヘッダーの `ガントチャート` リンク（`/gantt`）およびプロジェクト詳細画面の `ガントチャート` ボタン（`/gantt?projectId={id}`）から遷移。
+- **絞り込みフォーム**: `プロジェクト`、`トラッカー`、`ステータス`（デフォルト `未クローズ` / `すべて` / 個別ステータス）、`優先度`、`担当者`（統合セレクト）、`対象バージョン`（プロジェクト選択時のみ有効）、`キーワード`、`絞り込み` / `リセット` ボタン。
+- **ツールバー・凡例**: 表示粒度切替（`日`［デフォルト］ / `週` / `月`）、期間移動（`前の期間` / `今日へ移動` / `次の期間`）、`実績バーを表示` チェックボックス（初期 ON、OFF でコンパクト表示）、500 件超過警告バナー、凡例。
+- **工程表本体（単一スクロールコンテナ＋Sticky 左ペイン）**: 左ペインに親子階層インデント（視覚上限 5 段）・折りたたみトグル・`#ID 題名`（詳細リンク）・ステータス・担当者を表示し、右ペインに予定バー（進捗率塗りつぶし）・下段実績バー・単日マーカー・遅延強調・JST 今日ライン・週末背景・マイルストーン帯およびツールチップを描画。

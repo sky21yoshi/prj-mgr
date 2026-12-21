@@ -1,0 +1,70 @@
+package org.parfait.prjmgr.backend.controller;
+
+import org.parfait.prjmgr.backend.dto.GanttResponse;
+import org.parfait.prjmgr.backend.security.UserPrincipal;
+import org.parfait.prjmgr.backend.service.GanttService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/** ガントチャート描画用データを提供する REST API コントローラ。 */
+@RestController
+@RequestMapping("/api/gantt")
+public class GanttController {
+
+  private final GanttService ganttService;
+
+  public GanttController(GanttService ganttService) {
+    this.ganttService = ganttService;
+  }
+
+  /**
+   * 指定された検索条件に一致するガントチャート描画データ一式を取得します。
+   *
+   * @param projectId プロジェクト ID（任意）
+   * @param statusId ステータス ID（任意）
+   * @param openOnly 未クローズのみ抽出する場合は true（任意）
+   * @param trackerId トラッカー ID（任意）
+   * @param priorityId 優先度 ID（任意）
+   * @param assigneeId 担当者ユーザー ID（任意）
+   * @param assigneeGroupId 担当グループ ID（任意）
+   * @param unassignedGroup 担当グループ未設定のみ抽出する場合は true（任意）
+   * @param unassigned 個人・グループとも未割り当てのみ抽出する場合は true（任意）
+   * @param versionId バージョン ID（任意）
+   * @param keyword 検索キーワード（任意）
+   * @param principal 認証済みユーザー情報
+   * @return ガントチャート描画データレスポンス
+   */
+  @GetMapping
+  public ResponseEntity<GanttResponse> getGantt(
+      @RequestParam(required = false) Long projectId,
+      @RequestParam(required = false) Long statusId,
+      @RequestParam(required = false) Boolean openOnly,
+      @RequestParam(required = false) Long trackerId,
+      @RequestParam(required = false) Long priorityId,
+      @RequestParam(required = false) Long assigneeId,
+      @RequestParam(required = false) Long assigneeGroupId,
+      @RequestParam(required = false) Boolean unassignedGroup,
+      @RequestParam(required = false) Boolean unassigned,
+      @RequestParam(required = false) Long versionId,
+      @RequestParam(required = false) String keyword,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.ok(
+        ganttService.getGanttData(
+            projectId,
+            statusId,
+            openOnly,
+            trackerId,
+            priorityId,
+            assigneeId,
+            assigneeGroupId,
+            unassignedGroup,
+            unassigned,
+            versionId,
+            keyword,
+            principal.getId()));
+  }
+}

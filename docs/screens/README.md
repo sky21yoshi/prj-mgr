@@ -1,11 +1,11 @@
 # 画面詳細設計書 目次・共通仕様
 
-`prj-mgr` フロントエンド（Spring Boot + Thymeleaf）における全 18 画面の詳細設計書一覧および全画面共通仕様です。  
+`prj-mgr` フロントエンド（Spring Boot + Thymeleaf）における全 19 画面の詳細設計書一覧および全画面共通仕様です。  
 画面全体の概要・遷移方針は [画面レイアウト定義書](../04_display.md)、API の詳細契約は [API インターフェース仕様書](../03_interface.md) を参照してください。
 
 ---
 
-## 1. 画面詳細設計書一覧（全 18 画面）
+## 1. 画面詳細設計書一覧（全 19 画面）
 
 ### 1.1 認証・ホーム・ユーザー系（5 画面）
 
@@ -27,13 +27,14 @@
 | SCR-09 | 工数管理 | `/time-entries` | `templates/time-entries/list.html` | 必須 | [SCR-09_time_entries_list.md](SCR-09_time_entries_list.md) |
 | SCR-18 | GitHub リポジトリ連携・コミット一覧 | `/projects/{id}/repository` | `templates/projects/repository.html` | 必須（設定変更は `PROJECT_MANAGE`） | [SCR-18_projects_repository.md](SCR-18_projects_repository.md) |
 
-### 1.3 チケット基本系（3 画面）
+### 1.3 チケット基本・工程表系（4 画面）
 
 | 画面 ID | 画面名 | URL | テンプレート | 認証・権限 | 詳細設計書 |
 | :---: | :--- | :--- | :--- | :---: | :--- |
 | SCR-10 | チケット一覧 | `/issues` | `templates/issues/list.html` | 必須 | [SCR-10_issues_list.md](SCR-10_issues_list.md) |
 | SCR-11 | チケット起票・編集 | `/issues/new`, `/issues/{id}/edit` | `templates/issues/form.html` | 必須 | [SCR-11_issues_form.md](SCR-11_issues_form.md) |
 | SCR-12 | チケット詳細 | `/issues/{id}` | `templates/issues/detail.html` | 必須 | [SCR-12_issues_detail.md](SCR-12_issues_detail.md) |
+| SCR-19 | ガントチャート | `/gantt` | `templates/gantt/index.html` | 必須 | [SCR-19_gantt.md](SCR-19_gantt.md) |
 
 ### 1.4 チケット一括・CSV・テンプレート系（5 画面）
 
@@ -78,6 +79,7 @@
 | ブランドリンク `prj-mgr` | 常時表示 | `GET /`（SCR-01） |
 | `プロジェクト` | `currentUser != null` | `GET /projects`（SCR-06） |
 | `チケット` | `currentUser != null` | `GET /issues`（SCR-10） |
+| `ガントチャート` | `currentUser != null` | `GET /gantt`（SCR-19） |
 | `テンプレート` | `currentUser != null` | `GET /issue-templates`（SCR-16） |
 | `工数管理` | `currentUser != null` | `GET /time-entries`（SCR-09） |
 | `ユーザー管理` | `currentUser != null && currentUser.admin` | `GET /admin/users`（SCR-05） |

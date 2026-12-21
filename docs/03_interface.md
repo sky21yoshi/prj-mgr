@@ -445,3 +445,17 @@ Authorization: Bearer <accessToken>
 - **`GET /api/projects/{projectId}/repository/commits`**: 取り込み済みコミット一覧ページング取得（`page`, `size`、コミット日時降順）。
 - **`GET /api/issues/{issueId}/commits`**: 指定チケットの関連コミット一覧取得（チケット所属プロジェクトの閲覧権限必須）。
 - **`POST /webhooks/github/{webhookToken}`**: GitHub Webhook 受信エンドポイント（JWT 不要、代わりに `X-Hub-Signature-256` の HMAC-SHA256 署名検証必須。不一致は `401`）。`ping` イベント疎通、および対象ブランチへの `push` イベントによるコミット冪等保存・`#ID` チケット紐付け・クローズ用キーワード（`fixes`/`closes`/`resolves #ID` 等）による自動完了化（進捗率 `100%`・開始日/完了日自動入力・親自動集計・履歴記録）を実行。
+
+---
+
+### 3.11 ガントチャート (`/api/gantt`)
+
+#### `GET /api/gantt`
+
+- **用途**: ガントチャート描画に必要なチケット一覧（親子階層・同一階層内は開始予定日昇順・期日昇順・ID 昇順、最大 500 件）、対象バージョン（マイルストーン）、JST 当日基準日、および初期表示期間を一括返却します。
+- **認証 / 認可**: Bearer JWT 必須。システム管理者は全プロジェクト、一般ユーザーは公開プロジェクトおよび所属プロジェクトのみ対象。`projectId` 明示指定時に存在しない場合は `404 Not Found`、閲覧権限のない非公開プロジェクトの場合は `403 Forbidden`。
+- **クエリパラメータ**: `projectId`, `statusId`, `openOnly`, `trackerId`, `priorityId`, `assigneeId`, `assigneeGroupId`, `unassignedGroup`, `unassigned`, `versionId`, `keyword`（いずれも任意）。
+- **レスポンス (`200 OK`, `application/json`)**:
+  - `today` (`YYYY-MM-DD`, JST 当日)、`rangeStart` / `rangeEnd`（余白込み初期表示期間。日付 0 件時は当日中心の前後 1 か月）、`totalCount`（上限切り詰め前の総一致件数）、`maxItems`（`500`）、`truncated`（上限超過時 `true`）
+  - `items`: `id`, `projectId`, `projectName`, `parentId`, `displayParentId`, `depth`, `hasChildren`, `trackerName`, `statusName`, `closed`, `priorityName`, `versionId`, `versionName`, `subject`, `assigneeName`, `assigneeGroupName`, `startDate`, `dueDate`, `actualStartDate`, `actualEndDate`, `doneRatio`, `delayed`（`!closed && dueDate < today`）
+  - `milestones`: 期日設定済みバージョンの `id`, `projectId`, `projectName`, `name`, `dueDate`, `status`（期日昇順）

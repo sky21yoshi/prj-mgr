@@ -110,7 +110,7 @@ docs/
 ├── 11_use_manual.md                                 # 更新: ガントチャート利用手順追記
 └── screens/
     ├── README.md                                    # 更新: ガントチャート画面設計書リンク追記
-    └── SCR-016-gantt-chart.md                       # 新規: ガントチャート画面詳細設計書（既存採番に合わせて調整）
+    └── SCR-19_gantt.md                              # 新規: ガントチャート画面詳細設計書
 ```
 
 **Structure Decision**: 既存の 2 モジュール構成（`backend/` + `frontend/`）を維持し、ガントチャート専用の Controller / Service / DTO / テンプレート / 静的アセット（`gantt.css`, `gantt-chart.js`）を最小限の影響範囲で追加する。データベース DDL/DML の変更は不要。

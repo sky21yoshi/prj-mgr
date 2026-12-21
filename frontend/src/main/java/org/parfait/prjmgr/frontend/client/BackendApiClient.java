@@ -11,6 +11,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ChangePasswordRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ErrorResponse;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.GanttResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HealthStatusDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueBulkEditRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueBulkEditResponseDto;
@@ -792,6 +793,67 @@ public class BackendApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(new ParameterizedTypeReference<PageDto<IssueDto>>() {}));
+  }
+
+  /**
+   * 指定条件に一致するガントチャート描画データ一式を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID（任意）
+   * @param statusId ステータス ID（任意）
+   * @param openOnly 未クローズのみ抽出する場合は {@code true}（任意）
+   * @param trackerId トラッカー ID（任意）
+   * @param priorityId 優先度 ID（任意）
+   * @param assigneeId 担当者ユーザー ID（任意）
+   * @param assigneeGroupId 担当グループ ID（任意）
+   * @param unassignedGroup 担当グループ未設定のみ抽出する場合は {@code true}（任意）
+   * @param unassigned 個人ユーザー・担当グループのいずれも未設定のみ抽出する場合は {@code true}（任意）
+   * @param versionId バージョン ID（任意）
+   * @param keyword 検索キーワード（任意）
+   * @return ガントチャート描画データ一式
+   */
+  public GanttResponseDto getGantt(
+      String token,
+      Long projectId,
+      Long statusId,
+      Boolean openOnly,
+      Long trackerId,
+      Long priorityId,
+      Long assigneeId,
+      Long assigneeGroupId,
+      Boolean unassignedGroup,
+      Boolean unassigned,
+      Long versionId,
+      String keyword) {
+    UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/api/gantt");
+    Optional.ofNullable(projectId).ifPresent(v -> builder.queryParam("projectId", v));
+    Optional.ofNullable(statusId).ifPresent(v -> builder.queryParam("statusId", v));
+    if (Boolean.TRUE.equals(openOnly)) {
+      builder.queryParam("openOnly", true);
+    }
+    Optional.ofNullable(trackerId).ifPresent(v -> builder.queryParam("trackerId", v));
+    Optional.ofNullable(priorityId).ifPresent(v -> builder.queryParam("priorityId", v));
+    Optional.ofNullable(assigneeId).ifPresent(v -> builder.queryParam("assigneeId", v));
+    Optional.ofNullable(assigneeGroupId).ifPresent(v -> builder.queryParam("assigneeGroupId", v));
+    if (Boolean.TRUE.equals(unassignedGroup)) {
+      builder.queryParam("unassignedGroup", true);
+    }
+    if (Boolean.TRUE.equals(unassigned)) {
+      builder.queryParam("unassigned", true);
+    }
+    Optional.ofNullable(versionId).ifPresent(v -> builder.queryParam("versionId", v));
+    if (keyword != null && !keyword.isBlank()) {
+      builder.queryParam("keyword", keyword);
+    }
+    String uri = builder.toUriString();
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri(uri)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(GanttResponseDto.class));
   }
 
   /**

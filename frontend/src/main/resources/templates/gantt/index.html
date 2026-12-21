@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('ガントチャート')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+  <link rel="stylesheet" th:href="@{/css/gantt.css}">
+
+  <main class="container-wide">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+      <div class="page-header">
+        <div>
+          <h1>ガントチャート</h1>
+          <span class="muted"
+                th:text="'表示件数: ' + ${ganttData.items.size()} + ' 件（全一致: ' + ${ganttData.totalCount} + ' 件）'">
+            表示件数: 0 件
+          </span>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <a th:href="@{/issues(projectId=${selectedProjectId})}" class="btn">チケット一覧</a>
+          <a th:href="@{/issues/new(projectId=${selectedProjectId})}" class="btn btn-primary">新規チケット起票</a>
+        </div>
+      </div>
+
+      <form th:action="@{/gantt}" method="get" class="form-inline" style="margin-bottom:1rem;">
+        <div class="form-group">
+          <label for="g-project">プロジェクト</label>
+          <select id="g-project" name="projectId" class="form-control">
+            <option value="">すべて</option>
+            <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
+                    th:selected="${selectedProjectId == p.id}"></option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="g-tracker">トラッカー</label>
+          <select id="g-tracker" name="trackerId" class="form-control">
+            <option value="">すべて</option>
+            <option th:each="t : ${masters.trackers}" th:value="${t.id}" th:text="${t.name}"
+                    th:selected="${selectedTrackerId == t.id}"></option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="g-status">ステータス</label>
+          <select id="g-status" name="statusId" class="form-control">
+            <option value="open" th:selected="${selectedStatusId == 'open'}">未クローズ</option>
+            <option value="all" th:selected="${selectedStatusId == 'all'}">すべて</option>
+            <option th:each="s : ${masters.statuses}" th:value="${s.id}" th:text="${s.name}"
+                    th:selected="${selectedStatusId != null && selectedStatusId == s.id.toString()}"></option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="g-priority">優先度</label>
+          <select id="g-priority" name="priorityId" class="form-control">
+            <option value="">すべて</option>
+            <option th:each="pr : ${masters.priorities}" th:value="${pr.id}" th:text="${pr.name}"
+                    th:selected="${selectedPriorityId == pr.id}"></option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="g-assignee">担当者</label>
+          <select id="g-assignee" name="assignee" class="form-control">
+            <option value="">すべて</option>
+            <option value="unassigned" th:selected="${selectedAssignee == 'unassigned'}">未割り当て</option>
+            <optgroup label="ユーザー" th:if="${users != null && !users.isEmpty()}">
+              <option th:each="u : ${users}" th:value="'user:' + ${u.id}"
+                      th:text="${u.displayName} + ' (@' + ${u.username} + ')'"
+                      th:selected="${selectedAssignee == 'user:' + u.id}"></option>
+            </optgroup>
+            <optgroup label="グループ" th:if="${groups != null && !groups.isEmpty()}">
+              <option th:each="g : ${groups}" th:value="'group:' + ${g.id}" th:text="${g.name}"
+                      th:selected="${selectedAssignee == 'group:' + g.id}"></option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="g-version">対象バージョン</label>
+          <select id="g-version" name="versionId" class="form-control"
+                  th:disabled="${selectedProjectId == null}">
+            <option value="" th:text="${selectedProjectId == null} ? 'プロジェクトを選択' : 'すべて'">すべて</option>
+            <option th:each="v : ${versions}" th:value="${v.id}" th:text="${v.name}"
+                    th:selected="${selectedVersionId == v.id}"></option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="g-kw">キーワード</label>
+          <input id="g-kw" name="keyword" type="text" class="form-control"
+                 th:value="${keyword}" placeholder="題名・説明">
+        </div>
+        <button type="submit" class="btn btn-primary">絞り込み</button>
+        <a th:href="@{/gantt}" class="btn">リセット</a>
+      </form>
+
+      <div id="gantt-truncated-warning" class="gantt-warning" th:if="${ganttData.truncated}"
+           th:text="'条件に一致するチケットが ' + ${ganttData.totalCount} + ' 件あるため、先頭 ' + ${ganttData.maxItems} + ' 件のみ表示しています。絞り込み条件を指定してください。'">
+      </div>
+
+      <div class="gantt-toolbar">
+        <div class="gantt-toolbar-group" role="group" aria-label="表示粒度切替">
+          <button type="button" class="btn btn-sm gantt-scale-btn active" data-scale="day">日</button>
+          <button type="button" class="btn btn-sm gantt-scale-btn" data-scale="week">週</button>
+          <button type="button" class="btn btn-sm gantt-scale-btn" data-scale="month">月</button>
+        </div>
+
+        <div class="gantt-toolbar-group" role="group" aria-label="表示期間移動">
+          <button type="button" id="gantt-prev-btn" class="btn btn-sm">◀ 前の期間</button>
+          <button type="button" id="gantt-today-btn" class="btn btn-sm">今日へ移動</button>
+          <button type="button" id="gantt-next-btn" class="btn btn-sm">次の期間 ▶</button>
+          <span id="gantt-range-label" class="muted" style="font-size:0.85rem; margin-left:0.4rem;"></span>
+        </div>
+
+        <div class="gantt-toolbar-group">
+          <label class="gantt-toggle-label">
+            <input type="checkbox" id="gantt-show-actual" checked>
+            実績バーを表示
+          </label>
+        </div>
+      </div>
+
+      <div class="gantt-legend" aria-label="凡例">
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch plan"></span>予定期間</span>
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch progress"></span>進捗率</span>
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch actual"></span>実績期間</span>
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch delayed"></span>遅延（期日超過・未完了）</span>
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch marker"></span>片側日付マーカー</span>
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch today"></span>今日ライン（JST）</span>
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch milestone"></span>マイルストーン（バージョン期日）</span>
+      </div>
+
+      <div id="gantt-empty-message" class="gantt-empty"
+           th:if="${ganttData.items == null || ganttData.items.isEmpty()}">
+        表示対象のチケットがありません。
+      </div>
+
+      <div id="gantt-scroll-container" class="gantt-scroll-container"
+           th:if="${ganttData.items != null && !ganttData.items.isEmpty()}">
+        <div id="gantt-canvas" class="gantt-canvas"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="gantt-tooltip" class="gantt-tooltip" role="tooltip" aria-hidden="true"></div>
+
+  <script id="gantt-data" type="application/json" th:utext="${ganttDataJson}">{}</script>
+  <script th:src="@{/js/gantt-chart.js}" defer></script>
+</body>
+</html>

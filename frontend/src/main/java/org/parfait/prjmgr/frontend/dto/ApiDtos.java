@@ -756,4 +756,44 @@ public final class ApiDtos {
       OffsetDateTime committedAt,
       String htmlUrl,
       List<LinkedIssueSummaryDto> linkedIssues) {}
+
+  /** ガントチャートの各行・バー描画用チケット DTO。 */
+  public record GanttIssueItemDto(
+      Long id,
+      Long projectId,
+      String projectName,
+      Long parentId,
+      Long displayParentId,
+      int depth,
+      boolean hasChildren,
+      String trackerName,
+      String statusName,
+      boolean closed,
+      String priorityName,
+      Long versionId,
+      String versionName,
+      String subject,
+      String assigneeName,
+      String assigneeGroupName,
+      LocalDate startDate,
+      LocalDate dueDate,
+      LocalDate actualStartDate,
+      LocalDate actualEndDate,
+      short doneRatio,
+      boolean delayed) {}
+
+  /** ガントチャートのタイムライン上に表示するバージョン（マイルストーン）DTO。 */
+  public record GanttMilestoneItemDto(
+      Long id, Long projectId, String projectName, String name, LocalDate dueDate, String status) {}
+
+  /** ガントチャート描画データ一式 DTO。 */
+  public record GanttResponseDto(
+      LocalDate today,
+      LocalDate rangeStart,
+      LocalDate rangeEnd,
+      int totalCount,
+      int maxItems,
+      boolean truncated,
+      List<GanttIssueItemDto> items,
+      List<GanttMilestoneItemDto> milestones) {}
 }

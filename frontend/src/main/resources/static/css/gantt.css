@@ -1,0 +1,682 @@
+/* ガントチャート画面専用スタイル */
+
+.container-wide {
+  max-width: 1440px;
+  width: 96%;
+  margin: 1.5rem auto;
+  padding: 0 1rem;
+}
+
+.gantt-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  background-color: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.gantt-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.gantt-scale-btn.active {
+  background-color: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+
+.gantt-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+
+.gantt-warning {
+  background-color: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+  border-radius: 6px;
+  padding: 0.65rem 1rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.92rem;
+}
+
+.gantt-legend {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-bottom: 0.75rem;
+}
+
+.gantt-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.gantt-legend-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.gantt-legend-swatch.plan {
+  background-color: #93c5fd;
+  border: 1px solid #3b82f6;
+}
+
+.gantt-legend-swatch.progress {
+  background-color: #2563eb;
+}
+
+.gantt-legend-swatch.actual {
+  background-color: #f59e0b;
+  height: 7px;
+}
+
+.gantt-legend-swatch.delayed {
+  background-color: #fecaca;
+  border: 1px solid #dc2626;
+}
+
+.gantt-legend-swatch.marker {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: #2563eb;
+}
+
+.gantt-legend-swatch.today {
+  width: 3px;
+  height: 14px;
+  border-radius: 0;
+  background-color: #ef4444;
+}
+
+.gantt-legend-swatch.milestone {
+  width: 10px;
+  height: 10px;
+  background-color: #7c3aed;
+  transform: rotate(45deg);
+  border-radius: 1px;
+}
+
+/* 単一スクロールコンテナ＋Sticky 左ペイン（左右行高さ・縦スクロールずれ 0 件構造） */
+.gantt-scroll-container {
+  --gantt-left-width: 440px;
+  --gantt-row-height: 46px;
+  --gantt-header-height: 56px;
+  overflow: auto;
+  max-height: 70vh;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background-color: #ffffff;
+  position: relative;
+}
+
+.gantt-scroll-container.gantt-compact {
+  --gantt-row-height: 34px;
+}
+
+.gantt-canvas {
+  position: relative;
+  min-width: 100%;
+  width: max-content;
+}
+
+/* ヘッダー行 */
+.gantt-header-row {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  height: var(--gantt-header-height);
+  background-color: #f1f5f9;
+  border-bottom: 2px solid var(--border);
+}
+
+.gantt-left-header {
+  position: sticky;
+  left: 0;
+  z-index: 8;
+  width: var(--gantt-left-width);
+  min-width: var(--gantt-left-width);
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 1fr 78px 96px;
+  align-items: center;
+  background-color: #f1f5f9;
+  border-right: 2px solid var(--border);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #334155;
+  padding: 0 0.5rem;
+  gap: 0.35rem;
+}
+
+.gantt-timeline-header {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.gantt-header-upper {
+  position: relative;
+  height: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.gantt-header-upper-cell {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding-left: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #334155;
+  border-right: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gantt-header-lower {
+  position: relative;
+  height: 30px;
+}
+
+.gantt-header-lower-cell {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  color: #475569;
+  border-right: 1px solid #e2e8f0;
+  line-height: 1.15;
+  user-select: none;
+}
+
+.gantt-header-lower-cell.weekend-sat {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+}
+
+.gantt-header-lower-cell.weekend-sun {
+  background-color: #fef2f2;
+  color: #b91c1c;
+}
+
+.gantt-header-lower-cell.is-today {
+  background-color: #fee2e2;
+  color: #991b1b;
+  font-weight: 700;
+}
+
+/* マイルストーン帯 */
+.gantt-milestone-row {
+  position: sticky;
+  top: var(--gantt-header-height);
+  z-index: 5;
+  display: flex;
+  height: 28px;
+  background-color: #faf5ff;
+  border-bottom: 1px solid #e9d5ff;
+}
+
+.gantt-milestone-left {
+  position: sticky;
+  left: 0;
+  z-index: 7;
+  width: var(--gantt-left-width);
+  min-width: var(--gantt-left-width);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 0.65rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #6b21a8;
+  background-color: #faf5ff;
+  border-right: 2px solid var(--border);
+}
+
+.gantt-milestone-track {
+  position: relative;
+  flex-shrink: 0;
+  height: 100%;
+}
+
+.gantt-milestone-chip {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-6px);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1px 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #581c87;
+  background-color: #f3e8ff;
+  border: 1px solid #c084fc;
+  border-radius: 10px;
+  white-space: nowrap;
+  cursor: default;
+  z-index: 2;
+}
+
+.gantt-milestone-diamond {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background-color: #7c3aed;
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+
+/* ボディ・各チケット行 */
+.gantt-body {
+  position: relative;
+}
+
+.gantt-row {
+  display: flex;
+  height: var(--gantt-row-height);
+  border-bottom: 1px solid #edf0f5;
+  background-color: #ffffff;
+}
+
+.gantt-row:hover {
+  background-color: #f8fafc;
+}
+
+.gantt-row.is-delayed .gantt-left-cell {
+  background-color: #fff5f5;
+}
+
+.gantt-left-cell {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  width: var(--gantt-left-width);
+  min-width: var(--gantt-left-width);
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 1fr 78px 96px;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.5rem;
+  background-color: #ffffff;
+  border-right: 2px solid var(--border);
+  font-size: 0.84rem;
+}
+
+.gantt-row:hover .gantt-left-cell {
+  background-color: #f8fafc;
+}
+
+.gantt-subject-cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 0.25rem;
+}
+
+.gantt-toggle-btn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background-color: #ffffff;
+  color: #475569;
+  font-size: 0.65rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gantt-toggle-btn:hover {
+  background-color: #e2e8f0;
+}
+
+.gantt-toggle-spacer {
+  width: 20px;
+  flex-shrink: 0;
+}
+
+.gantt-child-prefix {
+  color: #94a3b8;
+  font-size: 0.78rem;
+  flex-shrink: 0;
+}
+
+.gantt-issue-link {
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+
+.gantt-issue-link:hover {
+  color: var(--primary);
+}
+
+.gantt-issue-id {
+  color: var(--muted);
+  font-size: 0.76rem;
+  margin-right: 0.25rem;
+}
+
+.gantt-status-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  background-color: #e2e8f0;
+  color: #334155;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+.gantt-status-badge.is-closed {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.gantt-status-badge.is-delayed {
+  background-color: #fee2e2;
+  color: #991b1b;
+  font-weight: 600;
+}
+
+.gantt-assignee-cell {
+  font-size: 0.78rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 右ペイン（タイムライントラック） */
+.gantt-track-cell {
+  position: relative;
+  flex-shrink: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.gantt-bg-weekend {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.gantt-bg-weekend.sat {
+  background-color: rgba(239, 246, 255, 0.75);
+}
+
+.gantt-bg-weekend.sun {
+  background-color: rgba(254, 242, 242, 0.75);
+}
+
+.gantt-bg-gridline {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background-color: #f1f5f9;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.gantt-today-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background-color: #ef4444;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.gantt-milestone-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1.5px dashed #a855f7;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* 予定バー（上段） */
+.gantt-plan-bar {
+  position: absolute;
+  top: 6px;
+  height: 18px;
+  border-radius: 4px;
+  background-color: #bfdbfe;
+  border: 1px solid #3b82f6;
+  cursor: pointer;
+  z-index: 2;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.gantt-scroll-container.gantt-compact .gantt-plan-bar {
+  top: 8px;
+}
+
+.gantt-plan-bar:focus {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 1px;
+}
+
+.gantt-plan-bar.is-closed {
+  background-color: #d1fae5;
+  border-color: #10b981;
+}
+
+.gantt-plan-bar.is-delayed {
+  background-color: #fecaca;
+  border-color: #dc2626;
+}
+
+.gantt-plan-progress {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background-color: #2563eb;
+  pointer-events: none;
+}
+
+.gantt-plan-bar.is-closed .gantt-plan-progress {
+  background-color: #10b981;
+}
+
+.gantt-plan-bar.is-delayed .gantt-plan-progress {
+  background-color: #dc2626;
+}
+
+.gantt-plan-label {
+  position: relative;
+  z-index: 1;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #1e293b;
+  padding: 0 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 0 3px rgba(255, 255, 255, 0.85);
+}
+
+/* 単日マーカー（予定・片側のみ設定） */
+.gantt-plan-marker {
+  position: absolute;
+  top: 8px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: #2563eb;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1.5px #2563eb;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.gantt-scroll-container.gantt-compact .gantt-plan-marker {
+  top: 10px;
+}
+
+.gantt-plan-marker.due-only {
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+
+.gantt-plan-marker.is-delayed {
+  background-color: #dc2626;
+  box-shadow: 0 0 0 1.5px #dc2626;
+}
+
+.gantt-plan-marker.is-closed {
+  background-color: #10b981;
+  box-shadow: 0 0 0 1.5px #10b981;
+}
+
+/* 実績バー（下段） */
+.gantt-actual-bar {
+  position: absolute;
+  top: 29px;
+  height: 10px;
+  border-radius: 3px;
+  background-color: #f59e0b;
+  border: 1px solid #d97706;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.gantt-actual-bar.ongoing {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #f59e0b,
+    #f59e0b 5px,
+    #fbbf24 5px,
+    #fbbf24 10px
+  );
+  border-right-style: dashed;
+}
+
+.gantt-actual-marker {
+  position: absolute;
+  top: 29px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: #f59e0b;
+  border: 1.5px solid #b45309;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.gantt-scroll-container.gantt-compact .gantt-actual-bar,
+.gantt-scroll-container.gantt-compact .gantt-actual-marker {
+  display: none;
+}
+
+/* ツールチップ */
+.gantt-tooltip {
+  position: fixed;
+  z-index: 1000;
+  max-width: 340px;
+  background-color: #0f172a;
+  color: #f8fafc;
+  padding: 0.65rem 0.8rem;
+  border-radius: 6px;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.3);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  pointer-events: none;
+  display: none;
+}
+
+.gantt-tooltip-title {
+  font-weight: 700;
+  margin-bottom: 0.35rem;
+  color: #ffffff;
+}
+
+.gantt-tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.gantt-tooltip-label {
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.gantt-tooltip-delayed {
+  color: #fca5a5;
+  font-weight: 700;
+  margin-top: 0.25rem;
+}
+
+.gantt-empty {
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+@media (max-width: 768px) {
+  .gantt-scroll-container {
+    --gantt-left-width: 260px;
+  }
+
+  .gantt-left-header,
+  .gantt-left-cell {
+    grid-template-columns: 1fr 68px;
+  }
+
+  .gantt-left-header-assignee,
+  .gantt-assignee-cell {
+    display: none;
+  }
+}

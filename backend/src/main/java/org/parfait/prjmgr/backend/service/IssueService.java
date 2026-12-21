@@ -241,6 +241,69 @@ public class IssueService {
       Boolean hierarchical,
       Long userId,
       Pageable pageable) {
+    Specification<Issue> spec =
+        buildSearchSpecification(
+            projectId,
+            statusId,
+            openOnly,
+            trackerId,
+            priorityId,
+            assigneeId,
+            assigneeGroupId,
+            unassignedGroup,
+            unassigned,
+            versionId,
+            keyword,
+            userId);
+    if (!Boolean.TRUE.equals(hierarchical)) {
+      return issueRepository.findAll(spec, pageable).map(IssueResponse::from);
+    }
+
+    // フィルタ結果全体を「更新日時降順・同値時 ID 降順」で取得し、親子階層順に並べ替えてからページングする
+    Sort hierarchySort = Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("id"));
+    List<Issue> matchedIssues = issueRepository.findAll(spec, hierarchySort);
+    List<IssueResponse> hierarchicalResponses = buildHierarchicalIssueResponses(matchedIssues);
+    if (pageable.isUnpaged()) {
+      return new PageImpl<>(hierarchicalResponses);
+    }
+    int total = hierarchicalResponses.size();
+    int start = (int) Math.min(pageable.getOffset(), total);
+    int end = Math.min(start + pageable.getPageSize(), total);
+    return new PageImpl<>(hierarchicalResponses.subList(start, end), pageable, total);
+  }
+
+  /**
+   * 閲覧権限および任意指定の検索条件からチケット検索用の動的 {@link Specification} を組み立てます。
+   *
+   * <p>チケット一覧検索およびガントチャートデータ取得の双方から共通利用されます。
+   *
+   * @param projectId プロジェクトID（任意）
+   * @param statusId ステータスID（任意）
+   * @param openOnly 未クローズのチケットのみ抽出する場合は true（任意）
+   * @param trackerId トラッカーID（任意）
+   * @param priorityId 優先度ID（任意）
+   * @param assigneeId 担当者ID（任意）
+   * @param assigneeGroupId 担当グループID（任意）
+   * @param unassignedGroup 担当グループ未設定のみ抽出する場合は true（任意）
+   * @param unassigned 個人ユーザー・担当グループのいずれも未設定のチケットのみ抽出する場合は true（任意）
+   * @param versionId バージョンID（任意）
+   * @param keyword 件名・説明の部分一致キーワード（任意）
+   * @param userId 検索実行ユーザーのID
+   * @return 組み立てられた動的検索 Specification
+   */
+  Specification<Issue> buildSearchSpecification(
+      Long projectId,
+      Long statusId,
+      Boolean openOnly,
+      Long trackerId,
+      Long priorityId,
+      Long assigneeId,
+      Long assigneeGroupId,
+      Boolean unassignedGroup,
+      Boolean unassigned,
+      Long versionId,
+      String keyword,
+      Long userId) {
     // 初期述語を常に真とし、条件ごとに AND 結合して動的 Specification を組み立てる
     Specification<Issue> spec = (root, query, cb) -> cb.conjunction();
     if (!authorizationService.isSystemAdmin(userId)) {
@@ -303,21 +366,7 @@ public class IssueService {
                       cb.like(cb.lower(root.get("subject")), pattern),
                       cb.like(cb.lower(root.get("description")), pattern)));
     }
-    if (!Boolean.TRUE.equals(hierarchical)) {
-      return issueRepository.findAll(spec, pageable).map(IssueResponse::from);
-    }
-
-    // フィルタ結果全体を「更新日時降順・同値時 ID 降順」で取得し、親子階層順に並べ替えてからページングする
-    Sort hierarchySort = Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("id"));
-    List<Issue> matchedIssues = issueRepository.findAll(spec, hierarchySort);
-    List<IssueResponse> hierarchicalResponses = buildHierarchicalIssueResponses(matchedIssues);
-    if (pageable.isUnpaged()) {
-      return new PageImpl<>(hierarchicalResponses);
-    }
-    int total = hierarchicalResponses.size();
-    int start = (int) Math.min(pageable.getOffset(), total);
-    int end = Math.min(start + pageable.getPageSize(), total);
-    return new PageImpl<>(hierarchicalResponses.subList(start, end), pageable, total);
+    return spec;
   }
 
   /**
