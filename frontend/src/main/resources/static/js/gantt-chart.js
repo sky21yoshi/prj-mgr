@@ -3,7 +3,15 @@
 
   const MS_PER_DAY = 24 * 60 * 60 * 1000;
   const MAX_VISUAL_DEPTH = 5;
+  const ROW_HEIGHT_NORMAL = 46;
+  const ROW_HEIGHT_COMPACT = 34;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
   const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'];
+  const HOLIDAY_TYPE_LABELS = {
+    NATIONAL: '国民の祝日',
+    COMPANY: '会社休日',
+    OTHER: 'その他休日',
+  };
 
   const SCALE_CONFIG = {
     day: { dayWidth: 32, shiftMonths: 1 },
@@ -61,6 +69,8 @@
     const tooltip = document.getElementById('gantt-tooltip');
     const rangeLabel = document.getElementById('gantt-range-label');
     const showActualCheckbox = document.getElementById('gantt-show-actual');
+    const showProgressLineCheckbox = document.getElementById('gantt-show-progress-line');
+    const progressLineDateInput = document.getElementById('gantt-progress-line-date');
 
     if (!dataEl) {
       return;
@@ -76,12 +86,22 @@
 
     const items = Array.isArray(ganttData.items) ? ganttData.items : [];
     const milestones = Array.isArray(ganttData.milestones) ? ganttData.milestones : [];
+    const holidays = Array.isArray(ganttData.holidays) ? ganttData.holidays : [];
+    const holidayMap = new Map();
+    holidays.forEach((h) => {
+      if (h && h.date) {
+        holidayMap.set(h.date, h);
+      }
+    });
     const todayDate = parseIsoDate(ganttData.today) || new Date();
     const initialStart = parseIsoDate(ganttData.rangeStart) || addMonths(todayDate, -1);
     const initialEnd = parseIsoDate(ganttData.rangeEnd) || addMonths(todayDate, 1);
 
     if (rangeLabel) {
       rangeLabel.textContent = `${formatIsoDate(initialStart)} 〜 ${formatIsoDate(initialEnd)}`;
+    }
+    if (progressLineDateInput && !progressLineDateInput.value) {
+      progressLineDateInput.value = formatIsoDate(todayDate);
     }
 
     if (!scrollContainer || !canvas || items.length === 0) {
@@ -96,6 +116,8 @@
       viewStart: initialStart,
       viewEnd: initialEnd,
       showActual: true,
+      showProgressLine: false,
+      progressLineDate: todayDate,
       collapsedIds: new Set(),
     };
 
@@ -268,11 +290,14 @@
 
       // 下段：粒度別目盛り（日 / 週 / 月）
       const weekendColumns = [];
+      const holidayColumns = [];
       const gridlineOffsets = [];
       if (state.scale === 'day') {
         for (let i = 0; i < totalDays; i++) {
           const d = addDays(state.viewStart, i);
+          const dateStr = formatIsoDate(d);
           const dow = d.getUTCDay();
+          const holiday = holidayMap.get(dateStr);
           const cell = document.createElement('div');
           cell.className = 'gantt-header-lower-cell';
           cell.style.left = `${i * dayWidth}px`;
@@ -283,6 +308,17 @@
           } else if (dow === 0) {
             cell.classList.add('weekend-sun');
             weekendColumns.push({ left: i * dayWidth, width: dayWidth, type: 'sun' });
+          }
+          if (holiday) {
+            cell.classList.add('is-holiday');
+            cell.title = holiday.name;
+            holidayColumns.push({ left: i * dayWidth, width: dayWidth });
+            const typeLabel = HOLIDAY_TYPE_LABELS[holiday.holidayType] || '休日';
+            cell.addEventListener('mouseenter', (e) =>
+              showTooltip(e, [['区分', typeLabel], ['日付', dateStr]], holiday.name, false)
+            );
+            cell.addEventListener('mousemove', (e) => positionTooltip(e));
+            cell.addEventListener('mouseleave', hideTooltip);
           }
           if (diffDays(todayDate, d) === 0) {
             cell.classList.add('is-today');
@@ -404,11 +440,13 @@
       const todayOffset = diffDays(state.viewStart, todayDate);
       const showTodayLine = todayOffset >= 0 && todayOffset < totalDays;
       const todayLeftPx = todayOffset * dayWidth + Math.floor(dayWidth / 2);
+      const visibleItems = [];
 
       items.forEach((item) => {
         if (isHiddenByAncestor(item)) {
           return;
         }
+        visibleItems.push(item);
 
         const row = document.createElement('div');
         row.className = 'gantt-row';
@@ -493,13 +531,20 @@
         trackCell.className = 'gantt-track-cell';
         trackCell.style.width = `${trackWidth}px`;
 
-        // 背景：週末・グリッド線
+        // 背景：週末・祝日・グリッド線
         weekendColumns.forEach((wc) => {
           const bg = document.createElement('div');
           bg.className = `gantt-bg-weekend ${wc.type}`;
           bg.style.left = `${wc.left}px`;
           bg.style.width = `${wc.width}px`;
           trackCell.appendChild(bg);
+        });
+        holidayColumns.forEach((hc) => {
+          const hbg = document.createElement('div');
+          hbg.className = 'gantt-bg-holiday';
+          hbg.style.left = `${hc.left}px`;
+          hbg.style.width = `${hc.width}px`;
+          trackCell.appendChild(hbg);
         });
         gridlineOffsets.forEach((offsetPx) => {
           const gl = document.createElement('div');
@@ -536,7 +581,95 @@
         body.appendChild(row);
       });
 
+      // 3. イナズマ線（進捗線）SVG オーバーレイ
+      if (state.showProgressLine && visibleItems.length > 0) {
+        renderProgressLineSvg(
+          body,
+          visibleItems,
+          state.progressLineDate || todayDate,
+          state.viewStart,
+          trackWidth,
+          dayWidth,
+          state.showActual ? ROW_HEIGHT_NORMAL : ROW_HEIGHT_COMPACT
+        );
+      }
+
       canvas.appendChild(body);
+    }
+
+    function computeProgressLineX(item, baseDate, baseX, viewStart, dayWidth) {
+      const start = parseIsoDate(item.startDate);
+      const due = parseIsoDate(item.dueDate);
+      if (!start || !due || start > due) {
+        return baseX;
+      }
+      const ratio = Math.min(100, Math.max(0, Number(item.doneRatio) || 0));
+      // 完了済み（100% または完了扱い）かつ期日 <= 基準日は基準線上を真っ直ぐ通過
+      if ((ratio >= 100 || item.closed) && due <= baseDate) {
+        return baseX;
+      }
+      // 未着手（0% かつ未クローズ）で開始予定日 > 基準日も基準線上を通過
+      if (ratio <= 0 && !item.closed && start > baseDate) {
+        return baseX;
+      }
+      const barLeft = diffDays(viewStart, start) * dayWidth;
+      const barWidth = (diffDays(start, due) + 1) * dayWidth;
+      return barLeft + (barWidth * ratio) / 100;
+    }
+
+    function renderProgressLineSvg(
+      bodyEl,
+      visibleItems,
+      baseDate,
+      viewStart,
+      trackWidth,
+      dayWidth,
+      rowHeight
+    ) {
+      const bodyHeight = visibleItems.length * rowHeight;
+      const baseX = (diffDays(viewStart, baseDate) + 0.5) * dayWidth;
+
+      const svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('class', 'gantt-progress-line-svg');
+      svg.setAttribute('width', String(trackWidth));
+      svg.setAttribute('height', String(bodyHeight));
+      svg.setAttribute('viewBox', `0 0 ${trackWidth} ${bodyHeight}`);
+      svg.setAttribute('aria-hidden', 'true');
+
+      // 基準日ガイド線
+      const baseLine = document.createElementNS(SVG_NS, 'line');
+      baseLine.setAttribute('class', 'gantt-progress-base-line');
+      baseLine.setAttribute('x1', String(baseX));
+      baseLine.setAttribute('y1', '0');
+      baseLine.setAttribute('x2', String(baseX));
+      baseLine.setAttribute('y2', String(bodyHeight));
+      svg.appendChild(baseLine);
+
+      const points = [`${baseX},0`];
+      const dots = [];
+      visibleItems.forEach((item, idx) => {
+        const y = (idx + 0.5) * rowHeight;
+        const x = computeProgressLineX(item, baseDate, baseX, viewStart, dayWidth);
+        points.push(`${x},${y}`);
+        dots.push({ x, y });
+      });
+      points.push(`${baseX},${bodyHeight}`);
+
+      const polyline = document.createElementNS(SVG_NS, 'polyline');
+      polyline.setAttribute('class', 'gantt-progress-polyline');
+      polyline.setAttribute('points', points.join(' '));
+      svg.appendChild(polyline);
+
+      dots.forEach((pt) => {
+        const dot = document.createElementNS(SVG_NS, 'circle');
+        dot.setAttribute('class', 'gantt-progress-dot');
+        dot.setAttribute('cx', String(pt.x));
+        dot.setAttribute('cy', String(pt.y));
+        dot.setAttribute('r', '3.5');
+        svg.appendChild(dot);
+      });
+
+      bodyEl.appendChild(svg);
     }
 
     function renderPlanElement(trackCell, item, viewStart, totalDays, dayWidth) {
@@ -740,6 +873,29 @@
       showActualCheckbox.addEventListener('change', () => {
         state.showActual = showActualCheckbox.checked;
         render();
+      });
+    }
+
+    // イベント登録：イナズマ線 ON/OFF および任意基準日変更
+    if (showProgressLineCheckbox) {
+      showProgressLineCheckbox.addEventListener('change', () => {
+        state.showProgressLine = showProgressLineCheckbox.checked;
+        if (progressLineDateInput) {
+          progressLineDateInput.disabled = !state.showProgressLine;
+        }
+        render();
+      });
+    }
+    if (progressLineDateInput) {
+      progressLineDateInput.addEventListener('change', () => {
+        const parsed = parseIsoDate(progressLineDateInput.value);
+        state.progressLineDate = parsed || todayDate;
+        if (!parsed) {
+          progressLineDateInput.value = formatIsoDate(todayDate);
+        }
+        if (state.showProgressLine) {
+          render();
+        }
       });
     }
 

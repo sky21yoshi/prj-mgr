@@ -786,6 +786,21 @@ public final class ApiDtos {
   public record GanttMilestoneItemDto(
       Long id, Long projectId, String projectName, String name, LocalDate dueDate, String status) {}
 
+  /** ガントチャート描画用の祝日・休日 DTO。 */
+  public record GanttHolidayItemDto(LocalDate date, String name, String holidayType) {}
+
+  /** 祝日・休日マスタ管理用 DTO。 */
+  public record HolidayDto(
+      Long id,
+      LocalDate holidayDate,
+      String name,
+      String holidayType,
+      OffsetDateTime createdAt,
+      OffsetDateTime updatedAt) {}
+
+  /** 祝日・休日登録／更新リクエスト DTO。 */
+  public record HolidayRequest(LocalDate holidayDate, String name, String holidayType) {}
+
   /** ガントチャート描画データ一式 DTO。 */
   public record GanttResponseDto(
       LocalDate today,
@@ -795,5 +810,29 @@ public final class ApiDtos {
       int maxItems,
       boolean truncated,
       List<GanttIssueItemDto> items,
-      List<GanttMilestoneItemDto> milestones) {}
+      List<GanttMilestoneItemDto> milestones,
+      List<GanttHolidayItemDto> holidays) {
+
+    /** 既存呼び出し元（8 引数）との後方互換用コンストラクタ。 */
+    public GanttResponseDto(
+        LocalDate today,
+        LocalDate rangeStart,
+        LocalDate rangeEnd,
+        int totalCount,
+        int maxItems,
+        boolean truncated,
+        List<GanttIssueItemDto> items,
+        List<GanttMilestoneItemDto> milestones) {
+      this(
+          today,
+          rangeStart,
+          rangeEnd,
+          totalCount,
+          maxItems,
+          truncated,
+          items,
+          milestones,
+          List.of());
+    }
+  }
 }

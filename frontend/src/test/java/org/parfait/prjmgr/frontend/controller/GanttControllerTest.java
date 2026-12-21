@@ -109,7 +109,8 @@ class GanttControllerTest {
             isNull(),
             isNull(),
             isNull(),
-            isNull()))
+            isNull(),
+            eq(100)))
         .thenReturn(dto);
 
     mockMvc
@@ -117,12 +118,26 @@ class GanttControllerTest {
         .andExpect(status().isOk())
         .andExpect(view().name("gantt/index"))
         .andExpect(model().attribute("selectedStatusId", "open"))
+        .andExpect(model().attribute("selectedLimit", 100))
         .andExpect(content().string(containsString("基本設計")))
-        .andExpect(content().string(containsString("gantt-scroll-container")));
+        .andExpect(content().string(containsString("gantt-scroll-container")))
+        .andExpect(content().string(containsString("gantt-show-progress-line")));
 
     verify(apiClient)
         .getGantt(
-            "jwt-token", null, null, Boolean.TRUE, null, null, null, null, null, null, null, null);
+            "jwt-token",
+            null,
+            null,
+            Boolean.TRUE,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            100);
   }
 
   @Test
@@ -150,7 +165,8 @@ class GanttControllerTest {
             isNull(),
             isNull(),
             eq(3L),
-            eq("設計")))
+            eq("設計"),
+            eq(500)))
         .thenReturn(dto);
     when(apiClient.listVersions("jwt-token", 1L))
         .thenReturn(
@@ -173,8 +189,10 @@ class GanttControllerTest {
                 .param("assignee", "user:2")
                 .param("versionId", "3")
                 .param("keyword", "設計")
+                .param("limit", "500")
                 .session(session))
         .andExpect(status().isOk())
+        .andExpect(model().attribute("selectedLimit", 500))
         .andExpect(content().string(containsString("gantt-truncated-warning")))
         .andExpect(content().string(containsString("520")));
   }
@@ -201,12 +219,14 @@ class GanttControllerTest {
             any(),
             any(),
             any(),
-            any()))
+            any(),
+            eq(100)))
         .thenThrow(new BackendApiException(403, "このプロジェクトを閲覧する権限がありません"));
 
     mockMvc
-        .perform(get("/gantt").param("projectId", "99").session(session))
+        .perform(get("/gantt").param("projectId", "99").param("limit", "999").session(session))
         .andExpect(status().isOk())
+        .andExpect(model().attribute("selectedLimit", 100))
         .andExpect(model().attribute("errorMessage", "このプロジェクトを閲覧する権限がありません"));
   }
 

@@ -43,6 +43,7 @@
 | 優先度 | `name="priorityId"`<br>`id="f-priority"` | `<select>` | 任意 | `""`（すべて） | 優先度マスタ ID（Long） | `masters.priorities` を一覧表示 |
 | 担当者（統合） | `name="assignee"`<br>`id="f-assignee"` | `<select>` | 任意 | `""`（すべて） | `""` / `"unassigned"` / `"user:<id>"` / `"group:<id>"`（ID は正の整数） | `<optgroup label="ユーザー">` に `displayName (@username)`、`<optgroup label="グループ">` にグループ名を表示。旧クエリ `assigneeGroupId` も後方互換として受理 |
 | キーワード | `name="keyword"`<br>`id="f-kw"` | `<input type="text">` | 任意 | `""` | 任意文字列（プレースホルダ: `題名・説明`） | 題名・説明に対する大文字小文字非区別の部分一致検索 |
+| 表示件数 | `name="size"`<br>`id="f-size"` | `<select>` | 任意 | `20` | `20` / `50` / `100` / `200` / `500`（許容外は `20` へ補正） | 1 ページあたりの表示件数。ページ送りリンクにも `size` を引き継ぎ、リセット時は `20` へ復帰 |
 
 ### 3.2 一括操作・一覧テーブル表示項目
 

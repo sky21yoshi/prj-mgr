@@ -87,12 +87,19 @@
           <input id="g-kw" name="keyword" type="text" class="form-control"
                  th:value="${keyword}" placeholder="題名・説明">
         </div>
+        <div class="form-group">
+          <label for="g-limit">表示件数</label>
+          <select id="g-limit" name="limit" class="form-control">
+            <option th:each="l : ${allowedLimits}" th:value="${l}" th:text="${l} + '件'"
+                    th:selected="${selectedLimit == l}"></option>
+          </select>
+        </div>
         <button type="submit" class="btn btn-primary">絞り込み</button>
         <a th:href="@{/gantt}" class="btn">リセット</a>
       </form>
 
       <div id="gantt-truncated-warning" class="gantt-warning" th:if="${ganttData.truncated}"
-           th:text="'条件に一致するチケットが ' + ${ganttData.totalCount} + ' 件あるため、先頭 ' + ${ganttData.maxItems} + ' 件のみ表示しています。絞り込み条件を指定してください。'">
+           th:text="'条件に一致するチケットが ' + ${ganttData.totalCount} + ' 件あるため、先頭 ' + ${ganttData.maxItems} + ' 件のみ表示しています。絞り込み条件または表示件数を調整してください。'">
       </div>
 
       <div class="gantt-toolbar">
@@ -114,6 +121,12 @@
             <input type="checkbox" id="gantt-show-actual" checked>
             実績バーを表示
           </label>
+          <label class="gantt-toggle-label" style="margin-left:0.5rem;">
+            <input type="checkbox" id="gantt-show-progress-line">
+            イナズマ線を表示
+          </label>
+          <input type="date" id="gantt-progress-line-date" class="form-control gantt-date-input"
+                 th:value="${ganttData.today}" aria-label="イナズマ線の基準日" disabled>
         </div>
       </div>
 
@@ -123,7 +136,9 @@
         <span class="gantt-legend-item"><span class="gantt-legend-swatch actual"></span>実績期間</span>
         <span class="gantt-legend-item"><span class="gantt-legend-swatch delayed"></span>遅延（期日超過・未完了）</span>
         <span class="gantt-legend-item"><span class="gantt-legend-swatch marker"></span>片側日付マーカー</span>
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch holiday"></span>祝日・休日</span>
         <span class="gantt-legend-item"><span class="gantt-legend-swatch today"></span>今日ライン（JST）</span>
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch progress-line"></span>イナズマ線（進捗線）</span>
         <span class="gantt-legend-item"><span class="gantt-legend-swatch milestone"></span>マイルストーン（バージョン期日）</span>
       </div>
 

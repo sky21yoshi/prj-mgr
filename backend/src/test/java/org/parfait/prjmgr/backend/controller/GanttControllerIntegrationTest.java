@@ -152,10 +152,11 @@ class GanttControllerIntegrationTest {
                     .param("openOnly", "true")
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + outsiderToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.maxItems").value(500))
+            .andExpect(jsonPath("$.maxItems").value(100))
             .andExpect(jsonPath("$.truncated").value(false))
             .andExpect(jsonPath("$.milestones.length()").value(1))
             .andExpect(jsonPath("$.milestones[0].name").value("v1.0"))
+            .andExpect(jsonPath("$.holidays").isArray())
             .andReturn();
 
     JsonNode body = objectMapper.readTree(pubRes.getResponse().getContentAsString());

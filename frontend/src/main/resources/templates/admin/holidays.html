@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('祝日・休日管理')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+      <div class="page-header">
+        <div>
+          <h1>祝日・休日管理</h1>
+          <span class="muted">ガントチャートの日単位表示に反映される祝日・会社休日を管理します。</span>
+        </div>
+        <a th:href="@{/gantt}" class="btn">ガントチャートへ</a>
+      </div>
+
+      <h2 style="margin-top:0.5rem;">新規登録</h2>
+      <form th:action="@{/admin/holidays}" method="post" class="form-inline" style="margin-bottom:1.5rem;">
+        <input type="hidden" name="year" th:if="${selectedYear != null}" th:value="${selectedYear}">
+        <div class="form-group">
+          <label for="h-date">日付 *</label>
+          <input id="h-date" name="holidayDate" type="date" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label for="h-name">名称 *</label>
+          <input id="h-name" name="name" type="text" class="form-control" maxlength="128"
+                 placeholder="例: 年末休業" required>
+        </div>
+        <div class="form-group">
+          <label for="h-type">区分</label>
+          <select id="h-type" name="holidayType" class="form-control">
+            <option value="NATIONAL">国民の祝日</option>
+            <option value="COMPANY">会社休日</option>
+            <option value="OTHER">その他</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary">登録</button>
+      </form>
+
+      <hr style="margin:1.25rem 0; border:none; border-top:1px solid var(--border);">
+
+      <div class="page-header" style="margin-bottom:0.75rem;">
+        <h2>登録済み祝日・休日一覧</h2>
+        <form th:action="@{/admin/holidays}" method="get" class="form-inline" style="margin:0;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="filter-year">対象年</label>
+            <select id="filter-year" name="year" class="form-control" onchange="this.form.submit()">
+              <option value="">すべて</option>
+              <option th:each="y : ${availableYears}" th:value="${y}" th:text="${y} + '年'"
+                      th:selected="${selectedYear != null && selectedYear == y}"></option>
+            </select>
+          </div>
+          <a th:if="${selectedYear != null}" th:href="@{/admin/holidays}" class="btn btn-sm">すべて表示</a>
+        </form>
+      </div>
+
+      <p class="muted" th:if="${holidays == null || holidays.isEmpty()}">
+        登録されている祝日・休日はありません。
+      </p>
+
+      <div th:if="${holidays != null && !holidays.isEmpty()}" style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>日付</th>
+              <th>名称</th>
+              <th>区分</th>
+              <th style="width:170px;">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="h : ${holidays}">
+              <td>
+                <form th:id="'holiday-update-form-' + ${h.id}"
+                      th:action="@{/admin/holidays/{id}/update(id=${h.id})}"
+                      method="post" style="margin:0;">
+                  <input type="hidden" name="year" th:if="${selectedYear != null}" th:value="${selectedYear}">
+                  <input type="date" name="holidayDate" class="form-control"
+                         th:value="${h.holidayDate}" required>
+                </form>
+              </td>
+              <td>
+                <input type="text" name="name" class="form-control" maxlength="128"
+                       th:attr="form='holiday-update-form-' + ${h.id}"
+                       th:value="${h.name}" required>
+              </td>
+              <td>
+                <select name="holidayType" class="form-control"
+                        th:attr="form='holiday-update-form-' + ${h.id}">
+                  <option value="NATIONAL" th:selected="${h.holidayType == 'NATIONAL'}">国民の祝日</option>
+                  <option value="COMPANY" th:selected="${h.holidayType == 'COMPANY'}">会社休日</option>
+                  <option value="OTHER" th:selected="${h.holidayType == 'OTHER'}">その他</option>
+                </select>
+              </td>
+              <td>
+                <div style="display:flex; gap:0.4rem; align-items:center;">
+                  <button type="submit" class="btn btn-sm btn-primary"
+                          th:attr="form='holiday-update-form-' + ${h.id}">更新</button>
+                  <form th:action="@{/admin/holidays/{id}/delete(id=${h.id})}" method="post" style="margin:0;">
+                    <input type="hidden" name="year" th:if="${selectedYear != null}" th:value="${selectedYear}">
+                    <button type="submit" class="btn btn-sm btn-danger"
+                            onclick="return confirm('この祝日・休日を削除しますか？')">削除</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

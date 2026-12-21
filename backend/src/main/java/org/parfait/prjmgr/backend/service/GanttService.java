@@ -13,6 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.parfait.prjmgr.backend.dto.GanttHolidayItem;
 import org.parfait.prjmgr.backend.dto.GanttIssueItem;
 import org.parfait.prjmgr.backend.dto.GanttMilestoneItem;
 import org.parfait.prjmgr.backend.dto.GanttResponse;
@@ -20,6 +21,7 @@ import org.parfait.prjmgr.backend.entity.Issue;
 import org.parfait.prjmgr.backend.entity.Project;
 import org.parfait.prjmgr.backend.entity.Version;
 import org.parfait.prjmgr.backend.exception.ResourceNotFoundException;
+import org.parfait.prjmgr.backend.repository.HolidayRepository;
 import org.parfait.prjmgr.backend.repository.IssueRepository;
 import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.VersionRepository;
@@ -32,8 +34,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class GanttService {
 
-  /** 1 回のガントチャート描画で返却するチケット件数の上限。 */
+  /** 1 回のガントチャート描画で返却するチケット件数の最大上限。 */
   public static final int MAX_ITEMS = 500;
+
+  /** limit 未指定時または不正値指定時に適用する既定の表示件数上限。 */
+  public static final int DEFAULT_LIMIT = 100;
 
   /** 遅延判定・当日ラインの基準タイムゾーン（日本標準時）。 */
   private static final ZoneId JST_ZONE = ZoneId.of("Asia/Tokyo");
@@ -53,6 +58,7 @@ public class GanttService {
   private final IssueRepository issueRepository;
   private final ProjectRepository projectRepository;
   private final VersionRepository versionRepository;
+  private final HolidayRepository holidayRepository;
   private final AuthorizationService authorizationService;
   private final IssueService issueService;
   private final Clock clock;
@@ -63,6 +69,7 @@ public class GanttService {
    * @param issueRepository チケットリポジトリ
    * @param projectRepository プロジェクトリポジトリ
    * @param versionRepository バージョンリポジトリ
+   * @param holidayRepository 祝日・休日リポジトリ
    * @param authorizationService 認可サービス
    * @param issueService チケット検索条件組み立て再利用元サービス
    */
@@ -71,12 +78,14 @@ public class GanttService {
       IssueRepository issueRepository,
       ProjectRepository projectRepository,
       VersionRepository versionRepository,
+      HolidayRepository holidayRepository,
       AuthorizationService authorizationService,
       IssueService issueService) {
     this(
         issueRepository,
         projectRepository,
         versionRepository,
+        holidayRepository,
         authorizationService,
         issueService,
         Clock.system(JST_ZONE));
@@ -88,6 +97,7 @@ public class GanttService {
    * @param issueRepository チケットリポジトリ
    * @param projectRepository プロジェクトリポジトリ
    * @param versionRepository バージョンリポジトリ
+   * @param holidayRepository 祝日・休日リポジトリ
    * @param authorizationService 認可サービス
    * @param issueService チケット検索条件組み立て再利用元サービス
    * @param clock 基準日算出用クロック
@@ -96,19 +106,52 @@ public class GanttService {
       IssueRepository issueRepository,
       ProjectRepository projectRepository,
       VersionRepository versionRepository,
+      HolidayRepository holidayRepository,
       AuthorizationService authorizationService,
       IssueService issueService,
       Clock clock) {
     this.issueRepository = issueRepository;
     this.projectRepository = projectRepository;
     this.versionRepository = versionRepository;
+    this.holidayRepository = holidayRepository;
     this.authorizationService = authorizationService;
     this.issueService = issueService;
     this.clock = clock;
   }
 
+  /** 閲覧権限および検索条件に基づきガントチャート描画データ一式を取得します（既定表示件数上限を適用）。 */
+  @Transactional(readOnly = true)
+  public GanttResponse getGanttData(
+      Long projectId,
+      Long statusId,
+      Boolean openOnly,
+      Long trackerId,
+      Long priorityId,
+      Long assigneeId,
+      Long assigneeGroupId,
+      Boolean unassignedGroup,
+      Boolean unassigned,
+      Long versionId,
+      String keyword,
+      Long userId) {
+    return getGanttData(
+        projectId,
+        statusId,
+        openOnly,
+        trackerId,
+        priorityId,
+        assigneeId,
+        assigneeGroupId,
+        unassignedGroup,
+        unassigned,
+        versionId,
+        keyword,
+        null,
+        userId);
+  }
+
   /**
-   * 閲覧権限および検索条件に基づきガントチャート描画データ一式を取得します。
+   * 閲覧権限・検索条件および表示件数上限に基づきガントチャート描画データ一式を取得します。
    *
    * @param projectId プロジェクト ID（任意）
    * @param statusId ステータス ID（任意）
@@ -121,6 +164,7 @@ public class GanttService {
    * @param unassigned 個人・グループとも未割り当てのみ抽出する場合は true（任意）
    * @param versionId バージョン ID（任意）
    * @param keyword 検索キーワード（任意）
+   * @param limit 表示件数上限（任意、未指定・1 未満は既定 100、500 超は 500 に正規化）
    * @param userId 実行ユーザー ID
    * @return ガントチャート描画データレスポンス
    */
@@ -137,6 +181,7 @@ public class GanttService {
       Boolean unassigned,
       Long versionId,
       String keyword,
+      Integer limit,
       Long userId) {
     // プロジェクトが明示指定された場合は存在確認および閲覧権限検証を厳密に行う
     if (projectId != null) {
@@ -146,6 +191,8 @@ public class GanttService {
               .orElseThrow(() -> new ResourceNotFoundException("プロジェクトが見つかりません: " + projectId));
       authorizationService.requireProjectView(project, userId);
     }
+
+    int effectiveLimit = normalizeLimit(limit);
 
     Specification<Issue> spec =
         issueService.buildSearchSpecification(
@@ -167,8 +214,9 @@ public class GanttService {
 
     List<OrderedNode> orderedNodes = buildHierarchicalOrder(matchedIssues);
     int totalCount = orderedNodes.size();
-    boolean truncated = totalCount > MAX_ITEMS;
-    List<OrderedNode> visibleNodes = truncated ? orderedNodes.subList(0, MAX_ITEMS) : orderedNodes;
+    boolean truncated = totalCount > effectiveLimit;
+    List<OrderedNode> visibleNodes =
+        truncated ? orderedNodes.subList(0, effectiveLimit) : orderedNodes;
 
     // 上限切り詰め後の描画対象集合内で子チケットを持つ親 ID を再確定する
     Set<Long> parentIdsWithVisibleChildren = new HashSet<>();
@@ -188,10 +236,29 @@ public class GanttService {
     }
 
     List<GanttMilestoneItem> milestones = findMilestones(projectId, versionId, visibleNodes);
+    List<GanttHolidayItem> holidays =
+        holidayRepository.findAllByOrderByHolidayDateAscIdAsc().stream()
+            .map(GanttHolidayItem::from)
+            .toList();
     DateRange range = computeInitialDateRange(items, milestones, today);
 
     return new GanttResponse(
-        today, range.start(), range.end(), totalCount, MAX_ITEMS, truncated, items, milestones);
+        today,
+        range.start(),
+        range.end(),
+        totalCount,
+        effectiveLimit,
+        truncated,
+        items,
+        milestones,
+        holidays);
+  }
+
+  private int normalizeLimit(Integer limit) {
+    if (limit == null || limit < 1) {
+      return DEFAULT_LIMIT;
+    }
+    return Math.min(limit, MAX_ITEMS);
   }
 
   /**

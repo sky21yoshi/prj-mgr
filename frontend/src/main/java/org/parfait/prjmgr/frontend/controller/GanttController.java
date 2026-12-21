@@ -28,7 +28,8 @@ public class GanttController {
 
   private static final Logger log = LoggerFactory.getLogger(GanttController.class);
   private static final ZoneId JST_ZONE = ZoneId.of("Asia/Tokyo");
-  private static final int DEFAULT_MAX_ITEMS = 500;
+  private static final int DEFAULT_LIMIT = 100;
+  private static final List<Integer> ALLOWED_LIMITS = List.of(20, 50, 100, 200, 500);
 
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
@@ -71,6 +72,7 @@ public class GanttController {
       @RequestParam(required = false) String assignee,
       @RequestParam(required = false) Long versionId,
       @RequestParam(required = false) String keyword,
+      @RequestParam(required = false) Integer limit,
       HttpSession session,
       Model model) {
     String token = sessionAuthHelper.requireToken(session);
@@ -134,8 +136,9 @@ public class GanttController {
 
     // バージョン絞り込みはプロジェクト選択時のみ有効とする
     Long effectiveVersionId = (projectId != null) ? versionId : null;
+    int effectiveLimit = (limit != null && ALLOWED_LIMITS.contains(limit)) ? limit : DEFAULT_LIMIT;
     List<VersionDto> versions = List.of();
-    GanttResponseDto ganttData = emptyGanttResponse();
+    GanttResponseDto ganttData = emptyGanttResponse(effectiveLimit);
 
     if (invalidFilter) {
       model.addAttribute("errorMessage", "絞り込み条件の指定形式が正しくありません。");
@@ -154,7 +157,8 @@ public class GanttController {
                 null,
                 unassignedFilter,
                 effectiveVersionId,
-                keyword);
+                keyword,
+                effectiveLimit);
         if (projectId != null) {
           versions = apiClient.listVersions(token, projectId);
         }
@@ -180,6 +184,8 @@ public class GanttController {
     model.addAttribute("selectedAssignee", effectiveAssignee);
     model.addAttribute("selectedVersionId", effectiveVersionId);
     model.addAttribute("keyword", keyword);
+    model.addAttribute("selectedLimit", effectiveLimit);
+    model.addAttribute("allowedLimits", ALLOWED_LIMITS);
     return "gantt/index";
   }
 
@@ -192,15 +198,16 @@ public class GanttController {
     }
   }
 
-  private GanttResponseDto emptyGanttResponse() {
+  private GanttResponseDto emptyGanttResponse(int limit) {
     LocalDate today = LocalDate.now(JST_ZONE);
     return new GanttResponseDto(
         today,
         today.minusMonths(1),
         today.plusMonths(1),
         0,
-        DEFAULT_MAX_ITEMS,
+        limit,
         false,
+        List.of(),
         List.of(),
         List.of());
   }

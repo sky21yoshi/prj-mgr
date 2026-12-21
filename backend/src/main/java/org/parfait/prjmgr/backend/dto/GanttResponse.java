@@ -12,4 +12,5 @@ public record GanttResponse(
     int maxItems,
     boolean truncated,
     List<GanttIssueItem> items,
-    List<GanttMilestoneItem> milestones) {}
+    List<GanttMilestoneItem> milestones,
+    List<GanttHolidayItem> holidays) {}

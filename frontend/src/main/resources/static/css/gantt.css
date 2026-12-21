@@ -117,6 +117,25 @@
   border-radius: 1px;
 }
 
+.gantt-legend-swatch.holiday {
+  background-color: #ffe4e6;
+  border: 1px solid #fb7185;
+}
+
+.gantt-legend-swatch.progress-line {
+  width: 18px;
+  height: 3px;
+  border-radius: 1px;
+  background-color: #e11d48;
+}
+
+.gantt-date-input {
+  width: auto;
+  padding: 0.2rem 0.45rem;
+  font-size: 0.85rem;
+  height: 30px;
+}
+
 /* 単一スクロールコンテナ＋Sticky 左ペイン（左右行高さ・縦スクロールずれ 0 件構造） */
 .gantt-scroll-container {
   --gantt-left-width: 440px;
@@ -228,6 +247,13 @@
 .gantt-header-lower-cell.weekend-sun {
   background-color: #fef2f2;
   color: #b91c1c;
+}
+
+.gantt-header-lower-cell.is-holiday {
+  background-color: #ffe4e6;
+  color: #be123c;
+  font-weight: 700;
+  cursor: help;
 }
 
 .gantt-header-lower-cell.is-today {
@@ -450,6 +476,45 @@
 
 .gantt-bg-weekend.sun {
   background-color: rgba(254, 242, 242, 0.75);
+}
+
+.gantt-bg-holiday {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background-color: rgba(255, 228, 230, 0.8);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* イナズマ線（進捗線）SVG オーバーレイ */
+.gantt-progress-line-svg {
+  position: absolute;
+  top: 0;
+  left: var(--gantt-left-width);
+  pointer-events: none;
+  z-index: 4;
+  overflow: visible;
+}
+
+.gantt-progress-base-line {
+  stroke: rgba(225, 29, 72, 0.35);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.gantt-progress-polyline {
+  fill: none;
+  stroke: #e11d48;
+  stroke-width: 2.25;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.gantt-progress-dot {
+  fill: #e11d48;
+  stroke: #ffffff;
+  stroke-width: 1.5;
 }
 
 .gantt-bg-gridline {

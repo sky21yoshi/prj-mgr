@@ -74,6 +74,12 @@ public class IssueController {
   /** 複数タブ併用を許容しつつセッション肥大化を防ぐための有効トークン保持上限。 */
   private static final int MAX_BULK_SUBMISSION_TOKENS = 10;
 
+  /** チケット一覧で許容する 1 ページあたり表示件数の選択肢。 */
+  private static final List<Integer> ALLOWED_PAGE_SIZES = List.of(20, 50, 100, 200, 500);
+
+  /** チケット一覧の既定 1 ページあたり表示件数。 */
+  private static final int DEFAULT_PAGE_SIZE = 20;
+
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
   private final MarkdownRenderer markdownRenderer;
@@ -122,6 +128,7 @@ public class IssueController {
       @RequestParam(required = false) String assigneeGroupId,
       @RequestParam(required = false) String keyword,
       @RequestParam(defaultValue = "0") int page,
+      @RequestParam(required = false) Integer size,
       HttpSession session,
       Model model) {
     String token = sessionAuthHelper.requireToken(session);
@@ -191,9 +198,12 @@ public class IssueController {
       }
     }
 
+    int effectiveSize =
+        (size != null && ALLOWED_PAGE_SIZES.contains(size)) ? size : DEFAULT_PAGE_SIZE;
+
     PageDto<IssueDto> issuePage;
     if (invalidStatusFilter || invalidAssigneeFilter) {
-      issuePage = new PageDto<>(List.of(), page, 20, 0L, 0);
+      issuePage = new PageDto<>(List.of(), page, effectiveSize, 0L, 0);
     } else {
       issuePage =
           apiClient.searchIssues(
@@ -210,7 +220,7 @@ public class IssueController {
               keyword,
               Boolean.TRUE,
               page,
-              20);
+              effectiveSize);
     }
     model.addAttribute("currentUser", sessionAuthHelper.getCurrentUser(session));
     model.addAttribute("projects", apiClient.listProjects(token));
@@ -225,6 +235,8 @@ public class IssueController {
     model.addAttribute("assignee", effectiveAssignee);
     model.addAttribute("assigneeGroupId", assigneeGroupId);
     model.addAttribute("keyword", keyword);
+    model.addAttribute("pageSize", effectiveSize);
+    model.addAttribute("allowedPageSizes", ALLOWED_PAGE_SIZES);
     return "issues/list";
   }
 

@@ -13,6 +13,8 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.ChangePasswordRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ErrorResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.GanttResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HealthStatusDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.HolidayDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.HolidayRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueBulkEditRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueBulkEditResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueCsvImportRequest;
@@ -812,6 +814,7 @@ public class BackendApiClient {
    * @param keyword 検索キーワード（任意）
    * @return ガントチャート描画データ一式
    */
+  /** 指定条件に一致するガントチャート描画データ一式を取得します（既定表示件数）。 */
   public GanttResponseDto getGantt(
       String token,
       Long projectId,
@@ -825,6 +828,54 @@ public class BackendApiClient {
       Boolean unassigned,
       Long versionId,
       String keyword) {
+    return getGantt(
+        token,
+        projectId,
+        statusId,
+        openOnly,
+        trackerId,
+        priorityId,
+        assigneeId,
+        assigneeGroupId,
+        unassignedGroup,
+        unassigned,
+        versionId,
+        keyword,
+        null);
+  }
+
+  /**
+   * 指定条件および表示件数上限に一致するガントチャート描画データ一式を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID（任意）
+   * @param statusId ステータス ID（任意）
+   * @param openOnly 未クローズのみ抽出する場合は {@code true}（任意）
+   * @param trackerId トラッカー ID（任意）
+   * @param priorityId 優先度 ID（任意）
+   * @param assigneeId 担当者ユーザー ID（任意）
+   * @param assigneeGroupId 担当グループ ID（任意）
+   * @param unassignedGroup 担当グループ未設定のみ抽出する場合は {@code true}（任意）
+   * @param unassigned 個人ユーザー・担当グループのいずれも未設定のチケットのみ抽出する場合は {@code true}（任意）
+   * @param versionId バージョン ID（任意）
+   * @param keyword 検索キーワード（任意）
+   * @param limit 表示件数上限（任意）
+   * @return ガントチャート描画データ一式
+   */
+  public GanttResponseDto getGantt(
+      String token,
+      Long projectId,
+      Long statusId,
+      Boolean openOnly,
+      Long trackerId,
+      Long priorityId,
+      Long assigneeId,
+      Long assigneeGroupId,
+      Boolean unassignedGroup,
+      Boolean unassigned,
+      Long versionId,
+      String keyword,
+      Integer limit) {
     UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/api/gantt");
     Optional.ofNullable(projectId).ifPresent(v -> builder.queryParam("projectId", v));
     Optional.ofNullable(statusId).ifPresent(v -> builder.queryParam("statusId", v));
@@ -845,6 +896,7 @@ public class BackendApiClient {
     if (keyword != null && !keyword.isBlank()) {
       builder.queryParam("keyword", keyword);
     }
+    Optional.ofNullable(limit).ifPresent(v -> builder.queryParam("limit", v));
     String uri = builder.toUriString();
     return execute(
         () ->
@@ -854,6 +906,85 @@ public class BackendApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(GanttResponseDto.class));
+  }
+
+  /**
+   * 祝日・休日一覧を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param year 絞り込み対象年（任意）
+   * @return 祝日・休日一覧
+   */
+  public List<HolidayDto> listHolidays(String token, Integer year) {
+    UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/api/holidays");
+    Optional.ofNullable(year).ifPresent(v -> builder.queryParam("year", v));
+    String uri = builder.toUriString();
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri(uri)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(new ParameterizedTypeReference<List<HolidayDto>>() {}));
+  }
+
+  /**
+   * 祝日・休日を新規登録します（システム管理者専用）。
+   *
+   * @param token JWT アクセストークン
+   * @param request 登録リクエスト
+   * @return 登録された祝日・休日
+   */
+  public HolidayDto createHoliday(String token, HolidayRequest request) {
+    return execute(
+        () ->
+            restClient
+                .post()
+                .uri("/api/holidays")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(HolidayDto.class));
+  }
+
+  /**
+   * 祝日・休日を更新します（システム管理者専用）。
+   *
+   * @param token JWT アクセストークン
+   * @param id 祝日 ID
+   * @param request 更新リクエスト
+   * @return 更新後の祝日・休日
+   */
+  public HolidayDto updateHoliday(String token, Long id, HolidayRequest request) {
+    return execute(
+        () ->
+            restClient
+                .put()
+                .uri("/api/holidays/{id}", id)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(HolidayDto.class));
+  }
+
+  /**
+   * 祝日・休日を削除します（システム管理者専用）。
+   *
+   * @param token JWT アクセストークン
+   * @param id 祝日 ID
+   */
+  public void deleteHoliday(String token, Long id) {
+    executeVoid(
+        () ->
+            restClient
+                .delete()
+                .uri("/api/holidays/{id}", id)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .toBodilessEntity());
   }
 
   /**

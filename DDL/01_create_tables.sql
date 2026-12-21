@@ -310,3 +310,19 @@ CREATE TABLE issue_commits (
 COMMENT ON TABLE issue_commits IS 'チケット・コミット紐付け';
 
 CREATE INDEX idx_issue_commits_commit_id ON issue_commits (commit_id);
+
+-- -----------------------------------------------------------------------------
+-- 7. 祝日・休日マスタ
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE holidays (
+  id           BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  holiday_date DATE         NOT NULL UNIQUE,
+  name         VARCHAR(128) NOT NULL,
+  holiday_type VARCHAR(32)  NOT NULL DEFAULT 'NATIONAL'
+    CHECK (holiday_type IN ('NATIONAL', 'COMPANY', 'OTHER')),
+  created_at   TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+COMMENT ON TABLE holidays IS '祝日・休日マスタ（ガントチャート休日表示用）';

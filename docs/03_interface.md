@@ -448,14 +448,22 @@ Authorization: Bearer <accessToken>
 
 ---
 
-### 3.11 ガントチャート (`/api/gantt`)
+### 3.11 ガントチャート (`/api/gantt`)・祝日マスタ (`/api/holidays`)
 
 #### `GET /api/gantt`
 
-- **用途**: ガントチャート描画に必要なチケット一覧（親子階層・同一階層内は開始予定日昇順・期日昇順・ID 昇順、最大 500 件）、対象バージョン（マイルストーン）、JST 当日基準日、および初期表示期間を一括返却します。
+- **用途**: ガントチャート描画に必要なチケット一覧（親子階層・同一階層内は開始予定日昇順・期日昇順・ID 昇順、既定 100 件・最大 500 件）、対象バージョン（マイルストーン）、登録済み祝日・休日一覧、JST 当日基準日、および初期表示期間を一括返却します。
 - **認証 / 認可**: Bearer JWT 必須。システム管理者は全プロジェクト、一般ユーザーは公開プロジェクトおよび所属プロジェクトのみ対象。`projectId` 明示指定時に存在しない場合は `404 Not Found`、閲覧権限のない非公開プロジェクトの場合は `403 Forbidden`。
-- **クエリパラメータ**: `projectId`, `statusId`, `openOnly`, `trackerId`, `priorityId`, `assigneeId`, `assigneeGroupId`, `unassignedGroup`, `unassigned`, `versionId`, `keyword`（いずれも任意）。
+- **クエリパラメータ**: `projectId`, `statusId`, `openOnly`, `trackerId`, `priorityId`, `assigneeId`, `assigneeGroupId`, `unassignedGroup`, `unassigned`, `versionId`, `keyword`, `limit`（任意、既定 `100`、1〜500 に正規化）。
 - **レスポンス (`200 OK`, `application/json`)**:
-  - `today` (`YYYY-MM-DD`, JST 当日)、`rangeStart` / `rangeEnd`（余白込み初期表示期間。日付 0 件時は当日中心の前後 1 か月）、`totalCount`（上限切り詰め前の総一致件数）、`maxItems`（`500`）、`truncated`（上限超過時 `true`）
+  - `today` (`YYYY-MM-DD`, JST 当日)、`rangeStart` / `rangeEnd`（余白込み初期表示期間。日付 0 件時は当日中心の前後 1 か月）、`totalCount`（上限切り詰め前の総一致件数）、`maxItems`（適用された上限件数）、`truncated`（上限超過時 `true`）
   - `items`: `id`, `projectId`, `projectName`, `parentId`, `displayParentId`, `depth`, `hasChildren`, `trackerName`, `statusName`, `closed`, `priorityName`, `versionId`, `versionName`, `subject`, `assigneeName`, `assigneeGroupName`, `startDate`, `dueDate`, `actualStartDate`, `actualEndDate`, `doneRatio`, `delayed`（`!closed && dueDate < today`）
   - `milestones`: 期日設定済みバージョンの `id`, `projectId`, `projectName`, `name`, `dueDate`, `status`（期日昇順）
+  - `holidays`: 登録済み祝日・休日の `date`, `name`, `holidayType`（日付昇順）
+
+#### `/api/holidays`（祝日・休日マスタ管理）
+
+- **`GET /api/holidays`**: 認証済み全ユーザー利用可。クエリパラメータ `year`（任意）または `from` / `to`（任意）で絞り込み、日付昇順の `List<HolidayResponse>` を返却（`200 OK`）。
+- **`POST /api/holidays`**: システム管理者のみ（一般ユーザーは `403 Forbidden`）。`{ "holidayDate", "name", "holidayType" }` を登録（`201 Created`、同一日付重複時は `409 Conflict`）。
+- **`PUT /api/holidays/{id}`**: システム管理者のみ。指定 ID の祝日・休日を更新（`200 OK`、不在 `404`、重複 `409`）。
+- **`DELETE /api/holidays/{id}`**: システム管理者のみ。指定 ID の祝日・休日を削除（`204 No Content`、不在 `404`）。

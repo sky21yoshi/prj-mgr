@@ -35,6 +35,7 @@ public class GanttController {
    * @param unassigned 個人・グループとも未割り当てのみ抽出する場合は true（任意）
    * @param versionId バージョン ID（任意）
    * @param keyword 検索キーワード（任意）
+   * @param limit 表示件数上限（任意、既定 100、最大 500）
    * @param principal 認証済みユーザー情報
    * @return ガントチャート描画データレスポンス
    */
@@ -51,6 +52,7 @@ public class GanttController {
       @RequestParam(required = false) Boolean unassigned,
       @RequestParam(required = false) Long versionId,
       @RequestParam(required = false) String keyword,
+      @RequestParam(required = false) Integer limit,
       @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.ok(
         ganttService.getGanttData(
@@ -65,6 +67,7 @@ public class GanttController {
             unassigned,
             versionId,
             keyword,
+            limit,
             principal.getId()));
   }
 }

@@ -369,3 +369,19 @@ erDiagram
 #### `issue_commits`（チケット・コミット紐付け）
 
 - 複合 PK: `(issue_id, commit_id)`、FK: `issue_id` → `issues(id)` (`ON DELETE CASCADE`)、`commit_id` → `repository_commits(id)` (`ON DELETE CASCADE`)、インデックス: `idx_issue_commits_commit_id (commit_id)`。
+
+---
+
+### 3.7 祝日・休日マスタ（`DDL/07_create_holidays.sql`）
+
+#### `holidays`（祝日・休日マスタ）
+
+| カラム名 | データ型 | NULL | デフォルト | 制約・キー | 説明 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| `id` | `BIGINT` | NO | IDENTITY | PK (`GENERATED ALWAYS`) | 祝日 ID |
+| `holiday_date` | `DATE` | NO | - | UNIQUE | 祝日・休日の日付（`YYYY-MM-DD`） |
+| `name` | `VARCHAR(128)` | NO | - | - | 祝日・休日名 |
+| `holiday_type` | `VARCHAR(32)` | NO | `'NATIONAL'` | CHECK (`IN ('NATIONAL', 'COMPANY', 'OTHER')`) | 休日区分（国民の祝日／会社休日／その他） |
+| `created_at` / `updated_at` | `TIMESTAMPTZ` | NO | `CURRENT_TIMESTAMP` | - | 作成・更新日時 |
+
+- 初期データ（`DML/01_initial_data.sql` / `DDL/07_create_holidays.sql`）として 2026〜2028 年（3 年分）の日本の国民の祝日（振替休日・国民の休日を含む）を冪等に投入します。

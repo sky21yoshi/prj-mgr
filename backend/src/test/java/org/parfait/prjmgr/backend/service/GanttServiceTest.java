@@ -20,6 +20,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.parfait.prjmgr.backend.dto.GanttIssueItem;
 import org.parfait.prjmgr.backend.dto.GanttResponse;
+import org.parfait.prjmgr.backend.entity.Holiday;
 import org.parfait.prjmgr.backend.entity.Issue;
 import org.parfait.prjmgr.backend.entity.IssueStatus;
 import org.parfait.prjmgr.backend.entity.Priority;
@@ -27,6 +28,7 @@ import org.parfait.prjmgr.backend.entity.Project;
 import org.parfait.prjmgr.backend.entity.Tracker;
 import org.parfait.prjmgr.backend.entity.Version;
 import org.parfait.prjmgr.backend.exception.ResourceNotFoundException;
+import org.parfait.prjmgr.backend.repository.HolidayRepository;
 import org.parfait.prjmgr.backend.repository.IssueRepository;
 import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.VersionRepository;
@@ -45,6 +47,7 @@ class GanttServiceTest {
   @Mock private IssueRepository issueRepository;
   @Mock private ProjectRepository projectRepository;
   @Mock private VersionRepository versionRepository;
+  @Mock private HolidayRepository holidayRepository;
   @Mock private AuthorizationService authorizationService;
   @Mock private IssueService issueService;
 
@@ -62,6 +65,7 @@ class GanttServiceTest {
             issueRepository,
             projectRepository,
             versionRepository,
+            holidayRepository,
             authorizationService,
             issueService,
             FIXED_CLOCK);
@@ -175,13 +179,33 @@ class GanttServiceTest {
 
     GanttResponse response =
         ganttService.getGanttData(
-            null, null, null, null, null, null, null, null, null, null, null, 1L);
+            null, null, null, null, null, null, null, null, null, null, null, 500, 1L);
 
     assertThat(response.totalCount()).isEqualTo(505);
     assertThat(response.maxItems()).isEqualTo(500);
     assertThat(response.truncated()).isTrue();
     assertThat(response.items()).hasSize(500);
     assertThat(response.items().get(499).hasChildren()).isFalse();
+
+    // limit 未指定時は既定 100 件、500 超指定時は 500 へクランプ、カスタム 50 件も反映
+    GanttResponse defaultRes =
+        ganttService.getGanttData(
+            null, null, null, null, null, null, null, null, null, null, null, null, 1L);
+    assertThat(defaultRes.maxItems()).isEqualTo(100);
+    assertThat(defaultRes.items()).hasSize(100);
+    assertThat(defaultRes.truncated()).isTrue();
+
+    GanttResponse customRes =
+        ganttService.getGanttData(
+            null, null, null, null, null, null, null, null, null, null, null, 50, 1L);
+    assertThat(customRes.maxItems()).isEqualTo(50);
+    assertThat(customRes.items()).hasSize(50);
+
+    GanttResponse clampedRes =
+        ganttService.getGanttData(
+            null, null, null, null, null, null, null, null, null, null, null, 999, 1L);
+    assertThat(clampedRes.maxItems()).isEqualTo(500);
+    assertThat(clampedRes.items()).hasSize(500);
   }
 
   @Test
@@ -309,14 +333,21 @@ class GanttServiceTest {
     when(issueRepository.findAll(any(Specification.class))).thenReturn(issues);
     when(versionRepository.findByProjectIdInAndDueDateIsNotNullOrderByDueDateAscIdAsc(any()))
         .thenReturn(List.of());
+    Holiday holiday = new Holiday();
+    holiday.setHolidayDate(LocalDate.of(2026, 12, 23));
+    holiday.setName("会社休日");
+    holiday.setHolidayType("COMPANY");
+    when(holidayRepository.findAllByOrderByHolidayDateAscIdAsc()).thenReturn(List.of(holiday));
 
     long startMs = System.currentTimeMillis();
     GanttResponse response =
         ganttService.getGanttData(
-            null, null, true, null, null, null, null, null, null, null, null, 1L);
+            null, null, true, null, null, null, null, null, null, null, null, 100, 1L);
     long elapsedMs = System.currentTimeMillis() - startMs;
 
     assertThat(response.items()).hasSize(100);
+    assertThat(response.holidays()).hasSize(1);
+    assertThat(response.holidays().get(0).name()).isEqualTo("会社休日");
     assertThat(elapsedMs).isLessThan(1000L);
   }
 
