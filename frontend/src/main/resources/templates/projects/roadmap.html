@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${roadmap.projectName} + ' - ロードマップ')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+      <div class="page-header">
+        <div>
+          <h1 th:text="${roadmap.projectName} + ' ロードマップ'">ロードマップ</h1>
+          <span class="muted" th:text="'識別子: ' + ${roadmap.projectIdentifier}">identifier</span>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <a th:href="@{/projects/{id}(id=${roadmap.projectId})}" class="btn">プロジェクト詳細</a>
+          <a th:href="@{/issues(projectId=${roadmap.projectId})}" class="btn">チケット一覧</a>
+          <a th:href="@{/gantt(projectId=${roadmap.projectId})}" class="btn">ガントチャート</a>
+        </div>
+      </div>
+
+      <form th:action="@{/projects/{id}/roadmap(id=${roadmap.projectId})}" method="get"
+            style="display:flex; gap:0.85rem; align-items:center; flex-wrap:wrap; margin-top:0.5rem;">
+        <div style="display:flex; align-items:center; gap:0.4rem;">
+          <label for="trackerId" style="font-size:0.9rem; font-weight:600;">トラッカー:</label>
+          <select id="trackerId" name="trackerId" class="form-control" style="width:auto; min-width:140px;">
+            <option value="">すべて</option>
+            <option th:each="t : ${trackers}"
+                    th:value="${t.id}"
+                    th:text="${t.name}"
+                    th:selected="${trackerId != null && trackerId.equals(t.id)}">Feature</option>
+          </select>
+        </div>
+
+        <label style="display:flex; align-items:center; gap:0.35rem; font-size:0.9rem; cursor:pointer;">
+          <input type="checkbox" name="includeClosed" value="true" th:checked="${includeClosed}">
+          完了済みバージョンも表示
+        </label>
+
+        <button type="submit" class="btn btn-primary btn-sm">適用</button>
+        <a th:href="@{/projects/{id}/roadmap(id=${roadmap.projectId})}" class="btn btn-sm">リセット</a>
+      </form>
+    </section>
+
+    <!-- バージョン 0 件時 -->
+    <section class="card" th:if="${roadmap.versions == null || roadmap.versions.isEmpty()}">
+      <p class="muted">表示対象のバージョンがありません。</p>
+      <a th:href="@{/projects/{id}(id=${roadmap.projectId})}" class="btn btn-sm">プロジェクト詳細でバージョンを追加</a>
+    </section>
+
+    <!-- バージョン別進捗カード -->
+    <section class="card roadmap-version-card" th:each="v : ${roadmap.versions}">
+      <div class="page-header" style="margin-bottom:0.35rem;">
+        <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+          <h2 style="margin:0;" th:text="${v.name}">v1.0</h2>
+          <span class="badge" th:text="${v.status}">OPEN</span>
+          <span class="badge badge-overdue" th:if="${v.overdue}">期日超過</span>
+        </div>
+        <div style="font-size:0.9rem;">
+          <span class="muted">期日: </span>
+          <span th:classappend="${v.overdue} ? 'due-overdue'"
+                th:text="${v.dueDate != null} ? ${v.dueDate} : '未設定'">2026-12-31</span>
+        </div>
+      </div>
+
+      <p class="muted" th:if="${v.description != null && !v.description.isBlank()}"
+         th:text="${v.description}" style="margin-top:0;"></p>
+
+      <div class="roadmap-progress-row">
+        <div class="progress-bar" style="height:14px;">
+          <div class="progress-fill" th:style="'width:' + ${v.progressRate} + '%'"></div>
+        </div>
+        <span class="roadmap-progress-value" th:text="${v.progressRate} + '%'">0%</span>
+      </div>
+
+      <div class="roadmap-meta-row">
+        <span>
+          完了 <strong th:text="${v.closedIssueCount}">0</strong> 件 /
+          未完了 <strong th:text="${v.openIssueCount}">0</strong> 件 /
+          合計 <strong th:text="${v.totalIssueCount}">0</strong> 件
+          <span th:if="${v.rejectedIssueCount > 0}"
+                th:text="'（却下 ' + ${v.rejectedIssueCount} + ' 件を除く）'"></span>
+        </span>
+        <span>
+          予定工数 <strong th:text="${#numbers.formatDecimal(v.estimatedHoursTotal, 1, 2)} + 'h'">0.00h</strong> /
+          実績工数 <strong th:classappend="${v.overBudget} ? 'due-overdue'"
+                         th:text="${#numbers.formatDecimal(v.spentHoursTotal, 1, 2)} + 'h'">0.00h</strong>
+          <span class="badge badge-overbudget" th:if="${v.overBudget}" style="margin-left:0.25rem;">工数超過</span>
+        </span>
+      </div>
+
+      <p class="muted" th:if="${v.issues == null || v.issues.isEmpty()}">
+        このバージョンに紐づくチケットはありません。
+      </p>
+
+      <div th:if="${v.issues != null && !v.issues.isEmpty()}" style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>トラッカー</th>
+              <th>題名</th>
+              <th>ステータス</th>
+              <th>担当者</th>
+              <th>期日</th>
+              <th>進捗</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="i : ${v.issues}"
+                th:classappend="${i.rejected} ? 'roadmap-issue-rejected' : (${i.closed} ? 'roadmap-issue-closed' : '')">
+              <td th:text="'#' + ${i.id}">#1</td>
+              <td><span class="badge" th:text="${i.trackerName}">Feature</span></td>
+              <td>
+                <a th:href="@{/issues/{id}(id=${i.id})}" th:text="${i.subject}">Subject</a>
+              </td>
+              <td>
+                <span class="badge" th:text="${i.statusName}">進行中</span>
+              </td>
+              <td>
+                <span th:if="${i.assigneeName != null}" th:text="${i.assigneeName}">User</span>
+                <span class="badge" th:if="${i.assigneeName == null && i.assigneeGroupName != null}"
+                      th:text="'グループ: ' + ${i.assigneeGroupName}">Group</span>
+                <span th:if="${i.assigneeName == null && i.assigneeGroupName == null}">-</span>
+              </td>
+              <td th:classappend="${i.overdue} ? 'due-overdue'"
+                  th:text="${i.dueDate != null} ? ${i.dueDate} : '-'">-</td>
+              <td th:text="${i.doneRatio} + '%'">0%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- バージョン未設定の未完了チケット -->
+    <section class="card">
+      <div class="page-header" style="margin-bottom:0.5rem;">
+        <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+          <h2 style="margin:0;">バージョン未設定の未完了チケット</h2>
+          <span class="badge" th:text="${roadmap.unassignedOpenCount} + ' 件'">0 件</span>
+        </div>
+        <a th:href="@{/issues(projectId=${roadmap.projectId}, statusId='open')}"
+           class="btn btn-sm">プロジェクトの未完了チケット一覧を見る</a>
+      </div>
+
+      <p class="muted" th:if="${roadmap.unassignedOpenCount == 0}">
+        バージョン未設定の未完了チケットはありません。
+      </p>
+
+      <details class="roadmap-unassigned-details"
+               th:if="${roadmap.unassignedOpenIssues != null && !roadmap.unassignedOpenIssues.isEmpty()}">
+        <summary th:text="'未設定チケットを表示（全 ' + ${roadmap.unassignedOpenCount} + ' 件中 上位 ' + ${roadmap.unassignedOpenIssues.size()} + ' 件）'">
+          未設定チケットを表示
+        </summary>
+        <div style="overflow-x:auto; margin-top:0.5rem;">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>トラッカー</th>
+                <th>題名</th>
+                <th>ステータス</th>
+                <th>担当者</th>
+                <th>期日</th>
+                <th>進捗</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="i : ${roadmap.unassignedOpenIssues}">
+                <td th:text="'#' + ${i.id}">#1</td>
+                <td><span class="badge" th:text="${i.trackerName}">Feature</span></td>
+                <td><a th:href="@{/issues/{id}(id=${i.id})}" th:text="${i.subject}">Subject</a></td>
+                <td><span class="badge" th:text="${i.statusName}">進行中</span></td>
+                <td>
+                  <span th:if="${i.assigneeName != null}" th:text="${i.assigneeName}">User</span>
+                  <span class="badge" th:if="${i.assigneeName == null && i.assigneeGroupName != null}"
+                        th:text="'グループ: ' + ${i.assigneeGroupName}">Group</span>
+                  <span th:if="${i.assigneeName == null && i.assigneeGroupName == null}">-</span>
+                </td>
+                <td th:classappend="${i.overdue} ? 'due-overdue'"
+                    th:text="${i.dueDate != null} ? ${i.dueDate} : '-'">-</td>
+                <td th:text="${i.doneRatio} + '%'">0%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

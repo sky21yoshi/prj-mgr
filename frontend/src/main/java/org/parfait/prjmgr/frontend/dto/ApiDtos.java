@@ -865,4 +865,52 @@ public final class ApiDtos {
       List<MyPageIssueItemDto> assignedIssues,
       List<MyPageIssueItemDto> dueIssues,
       List<MyPageIssueItemDto> watchedIssues) {}
+
+  /** ロードマップ画面のチケット行 DTO。 */
+  public record RoadmapIssueItemDto(
+      Long id,
+      Long trackerId,
+      String trackerName,
+      String statusName,
+      boolean closed,
+      boolean rejected,
+      String priorityName,
+      String subject,
+      String assigneeName,
+      String assigneeGroupName,
+      LocalDate dueDate,
+      short doneRatio,
+      BigDecimal estimatedHours,
+      BigDecimal spentHours,
+      boolean overdue) {}
+
+  /** ロードマップ画面のバージョン別進捗サマリー DTO。 */
+  public record RoadmapVersionItemDto(
+      Long id,
+      String name,
+      String description,
+      LocalDate dueDate,
+      String status,
+      boolean overdue,
+      int totalIssueCount,
+      int closedIssueCount,
+      int openIssueCount,
+      int rejectedIssueCount,
+      int progressRate,
+      BigDecimal estimatedHoursTotal,
+      BigDecimal spentHoursTotal,
+      boolean overBudget,
+      List<RoadmapIssueItemDto> issues) {}
+
+  /** ロードマップ画面の集約レスポンス DTO。 */
+  public record RoadmapResponseDto(
+      Long projectId,
+      String projectIdentifier,
+      String projectName,
+      LocalDate today,
+      boolean includeClosed,
+      Long trackerId,
+      List<RoadmapVersionItemDto> versions,
+      int unassignedOpenCount,
+      List<RoadmapIssueItemDto> unassignedOpenIssues) {}
 }

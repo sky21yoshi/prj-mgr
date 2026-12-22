@@ -477,3 +477,25 @@ Authorization: Bearer <accessToken>
 - **用途**: ログインユーザー向けのマイページサマリー件数（担当・期限超過・期限間近［7 日以内］・ウォッチ中）と 3 つの未クローズチケット一覧（担当［個人＋所属グループ、期日昇順］、期限超過・期限間近［関与分の重複排除、期日昇順］、ウォッチ中［更新日時降順］、各最大 10 件）を一括返却します。
 - **認証 / 認可**: Bearer JWT 必須。現在閲覧権限を持たない非公開プロジェクトのチケットはすべての集計・一覧から完全に除外されます。
 - **レスポンス (`200 OK`, `application/json`)**: `today`（JST 当日）、`dueSoonDays`（`7`）、`sectionLimit`（`10`）、`assignedTotalCount`、`overdueTotalCount`、`dueSoonTotalCount`、`watchedTotalCount`、`assignedIssues`、`dueIssues`、`watchedIssues`（各要素に `dueStatus`［`OVERDUE` / `DUE_TODAY` / `DUE_SOON` / `NORMAL` / `NONE`］・`daysRemaining` を含む）。
+
+
+---
+
+## 16. ロードマップ集約 API
+
+### `GET /api/projects/{projectId}/roadmap`
+
+指定プロジェクトのバージョン別進捗・達成状況・工数予実・配下チケット一覧、およびバージョン未設定の未完了チケット情報を一括返却します。
+
+- **認証**: 必須（Bearer JWT、未認証は `401 Unauthorized`）
+- **認可**: プロジェクト閲覧権限必須（非公開プロジェクト非メンバーは `403 Forbidden`、不存在プロジェクトは `404 Not Found`）
+- **クエリパラメータ**:
+  - `includeClosed`（任意・既定 `false`）: `true` 指定時は `CLOSED` ステータスのバージョンも含める
+  - `trackerId`（任意）: 指定時は当該トラッカーのチケットのみで配下チケット一覧・各バージョン集計（件数・進捗率・予定／実績工数合計）・未設定件数を再集計する
+- **集計ルール**:
+  - バージョン並び順：期日昇順（未設定は末尾）→ バージョン名昇順 → ID 昇順
+  - 却下ステータス（`"却下"`）は進捗率・完了／未完了件数・総件数・予定／実績工数合計の集計対象から除外し、`rejectedIssueCount` および配下チケット一覧（`rejected: true`）として返却
+  - 進捗率（`progressRate`）：非却下チケットについて完了＝100%、未完了＝`doneRatio` の算術平均（四捨五入、0 件時は `0`）
+  - 遅延判定（`overdue`）：非クローズバージョンかつ期日が JST 当日より過去かつ未完了チケットが 1 件以上
+  - 工数超過判定（`overBudget`）：予定工数合計 > 0 かつ実績工数合計 > 予定工数合計
+- **レスポンス (`200 OK`, `application/json`)**: `projectId`、`projectIdentifier`、`projectName`、`today`（JST 当日）、`includeClosed`、`trackerId`、`versions`（`RoadmapVersionItem` 一覧）、`unassignedOpenCount`、`unassignedOpenIssues`（上位 10 件）。

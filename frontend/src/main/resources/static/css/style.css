@@ -582,3 +582,65 @@ textarea.form-control {
   color: #b91c1c;
   font-weight: 700;
 }
+
+/* ロードマップ画面用スタイル */
+.roadmap-version-card {
+  margin-bottom: 1.25rem;
+}
+
+.roadmap-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin: 0.75rem 0 0.5rem;
+}
+
+.roadmap-progress-value {
+  font-size: 1.15rem;
+  font-weight: 700;
+  min-width: 3.2rem;
+  text-align: right;
+  color: var(--text);
+}
+
+.roadmap-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin-bottom: 0.85rem;
+  align-items: center;
+}
+
+.badge-overbudget {
+  background-color: #fee2e2;
+  color: #991b1b;
+  font-weight: 700;
+}
+
+.roadmap-issue-closed td {
+  color: var(--muted);
+}
+
+.roadmap-issue-closed a {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.roadmap-issue-rejected td {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+.roadmap-issue-rejected a {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.roadmap-unassigned-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--primary);
+  padding: 0.35rem 0;
+}

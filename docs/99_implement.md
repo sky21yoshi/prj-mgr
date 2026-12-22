@@ -7,8 +7,8 @@
 
 | 状況 | 件数 | 概要 |
 | :--- | :---: | :--- |
-| 実装済み | 8 | チケット基本機能・親子/関連、フィルタ・一括編集・CSV入出力、ガントチャート、工数記録、リポジトリ連携、ロール権限制御、チケットテンプレート |
-| 一部実装 | 7 | ロードマップ（バージョンのみ）、工数集計、REST API、検索、プロジェクト管理、グループ、マイページ |
+| 実装済み | 9 | チケット基本機能・親子/関連、フィルタ・一括編集・CSV入出力、ガントチャート、ロードマップ、工数記録、リポジトリ連携、ロール権限制御、チケットテンプレート |
+| 一部実装 | 6 | 工数集計、REST API、検索、プロジェクト管理、グループ、マイページ |
 | 未実装 | 12 | カレンダー、工数代理入力/CSV、情報共有全般（Wiki等）、メール通知/チャット連携、カスタムフィールド、拡張ボード等 |
 
 ---
@@ -24,7 +24,7 @@
 | **フィルタ・一括編集・インポート／エクスポート** | **実装済み** | 複数条件での絞り込み（未クローズ既定 / すべて / 個別ステータス、`openOnly` API 対応）、チェックボックス選択による一括編集（`/issues/bulk-edit`、`POST /api/issues/bulk-edit`、All-or-Nothing・履歴記録）、選択チケットの CSV エクスポート（UTF-8 BOM・日本語ヘッダー・数式無害化）、CSV 一括インポート（`/issues/import`、テンプレート提供・日英ヘッダー両対応・`CREATE_ONLY` / `UPSERT`・All-or-Nothing） | — | `backend/.../service/IssueBulkCsvService.java`<br>`backend/.../controller/IssueController.java`<br>`frontend/.../service/IssueCsvCodec.java`<br>`frontend/.../templates/issues/list.html`<br>`frontend/.../templates/issues/bulk-edit.html`<br>`frontend/.../templates/issues/import.html` |
 | **ガントチャート** | **実装済み** | 専用画面（`/gantt`）・専用 API（`GET /api/gantt`）および祝日マスタ（`holidays` テーブル・`/api/holidays`・管理者専用 `/admin/holidays`・2026〜2028 年初期祝日データ）による工程表描画。共通ヘッダー・プロジェクト詳細からの導線、閲覧権限チェック（非公開プロジェクト `403` / 不在 `404`）、親子階層表示（開始予定日昇順・期日昇順・ID 昇順、視覚上限 5 段、折りたたみ／展開連動）、予定バー・進捗率・片側日付単日マーカー・2 段実績バー（初期 ON、ON/OFF でコンパクト表示切替、進行中実績の JST 当日延伸）、JST 基準の遅延強調（完了・却下除外）・今日ライン・週末および祝日・休日背景色＆名称ツールチップ、バージョン期日のマイルストーン帯・破線表示、日／週／月切替・前後期間移動・今日へ移動、表示件数選択（`20/50/100/200/500` 件、ガント既定 100・チケット一覧 `/issues` 既定 20）・超過警告表示、任意基準日対応のイナズマ線（進捗線）SVG オーバーレイ（初期 OFF、粒度・折りたたみ・実績 ON/OFF 追従）、ツールチップ・詳細画面遷移、Sticky 左ペインによる左右行高さ・縦スクロール完全同期 | ドラッグ＆ドロップによる日付編集、依存関係矢印の描画、クリティカルパス計算、PDF／画像エクスポート | `DDL/07_create_holidays.sql`<br>`backend/.../controller/GanttController.java`<br>`backend/.../controller/HolidayController.java`<br>`backend/.../service/GanttService.java`<br>`backend/.../service/HolidayService.java`<br>`frontend/.../controller/GanttController.java`<br>`frontend/.../controller/AdminHolidayController.java`<br>`frontend/.../templates/gantt/index.html`<br>`frontend/.../templates/admin/holidays.html`<br>`frontend/.../static/css/gantt.css`<br>`frontend/.../static/js/gantt-chart.js` |
 | **カレンダー** | **未実装** | — | カレンダー形式での一覧表示全般 | — |
-| **ロードマップ** | **一部実装** | バージョン（マイルストーン）の登録・一覧表示（API では更新も可） | バージョンごとのチケット達成状況・進捗率を集計表示するロードマップ画面 | `backend/.../controller/ProjectController.java`<br>`frontend/.../templates/projects/detail.html` |
+| **ロードマップ** | **実装済み** | プロジェクト単位の専用ロードマップ画面（`/projects/{id}/roadmap`）・専用集約 API（`GET /api/projects/{id}/roadmap`）およびバージョン登録・管理機能。プロジェクト詳細からの導線、閲覧権限チェック（非公開 `403` / 不在 `404`）、バージョン期日昇順表示、完了済みバージョン表示切替、トラッカー絞り込み連動の件数・進捗率・工数再集計、却下除外の達成度平均進捗バー、JST 期日超過強調、予定／実績工数合計・工数超過強調、配下チケット一覧（完了／却下の視覚区別・詳細遷移）、およびバージョン未設定未完了チケットの件数・折りたたみ一覧（最大 10 件） | 複数プロジェクト横断ロードマップ | `backend/.../controller/RoadmapController.java`<br>`backend/.../service/RoadmapService.java`<br>`frontend/.../controller/RoadmapController.java`<br>`frontend/.../templates/projects/roadmap.html`<br>`frontend/.../templates/projects/detail.html` |
 
 ---
 

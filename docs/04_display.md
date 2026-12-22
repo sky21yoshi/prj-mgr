@@ -27,6 +27,7 @@
 | 15 | GitHub リポジトリ連携・コミット一覧 | `/projects/{id}/repository` | [projects/repository.html](../frontend/src/main/resources/templates/projects/repository.html) | 必須 | GitHub リポジトリ連携設定・接続確認・Webhook URL 表示・コミット履歴ページング一覧 |
 | 16 | ガントチャート | `/gantt` | [gantt/index.html](../frontend/src/main/resources/templates/gantt/index.html) | 必須 | 親子階層・予実 2 段バー・進捗率・遅延強調・マイルストーン・祝日表示・表示件数選択・イナズマ線対応の工程表描画 |
 | 17 | 祝日・休日管理 | `/admin/holidays` | [admin/holidays.html](../frontend/src/main/resources/templates/admin/holidays.html) | 必須（管理者） | ガントチャートに表示する祝日・会社休日の年別一覧・新規登録・更新・削除 |
+| 18 | ロードマップ | `/projects/{id}/roadmap` | [projects/roadmap.html](../frontend/src/main/resources/templates/projects/roadmap.html) | 必須 | プロジェクトのバージョン別進捗バー・達成率・完了／未完了件数・工数予実・配下チケット一覧・未設定チケット確認 |
 
 ---
 
@@ -40,6 +41,7 @@ flowchart LR
     PrjList["/projects (プロジェクト一覧)"]
     PrjForm["/projects/new, /edit"]
     PrjDetail["/projects/{id} (詳細)"]
+    PrjRoadmap["/projects/{id}/roadmap (ロードマップ)"]
     PrjRepo["/projects/{id}/repository (GitHub リポジトリ連携)"]
     IssList["/issues (チケット一覧)"]
     IssForm["/issues/new, /edit"]
@@ -61,10 +63,13 @@ flowchart LR
     PrjList --> PrjForm
     PrjList --> PrjDetail
     PrjDetail --> PrjForm
+    PrjDetail --> PrjRoadmap
     PrjDetail --> PrjRepo
     PrjDetail --> IssList
     PrjDetail --> Gantt
     PrjDetail --> IssForm
+    PrjRoadmap --> IssDetail
+    PrjRoadmap --> IssList
     PrjRepo --> IssDetail
     Gantt --> IssDetail
 

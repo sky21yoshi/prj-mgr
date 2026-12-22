@@ -43,6 +43,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectRoleSummaryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.RegisterRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.RepositoryCommitDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.RepositoryConnectionTestDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.RoadmapResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeEntryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeEntryRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeSummaryDto;
@@ -924,6 +925,32 @@ public class BackendApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(MyPageResponseDto.class));
+  }
+
+  /**
+   * 指定プロジェクトのロードマップ集約データ（バージョン別進捗・達成状況・工数予実・配下チケット）を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param includeClosed 完了済みバージョンを含めるか
+   * @param trackerId 絞り込み対象トラッカー ID（任意）
+   * @return ロードマップ集約データ
+   */
+  public RoadmapResponseDto getProjectRoadmap(
+      String token, Long projectId, boolean includeClosed, Long trackerId) {
+    UriComponentsBuilder builder =
+        UriComponentsBuilder.fromPath("/api/projects/{projectId}/roadmap")
+            .queryParam("includeClosed", includeClosed);
+    Optional.ofNullable(trackerId).ifPresent(v -> builder.queryParam("trackerId", v));
+    String uri = builder.buildAndExpand(projectId).toUriString();
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri(uri)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(RoadmapResponseDto.class));
   }
 
   /**
