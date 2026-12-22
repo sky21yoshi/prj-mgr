@@ -29,55 +29,224 @@
       </div>
     </section>
 
-    <div class="grid-2" th:if="${currentUser != null}">
-      <section class="card">
-        <div class="page-header">
-          <h2>プロジェクト一覧</h2>
-          <a th:href="@{/projects/new}" class="btn btn-sm btn-primary">新規作成</a>
+    <th:block th:if="${currentUser != null}">
+      <!-- 上部サマリーカード -->
+      <section class="mypage-summary-grid" th:if="${myPage != null}" aria-label="マイページサマリー">
+        <div class="summary-card">
+          <span class="summary-card-label">担当チケット（未クローズ）</span>
+          <span class="summary-card-value" th:text="${myPage.assignedTotalCount} + ' 件'">0 件</span>
         </div>
-        <p class="muted" th:if="${projects == null || projects.isEmpty()}">プロジェクトがまだありません。</p>
-        <table th:if="${projects != null && !projects.isEmpty()}">
-          <thead>
-            <tr>
-              <th>識別子</th>
-              <th>プロジェクト名</th>
-              <th>状態</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr th:each="p : ${projects}">
-              <td th:text="${p.identifier}">prj</td>
-              <td><a th:href="@{/projects/{id}(id=${p.id})}" th:text="${p.name}">Project</a></td>
-              <td><span class="badge" th:text="${p.status}">ACTIVE</span></td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="summary-card"
+             th:classappend="${myPage.overdueTotalCount > 0} ? 'summary-card-danger'">
+          <span class="summary-card-label">期限超過</span>
+          <span class="summary-card-value" th:text="${myPage.overdueTotalCount} + ' 件'">0 件</span>
+        </div>
+        <div class="summary-card"
+             th:classappend="${myPage.dueSoonTotalCount > 0} ? 'summary-card-warning'">
+          <span class="summary-card-label" th:text="'期限間近（' + ${myPage.dueSoonDays} + '日以内）'">期限間近（7日以内）</span>
+          <span class="summary-card-value" th:text="${myPage.dueSoonTotalCount} + ' 件'">0 件</span>
+        </div>
+        <div class="summary-card">
+          <span class="summary-card-label">ウォッチ中（未クローズ）</span>
+          <span class="summary-card-value" th:text="${myPage.watchedTotalCount} + ' 件'">0 件</span>
+        </div>
       </section>
 
-      <section class="card">
+      <!-- 期限間近・期限超過チケット -->
+      <section class="card" th:if="${myPage != null}">
         <div class="page-header">
-          <h2>最近のチケット</h2>
-          <a th:href="@{/issues/new}" class="btn btn-sm btn-primary">起票</a>
+          <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+            <h2>期限間近・期限超過チケット</h2>
+            <span class="badge"
+                  th:text="(${myPage.overdueTotalCount} + ${myPage.dueSoonTotalCount}) + ' 件'">0 件</span>
+          </div>
+          <a th:href="@{/gantt}" class="btn btn-sm">ガントチャート</a>
         </div>
-        <p class="muted" th:if="${recentIssues == null || recentIssues.isEmpty()}">チケットがまだありません。</p>
-        <table th:if="${recentIssues != null && !recentIssues.isEmpty()}">
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>題名</th>
-              <th>ステータス</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr th:each="i : ${recentIssues}">
-              <td th:text="'#' + ${i.id}">#1</td>
-              <td><a th:href="@{/issues/{id}(id=${i.id})}" th:text="${i.subject}">Subject</a></td>
-              <td><span class="badge" th:text="${i.statusName}">新規</span></td>
-            </tr>
-          </tbody>
-        </table>
+        <p class="muted" th:if="${myPage.dueIssues == null || myPage.dueIssues.isEmpty()}">
+          期限間近・期限超過のチケットはありません。
+        </p>
+        <div th:if="${myPage.dueIssues != null && !myPage.dueIssues.isEmpty()}" style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>プロジェクト</th>
+                <th>題名</th>
+                <th>ステータス</th>
+                <th>緊急度</th>
+                <th>期日</th>
+                <th>進捗</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="i : ${myPage.dueIssues}">
+                <td th:text="'#' + ${i.id}">#1</td>
+                <td th:text="${i.projectName}">Project</td>
+                <td>
+                  <a th:href="@{/issues/{id}(id=${i.id})}" th:text="${i.subject}">Subject</a>
+                  <span class="badge" th:if="${i.assigneeGroupName != null}"
+                        th:text="'グループ: ' + ${i.assigneeGroupName}" style="margin-left:0.25rem;">Group</span>
+                </td>
+                <td><span class="badge" th:text="${i.statusName}">進行中</span></td>
+                <td>
+                  <span class="badge badge-overdue" th:if="${i.dueStatus == 'OVERDUE'}">期限超過</span>
+                  <span class="badge badge-due-today" th:if="${i.dueStatus == 'DUE_TODAY'}">本日期日</span>
+                  <span class="badge badge-due-soon" th:if="${i.dueStatus == 'DUE_SOON'}"
+                        th:text="'あと ' + ${i.daysRemaining} + ' 日'">あと 3 日</span>
+                </td>
+                <td th:classappend="${i.dueStatus == 'OVERDUE'} ? 'due-overdue'"
+                    th:text="${i.dueDate}">2026-12-22</td>
+                <td th:text="${i.doneRatio} + '%'">0%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
-    </div>
+
+      <!-- 担当チケット & ウォッチ中のチケット -->
+      <div class="grid-2" th:if="${myPage != null}">
+        <section class="card">
+          <div class="page-header">
+            <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+              <h2>担当チケット</h2>
+              <span class="badge" th:text="${myPage.assignedTotalCount} + ' 件'">0 件</span>
+            </div>
+            <div style="display:flex; gap:0.4rem;">
+              <a th:href="@{/issues(assignee='user:' + ${currentUser.id}, statusId='open')}"
+                 class="btn btn-sm" title="自分が個人担当の未クローズチケット一覧を表示">すべて見る</a>
+              <a th:href="@{/issues/new}" class="btn btn-sm btn-primary">起票</a>
+            </div>
+          </div>
+          <p class="muted" th:if="${myPage.assignedIssues == null || myPage.assignedIssues.isEmpty()}">
+            担当している未クローズのチケットはありません。
+          </p>
+          <div th:if="${myPage.assignedIssues != null && !myPage.assignedIssues.isEmpty()}" style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>プロジェクト</th>
+                  <th>題名</th>
+                  <th>ステータス</th>
+                  <th>期日</th>
+                  <th>進捗</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr th:each="i : ${myPage.assignedIssues}">
+                  <td th:text="'#' + ${i.id}">#1</td>
+                  <td th:text="${i.projectName}">Project</td>
+                  <td>
+                    <a th:href="@{/issues/{id}(id=${i.id})}" th:text="${i.subject}">Subject</a>
+                    <span class="badge" th:if="${i.assigneeGroupName != null}"
+                          th:text="'グループ: ' + ${i.assigneeGroupName}" style="margin-left:0.25rem;">Group</span>
+                  </td>
+                  <td><span class="badge" th:text="${i.statusName}">進行中</span></td>
+                  <td th:classappend="${i.dueStatus == 'OVERDUE'} ? 'due-overdue'"
+                      th:text="${i.dueDate != null} ? ${i.dueDate} : '-'">-</td>
+                  <td th:text="${i.doneRatio} + '%'">0%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="page-header">
+            <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+              <h2>ウォッチ中のチケット</h2>
+              <span class="badge" th:text="${myPage.watchedTotalCount} + ' 件'">0 件</span>
+            </div>
+          </div>
+          <p class="muted" th:if="${myPage.watchedIssues == null || myPage.watchedIssues.isEmpty()}">
+            ウォッチ中の未クローズチケットはありません。
+          </p>
+          <div th:if="${myPage.watchedIssues != null && !myPage.watchedIssues.isEmpty()}" style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>プロジェクト</th>
+                  <th>題名</th>
+                  <th>ステータス</th>
+                  <th>担当者</th>
+                  <th>期日</th>
+                  <th>進捗</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr th:each="i : ${myPage.watchedIssues}">
+                  <td th:text="'#' + ${i.id}">#1</td>
+                  <td th:text="${i.projectName}">Project</td>
+                  <td><a th:href="@{/issues/{id}(id=${i.id})}" th:text="${i.subject}">Subject</a></td>
+                  <td><span class="badge" th:text="${i.statusName}">進行中</span></td>
+                  <td>
+                    <span th:if="${i.assigneeName != null}" th:text="${i.assigneeName}">User</span>
+                    <span class="badge" th:if="${i.assigneeName == null && i.assigneeGroupName != null}"
+                          th:text="'グループ: ' + ${i.assigneeGroupName}">Group</span>
+                    <span th:if="${i.assigneeName == null && i.assigneeGroupName == null}">-</span>
+                  </td>
+                  <td th:classappend="${i.dueStatus == 'OVERDUE'} ? 'due-overdue'"
+                      th:text="${i.dueDate != null} ? ${i.dueDate} : '-'">-</td>
+                  <td th:text="${i.doneRatio} + '%'">0%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- 既存セクション：プロジェクト一覧 & 最近のチケット -->
+      <div class="grid-2">
+        <section class="card">
+          <div class="page-header">
+            <h2>プロジェクト一覧</h2>
+            <a th:href="@{/projects/new}" class="btn btn-sm btn-primary">新規作成</a>
+          </div>
+          <p class="muted" th:if="${projects == null || projects.isEmpty()}">プロジェクトがまだありません。</p>
+          <table th:if="${projects != null && !projects.isEmpty()}">
+            <thead>
+              <tr>
+                <th>識別子</th>
+                <th>プロジェクト名</th>
+                <th>状態</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="p : ${projects}">
+                <td th:text="${p.identifier}">prj</td>
+                <td><a th:href="@{/projects/{id}(id=${p.id})}" th:text="${p.name}">Project</a></td>
+                <td><span class="badge" th:text="${p.status}">ACTIVE</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="card">
+          <div class="page-header">
+            <h2>最近のチケット</h2>
+            <a th:href="@{/issues/new}" class="btn btn-sm btn-primary">起票</a>
+          </div>
+          <p class="muted" th:if="${recentIssues == null || recentIssues.isEmpty()}">チケットがまだありません。</p>
+          <table th:if="${recentIssues != null && !recentIssues.isEmpty()}">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>題名</th>
+                <th>ステータス</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="i : ${recentIssues}">
+                <td th:text="'#' + ${i.id}">#1</td>
+                <td><a th:href="@{/issues/{id}(id=${i.id})}" th:text="${i.subject}">Subject</a></td>
+                <td><span class="badge" th:text="${i.statusName}">新規</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+    </th:block>
   </main>
 </body>
 </html>

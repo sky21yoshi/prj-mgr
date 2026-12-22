@@ -10,4 +10,7 @@ public interface IssueWatcherRepository extends JpaRepository<IssueWatcher, Issu
 
   /** 指定チケット ID に紐づくウォッチャー一覧を取得します。 */
   List<IssueWatcher> findByIdIssueId(Long issueId);
+
+  /** 指定ユーザー ID がウォッチャーとして登録している一覧を取得します。 */
+  List<IssueWatcher> findByIdUserId(Long userId);
 }

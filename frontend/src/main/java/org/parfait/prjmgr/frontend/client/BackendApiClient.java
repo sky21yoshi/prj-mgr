@@ -30,6 +30,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueWatcherDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.LoginRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.MyPageResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PasswordResetResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
@@ -906,6 +907,23 @@ public class BackendApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(GanttResponseDto.class));
+  }
+
+  /**
+   * ログインユーザー向けのマイページ集約データ（サマリー件数および担当・期限間近・ウォッチ中チケット）を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @return マイページ集約データ
+   */
+  public MyPageResponseDto getMyPage(String token) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri("/api/mypage")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(MyPageResponseDto.class));
   }
 
   /**

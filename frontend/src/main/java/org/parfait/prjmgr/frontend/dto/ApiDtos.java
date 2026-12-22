@@ -835,4 +835,34 @@ public final class ApiDtos {
           List.of());
     }
   }
+
+  /** マイページ各ウィジェット用のチケット行 DTO。 */
+  public record MyPageIssueItemDto(
+      Long id,
+      Long projectId,
+      String projectName,
+      String trackerName,
+      String statusName,
+      String priorityName,
+      String subject,
+      String assigneeName,
+      String assigneeGroupName,
+      LocalDate dueDate,
+      short doneRatio,
+      OffsetDateTime updatedAt,
+      String dueStatus,
+      Long daysRemaining) {}
+
+  /** マイページ（ダッシュボード）集約レスポンス DTO。 */
+  public record MyPageResponseDto(
+      LocalDate today,
+      int dueSoonDays,
+      int sectionLimit,
+      int assignedTotalCount,
+      int overdueTotalCount,
+      int dueSoonTotalCount,
+      int watchedTotalCount,
+      List<MyPageIssueItemDto> assignedIssues,
+      List<MyPageIssueItemDto> dueIssues,
+      List<MyPageIssueItemDto> watchedIssues) {}
 }

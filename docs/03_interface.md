@@ -467,3 +467,13 @@ Authorization: Bearer <accessToken>
 - **`POST /api/holidays`**: システム管理者のみ（一般ユーザーは `403 Forbidden`）。`{ "holidayDate", "name", "holidayType" }` を登録（`201 Created`、同一日付重複時は `409 Conflict`）。
 - **`PUT /api/holidays/{id}`**: システム管理者のみ。指定 ID の祝日・休日を更新（`200 OK`、不在 `404`、重複 `409`）。
 - **`DELETE /api/holidays/{id}`**: システム管理者のみ。指定 ID の祝日・休日を削除（`204 No Content`、不在 `404`）。
+
+---
+
+### 3.12 マイページ集約 (`/api/mypage`)
+
+#### `GET /api/mypage`
+
+- **用途**: ログインユーザー向けのマイページサマリー件数（担当・期限超過・期限間近［7 日以内］・ウォッチ中）と 3 つの未クローズチケット一覧（担当［個人＋所属グループ、期日昇順］、期限超過・期限間近［関与分の重複排除、期日昇順］、ウォッチ中［更新日時降順］、各最大 10 件）を一括返却します。
+- **認証 / 認可**: Bearer JWT 必須。現在閲覧権限を持たない非公開プロジェクトのチケットはすべての集計・一覧から完全に除外されます。
+- **レスポンス (`200 OK`, `application/json`)**: `today`（JST 当日）、`dueSoonDays`（`7`）、`sectionLimit`（`10`）、`assignedTotalCount`、`overdueTotalCount`、`dueSoonTotalCount`、`watchedTotalCount`、`assignedIssues`、`dueIssues`、`watchedIssues`（各要素に `dueStatus`［`OVERDUE` / `DUE_TODAY` / `DUE_SOON` / `NORMAL` / `NONE`］・`daysRemaining` を含む）。

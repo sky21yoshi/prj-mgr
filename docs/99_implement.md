@@ -1,7 +1,7 @@
 # 実装状況一覧
 
 対象仕様: `docs/01_overview.md`  
-確認日: 2026-12-21
+確認日: 2026-12-22
 
 ## サマリー
 
@@ -69,7 +69,7 @@
 | **ロール（役割）とアクセス制御** | **実装済み** | `roles` の権限識別子と `project_members` に基づくプロジェクト単位のアクセス制御、システム管理者判定 | （補足）ロール自体の管理画面はなく DB 初期データ定義ベース | `backend/.../service/AuthorizationService.java`<br>`backend/.../entity/Role.java` |
 | **グループ・認証連携・多言語対応** | **一部実装** | グループ作成・メンバー追加 API（`UserController`）、チケットの担当グループ指定・絞り込み | Frontend のグループ管理画面、LDAP／外部認証連携、多言語対応（i18n） | `backend/.../controller/UserController.java`<br>`backend/.../entity/UserGroup.java` |
 | **カスタムフィールド** | **未実装** | — | 独自項目の定義・保持・画面表示全般 | — |
-| **マイページ** | **一部実装** | トップページに「プロジェクト一覧」「最近のチケット」を表示する簡易ダッシュボード、登録済みユーザー 0 件時の初回システム管理者自動登録・初回案内、および 1 件以上時の未ログイン登録導線（ダッシュボード・ヘッダー・ログイン画面）非表示制御 | 担当チケット・ウォッチ中チケット・最近の活動の表示、レイアウトのカスタマイズ | `backend/.../controller/HealthController.java`<br>`backend/.../service/AuthService.java`<br>`frontend/.../controller/HomeController.java`<br>`frontend/.../controller/AuthController.java`<br>`frontend/.../templates/index.html` |
+| **マイページ** | **一部実装** | トップページ（`/`）＋集約 API（`GET /api/mypage`）により、上部 4 サマリー（担当・期限超過・期限間近［7 日以内］・ウォッチ中）、期限間近・期限超過チケット（関与分の重複排除・緊急度バッジ）、担当チケット（個人＋所属グループ担当・グループ名バッジ・期日昇順・「すべて見る」導線）、ウォッチ中チケット（更新日時降順）、プロジェクト一覧、最近のチケットを表示。非公開プロジェクト閲覧権限の厳格除外、および初回システム管理者自動登録・未ログイン導線制御に対応 | 最近の活動の表示、ウィジェットのレイアウトカスタマイズ | `backend/.../controller/MyPageController.java`<br>`backend/.../service/MyPageService.java`<br>`backend/.../controller/HealthController.java`<br>`backend/.../service/AuthService.java`<br>`frontend/.../controller/HomeController.java`<br>`frontend/.../templates/index.html` |
 
 ---
 

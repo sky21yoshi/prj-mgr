@@ -510,3 +510,75 @@ textarea.form-control {
   user-select: none;
   flex-shrink: 0;
 }
+
+/* マイページ（ダッシュボード）サマリー・緊急度バッジ */
+.mypage-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+.summary-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.9rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.summary-card-label {
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.summary-card-value {
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.summary-card-danger {
+  border-color: #fca5a5;
+  background-color: #fef2f2;
+}
+
+.summary-card-danger .summary-card-value {
+  color: #b91c1c;
+}
+
+.summary-card-warning {
+  border-color: #fcd34d;
+  background-color: #fffbeb;
+}
+
+.summary-card-warning .summary-card-value {
+  color: #b45309;
+}
+
+.badge-overdue {
+  background-color: #fee2e2;
+  color: #991b1b;
+  font-weight: 700;
+}
+
+.badge-due-today {
+  background-color: #ffedd5;
+  color: #9a3412;
+  font-weight: 700;
+}
+
+.badge-due-soon {
+  background-color: #fef3c7;
+  color: #92400e;
+  font-weight: 600;
+}
+
+.due-overdue {
+  color: #b91c1c;
+  font-weight: 700;
+}
