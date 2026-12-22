@@ -1,13 +1,13 @@
 # 画面詳細設計書 目次・共通仕様
 
-`prj-mgr` フロントエンド（Spring Boot + Thymeleaf）における全 21 画面の詳細設計書一覧および全画面共通仕様です。  
+`prj-mgr` フロントエンド（Spring Boot + Thymeleaf）における全 22 画面の詳細設計書一覧および全画面共通仕様です。  
 画面全体の概要・遷移方針は [画面レイアウト定義書](../04_display.md)、API の詳細契約は [API インターフェース仕様書](../03_interface.md) を参照してください。
 
 ---
 
-## 1. 画面詳細設計書一覧（全 21 画面）
+## 1. 画面詳細設計書一覧（全 22 画面）
 
-### 1.1 認証・ホーム・ユーザー・管理者系（6 画面）
+### 1.1 認証・ホーム・ユーザー・管理者系（7 画面）
 
 | 画面 ID | 画面名 | URL | テンプレート | 認証・権限 | 詳細設計書 |
 | :---: | :--- | :--- | :--- | :---: | :--- |
@@ -16,6 +16,7 @@
 | SCR-03 | 新規ユーザー登録 | `/register` | `templates/auth/register.html` | 不要 | [SCR-03_register.md](SCR-03_register.md) |
 | SCR-04 | ユーザー情報変更 | `/profile` | `templates/profile/edit.html` | 必須 | [SCR-04_profile_edit.md](SCR-04_profile_edit.md) |
 | SCR-05 | ユーザー管理 | `/admin/users` | `templates/admin/users.html` | 必須（システム管理者） | [SCR-05_admin_users.md](SCR-05_admin_users.md) |
+| SCR-22 | グループ管理 | `/admin/groups` | `templates/admin/groups.html` | 必須（システム管理者） | [SCR-22_admin_groups.md](SCR-22_admin_groups.md) |
 | SCR-20 | 祝日・休日管理 | `/admin/holidays` | `templates/admin/holidays.html` | 必須（システム管理者） | [SCR-20_admin_holidays.md](SCR-20_admin_holidays.md) |
 
 ### 1.2 プロジェクト・工数系（6 画面）

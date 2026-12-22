@@ -12,6 +12,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ChangePasswordRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ErrorResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.GanttResponseDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.GroupRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HealthStatusDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HolidayDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HolidayRequest;
@@ -360,6 +361,106 @@ public class BackendApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(new ParameterizedTypeReference<List<UserGroupDto>>() {}));
+  }
+
+  /**
+   * 新規ユーザーグループを作成します（システム管理者専用）。
+   *
+   * @param token JWT アクセストークン
+   * @param request グループ作成リクエスト
+   * @return 作成されたグループ情報
+   */
+  public UserGroupDto createGroup(String token, GroupRequest request) {
+    return execute(
+        () ->
+            restClient
+                .post()
+                .uri("/api/groups")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(UserGroupDto.class));
+  }
+
+  /**
+   * 既存のユーザーグループを更新します（システム管理者専用）。
+   *
+   * @param token JWT アクセストークン
+   * @param groupId グループ ID
+   * @param request グループ更新リクエスト
+   * @return 更新されたグループ情報
+   */
+  public UserGroupDto updateGroup(String token, Long groupId, GroupRequest request) {
+    return execute(
+        () ->
+            restClient
+                .put()
+                .uri("/api/groups/{groupId}", groupId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(UserGroupDto.class));
+  }
+
+  /**
+   * 既存のユーザーグループを削除します（システム管理者専用）。
+   *
+   * @param token JWT アクセストークン
+   * @param groupId グループ ID
+   */
+  public void deleteGroup(String token, Long groupId) {
+    execute(
+        () -> {
+          restClient
+              .delete()
+              .uri("/api/groups/{groupId}", groupId)
+              .header(HttpHeaders.AUTHORIZATION, bearer(token))
+              .retrieve()
+              .toBodilessEntity();
+          return null;
+        });
+  }
+
+  /**
+   * グループへメンバーを追加します（システム管理者専用）。
+   *
+   * @param token JWT アクセストークン
+   * @param groupId グループ ID
+   * @param userId 追加対象ユーザー ID
+   */
+  public void addGroupMember(String token, Long groupId, Long userId) {
+    execute(
+        () -> {
+          restClient
+              .post()
+              .uri("/api/groups/{groupId}/members/{userId}", groupId, userId)
+              .header(HttpHeaders.AUTHORIZATION, bearer(token))
+              .retrieve()
+              .toBodilessEntity();
+          return null;
+        });
+  }
+
+  /**
+   * グループからメンバーを除外します（システム管理者専用）。
+   *
+   * @param token JWT アクセストークン
+   * @param groupId グループ ID
+   * @param userId 除外対象ユーザー ID
+   */
+  public void removeGroupMember(String token, Long groupId, Long userId) {
+    execute(
+        () -> {
+          restClient
+              .delete()
+              .uri("/api/groups/{groupId}/members/{userId}", groupId, userId)
+              .header(HttpHeaders.AUTHORIZATION, bearer(token))
+              .retrieve()
+              .toBodilessEntity();
+          return null;
+        });
   }
 
   /**

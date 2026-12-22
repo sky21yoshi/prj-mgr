@@ -28,6 +28,7 @@
 | 16 | ガントチャート | `/gantt` | [gantt/index.html](../frontend/src/main/resources/templates/gantt/index.html) | 必須 | 親子階層・予実 2 段バー・進捗率・遅延強調・マイルストーン・祝日表示・表示件数選択・イナズマ線対応の工程表描画 |
 | 17 | 祝日・休日管理 | `/admin/holidays` | [admin/holidays.html](../frontend/src/main/resources/templates/admin/holidays.html) | 必須（管理者） | ガントチャートに表示する祝日・会社休日の年別一覧・新規登録・更新・削除 |
 | 18 | ロードマップ | `/projects/{id}/roadmap` | [projects/roadmap.html](../frontend/src/main/resources/templates/projects/roadmap.html) | 必須 | プロジェクトのバージョン別進捗バー・達成率・完了／未完了件数・工数予実・配下チケット一覧・未設定チケット確認 |
+| 19 | グループ管理 | `/admin/groups` | [admin/groups.html](../frontend/src/main/resources/templates/admin/groups.html) | 必須（管理者） | ユーザーグループの一覧・作成・編集・削除およびメンバー追加・除外管理 |
 
 ---
 

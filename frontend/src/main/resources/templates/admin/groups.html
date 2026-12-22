@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('グループ管理')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+      <div class="page-header">
+        <h1>グループ管理</h1>
+        <span class="muted">チケットの担当グループやマイページのグループ担当集計に使用されるグループを管理します。</span>
+      </div>
+
+      <h2>新規グループ作成</h2>
+      <form th:action="@{/admin/groups}" method="post"
+            style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end;">
+        <div class="form-group" style="flex:1; min-width:220px; margin-bottom:0;">
+          <label for="group-name">グループ名 *</label>
+          <input id="group-name" name="name" type="text" class="form-control" maxlength="128"
+                 placeholder="例: 開発チーム" required>
+        </div>
+        <div class="form-group" style="flex:2; min-width:260px; margin-bottom:0;">
+          <label for="group-desc">説明</label>
+          <input id="group-desc" name="description" type="text" class="form-control"
+                 placeholder="グループの役割・担当範囲など（任意）">
+        </div>
+        <button type="submit" class="btn btn-primary">作成</button>
+      </form>
+    </section>
+
+    <section class="card" th:if="${groups == null || groups.isEmpty()}">
+      <p class="muted">登録されているグループはまだありません。</p>
+    </section>
+
+    <section class="card" th:each="g : ${groups}">
+      <div class="page-header" style="margin-bottom:0.4rem;">
+        <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+          <h2 style="margin:0;" th:text="${g.name}">開発チーム</h2>
+          <span class="badge"
+                th:text="(${g.members != null ? g.members.size() : 0}) + ' 名'">0 名</span>
+        </div>
+        <form th:action="@{/admin/groups/{id}/delete(id=${g.id})}" method="post" style="margin:0;">
+          <button type="submit" class="btn btn-sm btn-danger"
+                  onclick="return confirm('このグループを削除しますか？チケットに割り当てられていた担当グループは解除されます。')">
+            削除
+          </button>
+        </form>
+      </div>
+
+      <p class="muted" style="margin-top:0;"
+         th:text="${g.description != null && !g.description.isBlank()} ? ${g.description} : '説明はありません。'"></p>
+
+      <!-- グループ情報編集（折りたたみ） -->
+      <details style="margin-bottom:1rem;">
+        <summary style="cursor:pointer; font-size:0.9rem; font-weight:600; color:var(--primary);">
+          グループ情報を編集
+        </summary>
+        <form th:action="@{/admin/groups/{id}/update(id=${g.id})}" method="post"
+              style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end; margin-top:0.6rem;">
+          <div class="form-group" style="flex:1; min-width:200px; margin-bottom:0;">
+            <label th:for="'edit-name-' + ${g.id}">グループ名 *</label>
+            <input th:id="'edit-name-' + ${g.id}" name="name" type="text" class="form-control"
+                   maxlength="128" th:value="${g.name}" required>
+          </div>
+          <div class="form-group" style="flex:2; min-width:240px; margin-bottom:0;">
+            <label th:for="'edit-desc-' + ${g.id}">説明</label>
+            <input th:id="'edit-desc-' + ${g.id}" name="description" type="text" class="form-control"
+                   th:value="${g.description}">
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">更新</button>
+        </form>
+      </details>
+
+      <!-- 所属メンバー一覧 -->
+      <h3 style="font-size:0.95rem; margin-bottom:0.5rem;">所属メンバー</h3>
+      <p class="muted" th:if="${g.members == null || g.members.isEmpty()}">
+        メンバーはまだいません。
+      </p>
+      <table th:if="${g.members != null && !g.members.isEmpty()}" style="margin-bottom:0.85rem;">
+        <thead>
+          <tr>
+            <th>表示名</th>
+            <th>ユーザー名</th>
+            <th>状態</th>
+            <th style="width:100px;">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="m : ${g.members}">
+            <td th:text="${m.displayName}">山田 太郎</td>
+            <td th:text="'@' + ${m.username}">@taro</td>
+            <td>
+              <span class="badge" th:classappend="${m.active} ? 'badge-up' : 'badge-down'"
+                    th:text="${m.active} ? '有効' : '無効'">有効</span>
+            </td>
+            <td>
+              <form th:action="@{/admin/groups/{gid}/members/{uid}/delete(gid=${g.id}, uid=${m.userId})}"
+                    method="post" style="margin:0;">
+                <button type="submit" class="btn btn-sm btn-danger"
+                        onclick="return confirm('このメンバーをグループから除外しますか？')">除外</button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- メンバー追加フォーム（有効かつ未所属のユーザーのみ表示） -->
+      <div th:with="candidates=${availableUsersByGroupId[g.id]}">
+        <p class="muted" th:if="${candidates == null || candidates.isEmpty()}" style="margin-bottom:0;">
+          追加可能な有効ユーザーがいません。
+        </p>
+        <form th:if="${candidates != null && !candidates.isEmpty()}"
+              th:action="@{/admin/groups/{id}/members(id=${g.id})}" method="post"
+              style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+          <select name="userId" class="form-control" style="width:auto; min-width:240px;" required>
+            <option value="">追加するユーザーを選択...</option>
+            <option th:each="u : ${candidates}"
+                    th:value="${u.id}"
+                    th:text="${u.displayName} + ' (@' + ${u.username} + ')'">User</option>
+          </select>
+          <button type="submit" class="btn btn-primary btn-sm">メンバー追加</button>
+        </form>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

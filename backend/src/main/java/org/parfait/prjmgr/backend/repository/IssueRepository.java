@@ -4,6 +4,9 @@ import java.util.List;
 import org.parfait.prjmgr.backend.entity.Issue;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /** {@link Issue} エンティティ用リポジトリ。 */
 public interface IssueRepository
@@ -24,4 +27,13 @@ public interface IssueRepository
    * @return 子チケットが存在する場合は {@code true}
    */
   boolean existsByParentId(Long parentId);
+
+  /**
+   * 指定された担当グループ ID を参照する全チケットの担当グループを解除（{@code null} 化）します。
+   *
+   * @param groupId 解除対象のグループ ID
+   */
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query("UPDATE Issue i SET i.assigneeGroup = null WHERE i.assigneeGroup.id = :groupId")
+  void clearAssigneeGroupByGroupId(@Param("groupId") Long groupId);
 }

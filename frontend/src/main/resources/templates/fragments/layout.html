@@ -18,6 +18,7 @@
       <a th:if="${currentUser != null}" th:href="@{/issue-templates}">テンプレート</a>
       <a th:if="${currentUser != null}" th:href="@{/time-entries}">工数管理</a>
       <a th:if="${currentUser != null && currentUser.admin}" th:href="@{/admin/users}">ユーザー管理</a>
+      <a th:if="${currentUser != null && currentUser.admin}" th:href="@{/admin/groups}">グループ管理</a>
       <a th:if="${currentUser != null && currentUser.admin}" th:href="@{/admin/holidays}">祝日管理</a>
     </div>
     <div class="topbar-user">

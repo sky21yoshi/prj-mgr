@@ -499,3 +499,17 @@ Authorization: Bearer <accessToken>
   - 遅延判定（`overdue`）：非クローズバージョンかつ期日が JST 当日より過去かつ未完了チケットが 1 件以上
   - 工数超過判定（`overBudget`）：予定工数合計 > 0 かつ実績工数合計 > 予定工数合計
 - **レスポンス (`200 OK`, `application/json`)**: `projectId`、`projectIdentifier`、`projectName`、`today`（JST 当日）、`includeClosed`、`trackerId`、`versions`（`RoadmapVersionItem` 一覧）、`unassignedOpenCount`、`unassignedOpenIssues`（上位 10 件）。
+
+
+---
+
+## 17. グループ管理 API 拡張（`/api/groups/**`）
+
+| HTTP | エンドポイント | 権限 | 概要 |
+| :---: | :--- | :---: | :--- |
+| `GET` | `/api/groups` | 認証必須 | 全グループ一覧を名称昇順・所属メンバー一覧（`members`）同梱の `UserGroupResponse` で返却 |
+| `POST` | `/api/groups` | 管理者必須 | 新規グループ作成（`name` 必須・128 文字以内・一意、`201 Created`、重複時 `409 Conflict`） |
+| `PUT` | `/api/groups/{groupId}` | 管理者必須 | 既存グループの名称・説明更新（自身の名称維持可、他重複時 `409 Conflict`、不在時 `404`） |
+| `DELETE` | `/api/groups/{groupId}` | 管理者必須 | 既存チケットの担当グループ参照を自動解除（`null` 化）し、メンバー紐付けとともにグループを削除（`204 No Content`） |
+| `POST` | `/api/groups/{groupId}/members/{userId}` | 管理者必須 | グループへ有効ユーザーを追加（無効ユーザー `400`、重複所属 `409`、不在 `404`、`204 No Content`） |
+| `DELETE` | `/api/groups/{groupId}/members/{userId}` | 管理者必須 | グループから指定ユーザーを除外（不在時 `404`、`204 No Content`） |

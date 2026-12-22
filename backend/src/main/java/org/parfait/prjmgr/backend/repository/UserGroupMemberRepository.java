@@ -14,4 +14,7 @@ public interface UserGroupMemberRepository
 
   /** 指定ユーザー ID が所属しているグループメンバー一覧を取得します。 */
   List<UserGroupMember> findByIdUserId(Long userId);
+
+  /** 指定グループ ID に所属するグループメンバー紐付けをすべて削除します。 */
+  void deleteByIdGroupId(Long groupId);
 }

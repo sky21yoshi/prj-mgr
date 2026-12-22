@@ -2,20 +2,22 @@ package org.parfait.prjmgr.backend.controller;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.parfait.prjmgr.backend.dto.AddProjectRoleRequest;
 import org.parfait.prjmgr.backend.dto.ChangePasswordRequest;
 import org.parfait.prjmgr.backend.dto.PasswordResetResponse;
 import org.parfait.prjmgr.backend.dto.UpdateProfileRequest;
+import org.parfait.prjmgr.backend.dto.UserGroupResponse;
 import org.parfait.prjmgr.backend.dto.UserProfileResponse;
 import org.parfait.prjmgr.backend.dto.UserProfileResponse.ProjectRoleSummary;
 import org.parfait.prjmgr.backend.dto.UserResponse;
-import org.parfait.prjmgr.backend.entity.UserGroup;
 import org.parfait.prjmgr.backend.security.UserPrincipal;
 import org.parfait.prjmgr.backend.service.UserService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -128,12 +130,12 @@ public class UserController {
   }
 
   /**
-   * 全グループ一覧を取得します。
+   * 全グループ一覧を所属メンバー一覧付きで取得します。
    *
    * @return グループ一覧のレスポンス
    */
   @GetMapping("/groups")
-  public ResponseEntity<List<UserGroup>> listGroups() {
+  public ResponseEntity<List<UserGroupResponse>> listGroups() {
     return ResponseEntity.ok(userService.findAllGroups());
   }
 
@@ -145,7 +147,7 @@ public class UserController {
    * @return 作成されたグループ情報のレスポンス
    */
   @PostMapping("/groups")
-  public ResponseEntity<UserGroup> createGroup(
+  public ResponseEntity<UserGroupResponse> createGroup(
       @Valid @RequestBody GroupCreateRequest request,
       @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.status(HttpStatus.CREATED)
@@ -153,7 +155,38 @@ public class UserController {
   }
 
   /**
-   * 指定されたグループにユーザーを追加します。
+   * 既存グループ（名称・説明）を更新します（システム管理者専用）。
+   *
+   * @param groupId グループ ID
+   * @param request グループ更新リクエスト
+   * @param principal 認証済み管理者情報
+   * @return 更新されたグループ情報のレスポンス
+   */
+  @PutMapping("/groups/{groupId}")
+  public ResponseEntity<UserGroupResponse> updateGroup(
+      @PathVariable Long groupId,
+      @Valid @RequestBody GroupCreateRequest request,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.ok(
+        userService.updateGroup(groupId, request.name(), request.description(), principal.getId()));
+  }
+
+  /**
+   * 既存グループを削除します（システム管理者専用）。
+   *
+   * @param groupId グループ ID
+   * @param principal 認証済み管理者情報
+   * @return 空のレスポンス（204 No Content）
+   */
+  @DeleteMapping("/groups/{groupId}")
+  public ResponseEntity<Void> deleteGroup(
+      @PathVariable Long groupId, @AuthenticationPrincipal UserPrincipal principal) {
+    userService.deleteGroup(groupId, principal.getId());
+    return ResponseEntity.noContent().build();
+  }
+
+  /**
+   * 指定されたグループにユーザーを追加します（システム管理者専用）。
    *
    * @param groupId グループID
    * @param userId 追加するユーザーID
@@ -169,7 +202,26 @@ public class UserController {
     return ResponseEntity.noContent().build();
   }
 
-  /** グループ作成リクエスト DTO。 */
+  /**
+   * 指定されたグループからユーザーを除外します（システム管理者専用）。
+   *
+   * @param groupId グループ ID
+   * @param userId 除外するユーザー ID
+   * @param principal 認証済み管理者情報
+   * @return 空のレスポンス（204 No Content）
+   */
+  @DeleteMapping("/groups/{groupId}/members/{userId}")
+  public ResponseEntity<Void> removeGroupMember(
+      @PathVariable Long groupId,
+      @PathVariable Long userId,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    userService.removeUserFromGroup(groupId, userId, principal.getId());
+    return ResponseEntity.noContent().build();
+  }
+
+  /** グループ作成・更新リクエスト DTO。 */
   public record GroupCreateRequest(
-      @NotBlank(message = "グループ名は必須です") String name, String description) {}
+      @NotBlank(message = "グループ名は必須です") @Size(max = 128, message = "グループ名は128文字以内で入力してください")
+          String name,
+      String description) {}
 }

@@ -4,13 +4,17 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.parfait.prjmgr.backend.dto.ChangePasswordRequest;
+import org.parfait.prjmgr.backend.dto.GroupMemberResponse;
 import org.parfait.prjmgr.backend.dto.PasswordResetResponse;
 import org.parfait.prjmgr.backend.dto.UpdateProfileRequest;
+import org.parfait.prjmgr.backend.dto.UserGroupResponse;
 import org.parfait.prjmgr.backend.dto.UserProfileResponse;
 import org.parfait.prjmgr.backend.dto.UserProfileResponse.ProjectRoleSummary;
 import org.parfait.prjmgr.backend.dto.UserProfileResponse.RoleSummary;
@@ -23,6 +27,7 @@ import org.parfait.prjmgr.backend.entity.UserGroupMember;
 import org.parfait.prjmgr.backend.entity.UserGroupMemberId;
 import org.parfait.prjmgr.backend.exception.ConflictException;
 import org.parfait.prjmgr.backend.exception.ResourceNotFoundException;
+import org.parfait.prjmgr.backend.repository.IssueRepository;
 import org.parfait.prjmgr.backend.repository.ProjectMemberRepository;
 import org.parfait.prjmgr.backend.repository.RoleRepository;
 import org.parfait.prjmgr.backend.repository.UserGroupMemberRepository;
@@ -49,6 +54,7 @@ public class UserService {
   private final UserRepository userRepository;
   private final UserGroupRepository userGroupRepository;
   private final UserGroupMemberRepository userGroupMemberRepository;
+  private final IssueRepository issueRepository;
   private final ProjectMemberRepository projectMemberRepository;
   private final RoleRepository roleRepository;
   private final AuthorizationService authorizationService;
@@ -59,6 +65,7 @@ public class UserService {
       UserRepository userRepository,
       UserGroupRepository userGroupRepository,
       UserGroupMemberRepository userGroupMemberRepository,
+      IssueRepository issueRepository,
       ProjectMemberRepository projectMemberRepository,
       RoleRepository roleRepository,
       AuthorizationService authorizationService,
@@ -66,6 +73,7 @@ public class UserService {
     this.userRepository = userRepository;
     this.userGroupRepository = userGroupRepository;
     this.userGroupMemberRepository = userGroupMemberRepository;
+    this.issueRepository = issueRepository;
     this.projectMemberRepository = projectMemberRepository;
     this.roleRepository = roleRepository;
     this.authorizationService = authorizationService;
@@ -98,13 +106,34 @@ public class UserService {
   }
 
   /**
-   * 登録されている全ユーザーグループの一覧を取得します。
+   * 登録されている全ユーザーグループの一覧を所属メンバー一覧付きで名称昇順取得します。
    *
-   * @return ユーザーグループ一覧
+   * @return ユーザーグループ詳細一覧
    */
   @Transactional(readOnly = true)
-  public List<UserGroup> findAllGroups() {
-    return userGroupRepository.findAll();
+  public List<UserGroupResponse> findAllGroups() {
+    List<UserGroup> groups = userGroupRepository.findAllByOrderByNameAscIdAsc();
+    List<UserGroupMember> allMembers = userGroupMemberRepository.findAll();
+    Map<Long, List<GroupMemberResponse>> membersByGroupId = new HashMap<>();
+    for (UserGroupMember member : allMembers) {
+      Long groupId = member.getId().getGroupId();
+      membersByGroupId
+          .computeIfAbsent(groupId, k -> new ArrayList<>())
+          .add(GroupMemberResponse.from(member.getUser()));
+    }
+    Comparator<GroupMemberResponse> memberOrder =
+        Comparator.comparing(
+                GroupMemberResponse::displayName, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(GroupMemberResponse::userId);
+    return groups.stream()
+        .map(
+            g -> {
+              List<GroupMemberResponse> members =
+                  new ArrayList<>(membersByGroupId.getOrDefault(g.getId(), List.of()));
+              members.sort(memberOrder);
+              return UserGroupResponse.from(g, members);
+            })
+        .toList();
   }
 
   /**
@@ -113,25 +142,86 @@ public class UserService {
    * @param name グループ名
    * @param description グループの説明
    * @param operatorUserId 操作実行ユーザーのID
-   * @return 作成されたユーザーグループ
+   * @return 作成されたユーザーグループ詳細
    */
   @Transactional
-  public UserGroup createGroup(String name, String description, Long operatorUserId) {
+  public UserGroupResponse createGroup(String name, String description, Long operatorUserId) {
     // グループ作成はシステム管理者のみ許可する
     authorizationService.requireSystemAdmin(operatorUserId);
-    if (userGroupRepository.existsByName(name)) {
-      throw new ConflictException("グループ名は既に存在します: " + name);
+    String normalizedName = normalizeGroupName(name);
+    if (userGroupRepository.existsByName(normalizedName)) {
+      throw new ConflictException("グループ名は既に存在します: " + normalizedName);
     }
     UserGroup group = new UserGroup();
-    group.setName(name);
-    group.setDescription(description);
-    return userGroupRepository.save(group);
+    group.setName(normalizedName);
+    group.setDescription(normalizeDescription(description));
+    UserGroup saved = userGroupRepository.save(group);
+    return UserGroupResponse.from(saved, List.of());
+  }
+
+  /**
+   * 既存のユーザーグループ（名称・説明）を更新します。システム管理者権限が必要です。
+   *
+   * @param groupId 更新対象グループ ID
+   * @param name 新しいグループ名
+   * @param description 新しい説明
+   * @param operatorUserId 操作実行ユーザーの ID
+   * @return 更新後のユーザーグループ詳細
+   */
+  @Transactional
+  public UserGroupResponse updateGroup(
+      Long groupId, String name, String description, Long operatorUserId) {
+    authorizationService.requireSystemAdmin(operatorUserId);
+    UserGroup group =
+        userGroupRepository
+            .findById(groupId)
+            .orElseThrow(() -> new ResourceNotFoundException("グループが見つかりません: " + groupId));
+    String normalizedName = normalizeGroupName(name);
+    userGroupRepository
+        .findByName(normalizedName)
+        .ifPresent(
+            other -> {
+              if (!other.getId().equals(groupId)) {
+                throw new ConflictException("グループ名は既に存在します: " + normalizedName);
+              }
+            });
+    group.setName(normalizedName);
+    group.setDescription(normalizeDescription(description));
+    UserGroup saved = userGroupRepository.save(group);
+    List<GroupMemberResponse> members =
+        userGroupMemberRepository.findByIdGroupId(groupId).stream()
+            .map(m -> GroupMemberResponse.from(m.getUser()))
+            .sorted(
+                Comparator.comparing(
+                        GroupMemberResponse::displayName,
+                        Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(GroupMemberResponse::userId))
+            .toList();
+    return UserGroupResponse.from(saved, members);
+  }
+
+  /**
+   * ユーザーグループを削除します。既存チケットの担当グループ参照は自動的に解除（null 化）されます。
+   *
+   * @param groupId 削除対象グループ ID
+   * @param operatorUserId 操作実行ユーザーの ID
+   */
+  @Transactional
+  public void deleteGroup(Long groupId, Long operatorUserId) {
+    authorizationService.requireSystemAdmin(operatorUserId);
+    UserGroup group =
+        userGroupRepository
+            .findById(groupId)
+            .orElseThrow(() -> new ResourceNotFoundException("グループが見つかりません: " + groupId));
+    // チケットの担当グループ参照を解除し、メンバー紐付けを削除した上でグループを削除する
+    issueRepository.clearAssigneeGroupByGroupId(groupId);
+    userGroupMemberRepository.deleteByIdGroupId(groupId);
+    userGroupRepository.delete(group);
+    log.info("管理者がグループを削除しました: operatorUserId={}, groupId={}", operatorUserId, groupId);
   }
 
   /**
    * ユーザーをグループに追加します。システム管理者権限が必要です。
-   *
-   * <p>既にメンバーである場合は重複登録を行わず、冪等に処理します。
    *
    * @param groupId 対象グループID
    * @param userId 追加するユーザーのID
@@ -149,15 +239,56 @@ public class UserService {
         userRepository
             .findById(userId)
             .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
-    UserGroupMemberId id = new UserGroupMemberId(groupId, userId);
-    // 未登録の場合のみ関連レコードを作成する（冪等性の確保）
-    if (!userGroupMemberRepository.existsById(id)) {
-      UserGroupMember member = new UserGroupMember();
-      member.setId(id);
-      member.setGroup(group);
-      member.setUser(user);
-      userGroupMemberRepository.save(member);
+    if (!user.isActive()) {
+      throw new IllegalArgumentException("無効化されたユーザーはグループに追加できません");
     }
+    UserGroupMemberId id = new UserGroupMemberId(groupId, userId);
+    if (userGroupMemberRepository.existsById(id)) {
+      throw new ConflictException("指定されたユーザーは既にグループに所属しています");
+    }
+    UserGroupMember member = new UserGroupMember();
+    member.setId(id);
+    member.setGroup(group);
+    member.setUser(user);
+    userGroupMemberRepository.save(member);
+  }
+
+  /**
+   * グループから指定ユーザーを除外します。システム管理者権限が必要です。
+   *
+   * @param groupId 対象グループ ID
+   * @param userId 除外するユーザー ID
+   * @param operatorUserId 操作実行ユーザーの ID
+   */
+  @Transactional
+  public void removeUserFromGroup(Long groupId, Long userId, Long operatorUserId) {
+    authorizationService.requireSystemAdmin(operatorUserId);
+    if (!userGroupRepository.existsById(groupId)) {
+      throw new ResourceNotFoundException("グループが見つかりません: " + groupId);
+    }
+    UserGroupMemberId id = new UserGroupMemberId(groupId, userId);
+    if (!userGroupMemberRepository.existsById(id)) {
+      throw new ResourceNotFoundException("指定されたメンバーはグループに所属していません");
+    }
+    userGroupMemberRepository.deleteById(id);
+  }
+
+  private String normalizeGroupName(String name) {
+    if (name == null || name.isBlank()) {
+      throw new IllegalArgumentException("グループ名は必須です");
+    }
+    String trimmed = name.trim();
+    if (trimmed.length() > 128) {
+      throw new IllegalArgumentException("グループ名は128文字以内で入力してください");
+    }
+    return trimmed;
+  }
+
+  private String normalizeDescription(String description) {
+    if (description == null || description.isBlank()) {
+      return null;
+    }
+    return description.trim();
   }
 
   /**

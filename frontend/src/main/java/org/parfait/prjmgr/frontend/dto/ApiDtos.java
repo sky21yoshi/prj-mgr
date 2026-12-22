@@ -29,13 +29,31 @@ public final class ApiDtos {
       boolean active,
       OffsetDateTime createdAt) {}
 
+  /** グループ所属メンバー情報 DTO。 */
+  public record GroupMemberDto(Long userId, String username, String displayName, boolean active) {}
+
   /** ユーザーグループ情報 DTO。 */
   public record UserGroupDto(
       Long id,
       String name,
       String description,
       OffsetDateTime createdAt,
-      OffsetDateTime updatedAt) {}
+      OffsetDateTime updatedAt,
+      List<GroupMemberDto> members) {
+
+    /** 既存呼び出し元・テスト互換のための 5 引数コンストラクタ（メンバー空）。 */
+    public UserGroupDto(
+        Long id,
+        String name,
+        String description,
+        OffsetDateTime createdAt,
+        OffsetDateTime updatedAt) {
+      this(id, name, description, createdAt, updatedAt, List.of());
+    }
+  }
+
+  /** グループ作成・更新リクエスト DTO。 */
+  public record GroupRequest(String name, String description) {}
 
   /** ログイン・ユーザー登録時の認証レスポンス DTO。 */
   public record AuthResponse(String accessToken, String tokenType, UserDto user) {}
