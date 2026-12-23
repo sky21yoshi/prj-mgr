@@ -985,4 +985,45 @@ public final class ApiDtos {
       return String.format("%.2f MB", fileSize / (1024.0 * 1024.0));
     }
   }
+
+  /** カレンダー表示用のチケット予定 DTO。 */
+  public record CalendarIssueItemDto(
+      Long id,
+      Long projectId,
+      String projectName,
+      String trackerName,
+      String statusName,
+      boolean closed,
+      String priorityName,
+      String subject,
+      String assigneeName,
+      LocalDate startDate,
+      LocalDate dueDate,
+      boolean overdue) {}
+
+  /** カレンダー表示用のバージョン（マイルストーン）期日 DTO。 */
+  public record CalendarMilestoneItemDto(
+      Long id, Long projectId, String projectName, String name, LocalDate dueDate, String status) {}
+
+  /** カレンダー表示用の祝日・休日 DTO。 */
+  public record CalendarHolidayItemDto(
+      Long id, LocalDate holidayDate, String name, String holidayType) {}
+
+  /** カレンダー描画用データの集約レスポンス DTO。 */
+  public record CalendarResponseDto(
+      String view,
+      LocalDate today,
+      LocalDate baseDate,
+      int year,
+      int month,
+      LocalDate periodStart,
+      LocalDate periodEnd,
+      LocalDate gridStart,
+      LocalDate gridEnd,
+      int totalCount,
+      int limit,
+      boolean truncated,
+      List<CalendarIssueItemDto> items,
+      List<CalendarMilestoneItemDto> milestones,
+      List<CalendarHolidayItemDto> holidays) {}
 }

@@ -758,3 +758,321 @@ textarea.form-control {
   flex: 1;
   min-width: 0;
 }
+
+
+/* カレンダー画面 */
+.calendar-mode-switch {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.calendar-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.calendar-nav-group {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.calendar-period-title {
+  margin: 0 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+.calendar-jump-form {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.calendar-year-input {
+  width: 5.5rem;
+  padding: 0.25rem 0.4rem;
+}
+
+.calendar-month-select {
+  width: 4.75rem;
+  padding: 0.25rem 0.4rem;
+}
+
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  font-size: 0.82rem;
+  margin-bottom: 0.75rem;
+}
+
+.calendar-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.cal-tag {
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
+  border-radius: 3px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.cal-tag-milestone { background: #ede9fe; color: #5b21b6; }
+.cal-tag-due { background: #dbeafe; color: #1d4ed8; }
+.cal-tag-single { background: #e0f2fe; color: #0369a1; }
+.cal-tag-start { background: #ecfdf5; color: #047857; }
+.cal-tag-overdue { background: #fee2e2; color: #b91c1c; }
+
+.calendar-grid-wrapper {
+  overflow-x: auto;
+}
+
+.calendar-grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  min-width: 760px;
+}
+
+.calendar-grid th {
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  padding: 0.45rem;
+  text-align: center;
+  font-size: 0.88rem;
+}
+
+.calendar-grid th.cal-col-sun { color: #b91c1c; background: #fef2f2; }
+.calendar-grid th.cal-col-sat { color: #1d4ed8; background: #eff6ff; }
+
+.calendar-cell {
+  border: 1px solid var(--border);
+  vertical-align: top;
+  padding: 0.35rem;
+  background: var(--surface);
+  height: 120px;
+}
+
+.calendar-grid-week .calendar-cell {
+  height: auto;
+  min-height: 220px;
+}
+
+.calendar-cell.cal-outside-month {
+  background: #f8fafc;
+  color: var(--muted);
+}
+
+.calendar-cell.cal-sunday { background: #fff8f8; }
+.calendar-cell.cal-saturday { background: #f8fbff; }
+.calendar-cell.cal-holiday { background: #fef2f2; }
+.calendar-cell.cal-today {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  background: #eff6ff;
+}
+
+.calendar-cell-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.25rem;
+  margin-bottom: 0.25rem;
+  flex-wrap: wrap;
+}
+
+.calendar-day-number {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.calendar-today-badge {
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 0.7rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.calendar-holiday-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+}
+
+.calendar-holiday-label {
+  display: inline-block;
+  background: #fee2e2;
+  color: #991b1b;
+  font-size: 0.7rem;
+  padding: 0.05rem 0.3rem;
+  border-radius: 3px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-entry-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.calendar-entry a {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.12rem 0.3rem;
+  border-radius: 3px;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  color: var(--text);
+  background: #f1f5f9;
+  overflow: hidden;
+}
+
+.calendar-entry a:hover {
+  text-decoration: none;
+  filter: brightness(0.95);
+}
+
+.cal-entry-milestone a { background: #ede9fe; color: #4c1d95; font-weight: 600; }
+.cal-entry-due a { background: #dbeafe; color: #1e3a8a; }
+.cal-entry-single a { background: #e0f2fe; color: #0c4a6e; }
+.cal-entry-start a { background: #ecfdf5; color: #065f46; }
+.cal-entry-overdue a { background: #fee2e2; color: #991b1b; border-left: 3px solid #dc2626; font-weight: 600; }
+.cal-entry-closed a { opacity: 0.65; text-decoration: line-through; }
+
+.cal-entry-badge {
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.02rem 0.25rem;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.cal-entry-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-more-btn {
+  margin-top: 0.25rem;
+  width: 100%;
+  background: #e2e8f0;
+  border: none;
+  border-radius: 3px;
+  color: #334155;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.15rem 0.3rem;
+  cursor: pointer;
+}
+
+.calendar-more-btn:hover {
+  background: #cbd5e1;
+}
+
+/* 密集日全件表示モーダル */
+.calendar-modal[hidden] {
+  display: none;
+}
+
+.calendar-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.calendar-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+}
+
+.calendar-modal-dialog {
+  position: relative;
+  background: var(--surface);
+  border-radius: 8px;
+  width: 100%;
+  max-width: 560px;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 1.25rem;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
+}
+
+.calendar-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.calendar-modal-header h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.calendar-modal-holidays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+}
+
+.calendar-modal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.calendar-modal-item a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+}
+
+.calendar-modal-item.cal-entry-overdue a {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.calendar-modal-item-title {
+  font-weight: 600;
+}
+
+.calendar-modal-item-meta {
+  margin-left: auto;
+  font-size: 0.8rem;
+}

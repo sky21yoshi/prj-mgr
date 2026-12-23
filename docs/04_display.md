@@ -30,6 +30,7 @@
 | 18 | ロードマップ | `/projects/{id}/roadmap` | [projects/roadmap.html](../frontend/src/main/resources/templates/projects/roadmap.html) | 必須 | プロジェクトのバージョン別進捗バー・達成率・完了／未完了件数・工数予実・配下チケット一覧・未設定チケット確認 |
 | 19 | グループ管理 | `/admin/groups` | [admin/groups.html](../frontend/src/main/resources/templates/admin/groups.html) | 必須（管理者） | ユーザーグループの一覧・作成・編集・削除およびメンバー追加・除外管理 |
 | 20 | 活動（アクティビティ） | `/activities` | [activities/index.html](../frontend/src/main/resources/templates/activities/index.html) | 必須 | チケット起票・更新/コメント・工数記録・コミットの JST 日付別タイムライン表示・絞り込み・期間移動 |
+| 21 | カレンダー | `/calendar` | [calendar/index.html](../frontend/src/main/resources/templates/calendar/index.html) | 必須 | チケットの開始予定日・期日（日付マーカー方式）・バージョンマイルストーン・祝日を日曜始まりの月／週カレンダーで俯瞰・絞り込み・密集日モーダル表示 |
 
 ---
 
@@ -49,6 +50,7 @@ flowchart LR
     IssForm["/issues/new, /edit"]
     IssDetail["/issues/{id} (詳細)"]
     Gantt["/gantt (ガントチャート)"]
+    Calendar["/calendar (カレンダー)"]
     Activities["/activities (活動)"]
     Time["/time-entries (工数管理)"]
     Profile["/profile (ユーザー情報変更)"]
@@ -60,6 +62,7 @@ flowchart LR
     Home --> PrjList
     Home --> IssList
     Home --> Gantt
+    Home --> Calendar
     Home --> Activities
     Home --> Time
     Home --> Profile
@@ -71,6 +74,7 @@ flowchart LR
     PrjDetail --> PrjRepo
     PrjDetail --> IssList
     PrjDetail --> Gantt
+    PrjDetail --> Calendar
     PrjDetail --> Activities
     PrjDetail --> IssForm
     Activities --> IssDetail
@@ -80,6 +84,8 @@ flowchart LR
     PrjRoadmap --> IssList
     PrjRepo --> IssDetail
     Gantt --> IssDetail
+    Calendar --> IssDetail
+    Calendar --> PrjRoadmap
 
     IssList --> IssForm
     IssList --> IssDetail

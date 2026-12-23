@@ -397,8 +397,8 @@ flowchart TB
 
   subgraph FrontendContainer["frontend コンテナ (Spring Boot + Thymeleaf)"]
     FE_Sec["FrontendSecurityConfig\nSessionAuthHelper"]
-    FE_Views["Thymeleaf Templates\n(index / projects / issues /\nissue-templates / time-entries / profile / admin)"]
-    FE_Ctrl["Frontend Controllers\n(Home / Auth / Profile / Project / Issue /\nIssueTemplate / TimeEntry / AdminUser / MarkdownPreview)"]
+    FE_Views["Thymeleaf Templates\n(index / projects / issues / gantt / calendar /\nactivities / issue-templates / time-entries / profile / admin)"]
+    FE_Ctrl["Frontend Controllers\n(Home / Auth / Profile / Project / Issue / Gantt / Calendar /\nActivity / Roadmap / IssueTemplate / TimeEntry / Admin* / MarkdownPreview)"]
     FE_Svc["Frontend Services\n(MarkdownRenderer: commonmark + jsoup)"]
     FE_Client["BackendApiClient\n(RestClient + LoggingInterceptor)"]
 
@@ -410,8 +410,8 @@ flowchart TB
 
   subgraph BackendContainer["backend コンテナ (Spring Boot REST API)"]
     BE_Sec["SecurityConfig\nJwtAuthenticationFilter\nJwtTokenProvider"]
-    BE_Ctrl["REST Controllers\n(Auth / Health / Master / User /\nProject / Issue / IssueTemplate / TimeEntry)"]
-    BE_Svc["Business Services\n(Auth / Authorization / Master / User /\nProject / Issue / IssueTemplate / TimeEntry)"]
+    BE_Ctrl["REST Controllers\n(Auth / Health / Master / User / Project / Issue /\nGantt / Calendar / Activity / Roadmap / Holiday / IssueTemplate / TimeEntry)"]
+    BE_Svc["Business Services\n(Auth / Authorization / Master / User / Project / Issue /\nGantt / Calendar / Activity / Roadmap / Holiday / IssueTemplate / TimeEntry)"]
     BE_Repo["JPA Repositories\n(Spring Data JPA)"]
 
     BE_Sec --> BE_Ctrl

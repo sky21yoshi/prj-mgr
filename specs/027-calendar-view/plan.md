@@ -105,7 +105,7 @@ docs/
 ├── 99_implement.md                              # 更新: 実装済み機能ステータス更新
 └── screens/
     ├── README.md                                # 更新: 画面詳細設計書目次へ追加
-    └── SCR-021-calendar.md                      # 新規: カレンダー画面詳細設計書
+    └── SCR-24_calendar.md                       # 新規: カレンダー画面詳細設計書
 ```
 
 **Structure Decision**: 既存の 2 モジュール構成（`backend/` + `frontend/`）および既存の `GanttController` / `GanttService`・`ActivityController` / `ActivityService` と同一のパッケージ・レイヤ構造を採用する。新規モジュールや DB マイグレーションは追加しない。

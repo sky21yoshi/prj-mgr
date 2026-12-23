@@ -10,6 +10,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.AddProjectRoleRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.AuthResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateResponseDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.CalendarResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ChangePasswordRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ErrorResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.GanttResponseDto;
@@ -1883,6 +1884,103 @@ public class BackendApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(new ParameterizedTypeReference<List<RepositoryCommitDto>>() {}));
+  }
+
+  /**
+   * 指定条件でカレンダー描画用データ一式を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param view 表示モード（"month" または "week"、任意）
+   * @param year 表示年（任意）
+   * @param month 表示月（任意）
+   * @param date 基準日（任意）
+   * @param projectId プロジェクト ID（任意）
+   * @param statusId ステータス ID（任意）
+   * @param openOnly 未クローズのみ抽出する場合は true（任意）
+   * @param trackerId トラッカー ID（任意）
+   * @param priorityId 優先度 ID（任意）
+   * @param assigneeId 担当ユーザー ID（任意）
+   * @param assigneeGroupId 担当グループ ID（任意）
+   * @param unassigned 未割り当てのみ抽出する場合は true（任意）
+   * @param versionId バージョン ID（任意）
+   * @param keyword 検索キーワード（任意）
+   * @param limit 表示上限件数（任意）
+   * @return カレンダー描画データレスポンス
+   */
+  public CalendarResponseDto getCalendar(
+      String token,
+      String view,
+      Integer year,
+      Integer month,
+      LocalDate date,
+      Long projectId,
+      Long statusId,
+      Boolean openOnly,
+      Long trackerId,
+      Long priorityId,
+      Long assigneeId,
+      Long assigneeGroupId,
+      Boolean unassigned,
+      Long versionId,
+      String keyword,
+      Integer limit) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri(
+                    uriBuilder -> {
+                      var builder = uriBuilder.path("/api/calendar");
+                      if (view != null && !view.isBlank()) {
+                        builder.queryParam("view", view.trim());
+                      }
+                      if (year != null) {
+                        builder.queryParam("year", year);
+                      }
+                      if (month != null) {
+                        builder.queryParam("month", month);
+                      }
+                      if (date != null) {
+                        builder.queryParam("date", date.toString());
+                      }
+                      if (projectId != null) {
+                        builder.queryParam("projectId", projectId);
+                      }
+                      if (statusId != null) {
+                        builder.queryParam("statusId", statusId);
+                      }
+                      if (openOnly != null) {
+                        builder.queryParam("openOnly", openOnly);
+                      }
+                      if (trackerId != null) {
+                        builder.queryParam("trackerId", trackerId);
+                      }
+                      if (priorityId != null) {
+                        builder.queryParam("priorityId", priorityId);
+                      }
+                      if (assigneeId != null) {
+                        builder.queryParam("assigneeId", assigneeId);
+                      }
+                      if (assigneeGroupId != null) {
+                        builder.queryParam("assigneeGroupId", assigneeGroupId);
+                      }
+                      if (unassigned != null) {
+                        builder.queryParam("unassigned", unassigned);
+                      }
+                      if (versionId != null) {
+                        builder.queryParam("versionId", versionId);
+                      }
+                      if (keyword != null && !keyword.isBlank()) {
+                        builder.queryParam("keyword", keyword.trim());
+                      }
+                      if (limit != null) {
+                        builder.queryParam("limit", limit);
+                      }
+                      return builder.build();
+                    })
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(CalendarResponseDto.class));
   }
 
   /** 戻り値のある API 呼び出しを実行し、HTTP エラーを {@link BackendApiException} へ変換します。 */

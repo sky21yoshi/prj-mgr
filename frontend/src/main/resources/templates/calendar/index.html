@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('カレンダー')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container container-wide">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="page-header">
+      <h1>カレンダー</h1>
+      <div class="calendar-mode-switch">
+        <a th:href="@{/calendar(view='month', year=${calendarData.year}, month=${calendarData.month}, projectId=${selectedProjectId}, statusId=${selectedStatusId}, trackerId=${selectedTrackerId}, priorityId=${selectedPriorityId}, assignee=${selectedAssignee}, versionId=${selectedVersionId}, keyword=${keyword})}"
+           th:class="'btn btn-sm ' + (${!isWeekView} ? 'btn-primary' : '')">月表示</a>
+        <a th:href="@{/calendar(view='week', date=${switchToWeekDate}, projectId=${selectedProjectId}, statusId=${selectedStatusId}, trackerId=${selectedTrackerId}, priorityId=${selectedPriorityId}, assignee=${selectedAssignee}, versionId=${selectedVersionId}, keyword=${keyword})}"
+           th:class="'btn btn-sm ' + (${isWeekView} ? 'btn-primary' : '')">週表示</a>
+      </div>
+    </div>
+
+    <!-- 絞り込み検索フォーム -->
+    <section class="card">
+      <form th:action="@{/calendar}" method="get" class="filter-bar">
+        <input type="hidden" name="view" th:value="${calendarData.view}">
+        <input th:if="${!isWeekView}" type="hidden" name="year" th:value="${calendarData.year}">
+        <input th:if="${!isWeekView}" type="hidden" name="month" th:value="${calendarData.month}">
+        <input th:if="${isWeekView}" type="hidden" name="date" th:value="${calendarData.baseDate}">
+
+        <div class="form-group">
+          <label for="f-project">プロジェクト</label>
+          <select id="f-project" name="projectId" class="form-control">
+            <option value="">すべて</option>
+            <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
+                    th:selected="${selectedProjectId != null && selectedProjectId == p.id}"></option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="f-tracker">トラッカー</label>
+          <select id="f-tracker" name="trackerId" class="form-control">
+            <option value="">すべて</option>
+            <option th:each="t : ${masters.trackers}" th:value="${t.id}" th:text="${t.name}"
+                    th:selected="${selectedTrackerId != null && selectedTrackerId == t.id}"></option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="f-status">ステータス</label>
+          <select id="f-status" name="statusId" class="form-control">
+            <option value="open" th:selected="${selectedStatusId == 'open'}">未クローズ</option>
+            <option value="all" th:selected="${selectedStatusId == 'all'}">すべて</option>
+            <option th:each="s : ${masters.statuses}" th:value="${s.id}" th:text="${s.name}"
+                    th:selected="${selectedStatusId == '' + s.id}"></option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="f-priority">優先度</label>
+          <select id="f-priority" name="priorityId" class="form-control">
+            <option value="">すべて</option>
+            <option th:each="pr : ${masters.priorities}" th:value="${pr.id}" th:text="${pr.name}"
+                    th:selected="${selectedPriorityId != null && selectedPriorityId == pr.id}"></option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="f-assignee">担当者</label>
+          <select id="f-assignee" name="assignee" class="form-control">
+            <option value="" th:selected="${selectedAssignee == ''}">すべて</option>
+            <option value="unassigned" th:selected="${selectedAssignee == 'unassigned'}">未割り当て</option>
+            <optgroup label="ユーザー">
+              <option th:each="u : ${users}" th:value="'user:' + ${u.id}"
+                      th:text="${u.displayName} + ' (@' + ${u.username} + ')'"
+                      th:selected="${selectedAssignee == 'user:' + u.id}"></option>
+            </optgroup>
+            <optgroup label="グループ">
+              <option th:each="g : ${groups}" th:value="'group:' + ${g.id}"
+                      th:text="${g.name} + '（グループ）'"
+                      th:selected="${selectedAssignee == 'group:' + g.id}"></option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="f-version">対象バージョン</label>
+          <select id="f-version" name="versionId" class="form-control"
+                  th:disabled="${selectedProjectId == null}">
+            <option value="">すべて</option>
+            <option th:each="v : ${versions}" th:value="${v.id}" th:text="${v.name}"
+                    th:selected="${selectedVersionId != null && selectedVersionId == v.id}"></option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="f-keyword">キーワード</label>
+          <input id="f-keyword" name="keyword" type="text" class="form-control"
+                 placeholder="題名・説明を検索" th:value="${keyword}">
+        </div>
+        <div class="form-group" style="display:flex; gap:0.5rem; align-items:flex-end;">
+          <button type="submit" class="btn btn-primary">絞り込み</button>
+          <a th:href="@{/calendar(view=${calendarData.view})}" class="btn">リセット</a>
+        </div>
+      </form>
+    </section>
+
+    <!-- 期間ナビゲーション＆凡例 -->
+    <section class="card">
+      <div class="calendar-toolbar">
+        <div class="calendar-nav-group">
+          <th:block th:if="${!isWeekView}">
+            <a th:href="@{/calendar(view='month', year=${prevYear}, month=${prevMonth}, projectId=${selectedProjectId}, statusId=${selectedStatusId}, trackerId=${selectedTrackerId}, priorityId=${selectedPriorityId}, assignee=${selectedAssignee}, versionId=${selectedVersionId}, keyword=${keyword})}"
+               class="btn btn-sm">◀ 前月</a>
+            <a th:href="@{/calendar(view='month', year=${todayYear}, month=${todayMonth}, projectId=${selectedProjectId}, statusId=${selectedStatusId}, trackerId=${selectedTrackerId}, priorityId=${selectedPriorityId}, assignee=${selectedAssignee}, versionId=${selectedVersionId}, keyword=${keyword})}"
+               class="btn btn-sm">今月</a>
+            <a th:href="@{/calendar(view='month', year=${nextYear}, month=${nextMonth}, projectId=${selectedProjectId}, statusId=${selectedStatusId}, trackerId=${selectedTrackerId}, priorityId=${selectedPriorityId}, assignee=${selectedAssignee}, versionId=${selectedVersionId}, keyword=${keyword})}"
+               class="btn btn-sm">翌月 ▶</a>
+          </th:block>
+          <th:block th:if="${isWeekView}">
+            <a th:href="@{/calendar(view='week', date=${prevWeekDate}, projectId=${selectedProjectId}, statusId=${selectedStatusId}, trackerId=${selectedTrackerId}, priorityId=${selectedPriorityId}, assignee=${selectedAssignee}, versionId=${selectedVersionId}, keyword=${keyword})}"
+               class="btn btn-sm">◀ 前週</a>
+            <a th:href="@{/calendar(view='week', date=${todayDate}, projectId=${selectedProjectId}, statusId=${selectedStatusId}, trackerId=${selectedTrackerId}, priorityId=${selectedPriorityId}, assignee=${selectedAssignee}, versionId=${selectedVersionId}, keyword=${keyword})}"
+               class="btn btn-sm">今週</a>
+            <a th:href="@{/calendar(view='week', date=${nextWeekDate}, projectId=${selectedProjectId}, statusId=${selectedStatusId}, trackerId=${selectedTrackerId}, priorityId=${selectedPriorityId}, assignee=${selectedAssignee}, versionId=${selectedVersionId}, keyword=${keyword})}"
+               class="btn btn-sm">次週 ▶</a>
+          </th:block>
+          <h2 class="calendar-period-title" th:text="${periodLabel}">2026年12月</h2>
+        </div>
+
+        <!-- 年月直接指定フォーム（月表示時） -->
+        <form th:if="${!isWeekView}" th:action="@{/calendar}" method="get" class="calendar-jump-form">
+          <input type="hidden" name="view" value="month">
+          <input th:if="${selectedProjectId != null}" type="hidden" name="projectId" th:value="${selectedProjectId}">
+          <input type="hidden" name="statusId" th:value="${selectedStatusId}">
+          <input th:if="${selectedTrackerId != null}" type="hidden" name="trackerId" th:value="${selectedTrackerId}">
+          <input th:if="${selectedPriorityId != null}" type="hidden" name="priorityId" th:value="${selectedPriorityId}">
+          <input th:if="${selectedAssignee != null && !selectedAssignee.isBlank()}" type="hidden" name="assignee" th:value="${selectedAssignee}">
+          <input th:if="${selectedVersionId != null}" type="hidden" name="versionId" th:value="${selectedVersionId}">
+          <input th:if="${keyword != null && !keyword.isBlank()}" type="hidden" name="keyword" th:value="${keyword}">
+          <label for="jump-year" class="muted">年月移動:</label>
+          <input id="jump-year" name="year" type="number" min="1900" max="2100"
+                 class="form-control calendar-year-input" th:value="${calendarData.year}">
+          <span>年</span>
+          <select id="jump-month" name="month" class="form-control calendar-month-select">
+            <option th:each="m : ${#numbers.sequence(1, 12)}" th:value="${m}"
+                    th:text="${m} + '月'" th:selected="${calendarData.month == m}"></option>
+          </select>
+          <button type="submit" class="btn btn-sm">移動</button>
+        </form>
+      </div>
+
+      <!-- 凡例 -->
+      <div class="calendar-legend">
+        <span class="calendar-legend-item"><span class="cal-tag cal-tag-milestone">マイルストーン</span> バージョン期日</span>
+        <span class="calendar-legend-item"><span class="cal-tag cal-tag-due">期日</span> チケット期日</span>
+        <span class="calendar-legend-item"><span class="cal-tag cal-tag-single">単日</span> 開始・期日同日</span>
+        <span class="calendar-legend-item"><span class="cal-tag cal-tag-start">開始</span> 開始予定日</span>
+        <span class="calendar-legend-item"><span class="cal-tag cal-tag-overdue">期限超過</span> 未クローズ・期日超過</span>
+        <span class="calendar-legend-item muted">※ 開始予定日・期日のどちらも未設定のチケットは表示されません</span>
+      </div>
+
+      <!-- 上限超過警告バナー -->
+      <div class="alert alert-error" th:if="${calendarData.truncated}"
+           th:text="'表示対象チケットが上限（' + ${calendarData.limit} + ' 件）を超えているため、一部のみ表示しています（全 ' + ${calendarData.totalCount} + ' 件）。絞り込み条件を指定してください。'">
+      </div>
+
+      <!-- 0 件案内 -->
+      <p class="muted" th:if="${calendarData.items.isEmpty() && calendarData.milestones.isEmpty()}"
+         style="margin:0.5rem 0 0.75rem;">
+        この期間に該当するチケット・マイルストーンはありません。
+      </p>
+
+      <!-- カレンダーグリッド本体 -->
+      <div class="calendar-grid-wrapper">
+        <table th:class="'calendar-grid ' + (${isWeekView} ? 'calendar-grid-week' : 'calendar-grid-month')">
+          <thead>
+            <tr>
+              <th th:each="label, stat : ${weekdayLabels}"
+                  th:text="${label}"
+                  th:class="${stat.index == 0} ? 'cal-col-sun' : (${stat.index == 6} ? 'cal-col-sat' : '')">日</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="week : ${weeks}">
+              <td th:each="cell : ${week}"
+                  th:class="'calendar-cell'
+                    + (${!cell.inCurrentMonth} ? ' cal-outside-month' : '')
+                    + (${cell.today} ? ' cal-today' : '')
+                    + (${cell.sunday} ? ' cal-sunday' : '')
+                    + (${cell.saturday} ? ' cal-saturday' : '')
+                    + (${!cell.holidays.isEmpty()} ? ' cal-holiday' : '')">
+                <div class="calendar-cell-header">
+                  <span class="calendar-day-number" th:text="${cell.date.dayOfMonth}">1</span>
+                  <span class="calendar-today-badge" th:if="${cell.today}">今日</span>
+                  <div class="calendar-holiday-names" th:if="${!cell.holidays.isEmpty()}">
+                    <span class="calendar-holiday-label"
+                          th:each="h : ${cell.holidays}"
+                          th:text="${h.name}"
+                          th:title="${h.name}">祝日</span>
+                  </div>
+                </div>
+
+                <ul class="calendar-entry-list" th:if="${!cell.visibleEntries.isEmpty()}">
+                  <li th:each="entry : ${cell.visibleEntries}"
+                      th:class="'calendar-entry'
+                        + (${entry.entryType == 'MILESTONE'} ? ' cal-entry-milestone' : '')
+                        + (${entry.entryType == 'DUE'} ? ' cal-entry-due' : '')
+                        + (${entry.entryType == 'SINGLE'} ? ' cal-entry-single' : '')
+                        + (${entry.entryType == 'START'} ? ' cal-entry-start' : '')
+                        + (${entry.overdue} ? ' cal-entry-overdue' : '')
+                        + (${entry.closed} ? ' cal-entry-closed' : '')">
+                    <a th:href="@{${entry.url}}"
+                       th:title="${entry.projectName} + ' / ' + ${entry.label} + ': ' + ${entry.title}">
+                      <span class="cal-entry-badge" th:text="${entry.label}">期日</span>
+                      <span class="cal-entry-title" th:text="${entry.title}">#1 題名</span>
+                    </a>
+                  </li>
+                </ul>
+
+                <button type="button"
+                        class="calendar-more-btn"
+                        th:if="${cell.overflowCount > 0}"
+                        th:attr="data-date=${cell.date}"
+                        th:text="'他 ' + ${cell.overflowCount} + ' 件'">他 2 件</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- 密集日全件表示モーダル -->
+  <div id="calendar-day-modal" class="calendar-modal" hidden role="dialog" aria-modal="true"
+       aria-labelledby="calendar-modal-title">
+    <div class="calendar-modal-backdrop" data-modal-close="true"></div>
+    <div class="calendar-modal-dialog">
+      <div class="calendar-modal-header">
+        <h3 id="calendar-modal-title">2026-12-23 の予定一覧</h3>
+        <button type="button" class="btn btn-sm" data-modal-close="true" aria-label="閉じる">閉じる</button>
+      </div>
+      <div id="calendar-modal-holidays" class="calendar-modal-holidays"></div>
+      <ul id="calendar-modal-list" class="calendar-modal-list"></ul>
+    </div>
+  </div>
+
+  <script id="calendar-day-details" type="application/json" th:utext="${dayDetailsJson}">{}</script>
+  <script>
+    (function () {
+      const dataEl = document.getElementById('calendar-day-details');
+      const modal = document.getElementById('calendar-day-modal');
+      const titleEl = document.getElementById('calendar-modal-title');
+      const holidaysEl = document.getElementById('calendar-modal-holidays');
+      const listEl = document.getElementById('calendar-modal-list');
+      if (!dataEl || !modal || !titleEl || !listEl) return;
+
+      let dayDetails = {};
+      try {
+        dayDetails = JSON.parse(dataEl.textContent || '{}');
+      } catch (e) {
+        dayDetails = {};
+      }
+
+      function closeModal() {
+        modal.hidden = true;
+      }
+
+      function openModal(dateStr) {
+        const payload = dayDetails[dateStr];
+        if (!payload) return;
+        titleEl.textContent = dateStr + ' の予定一覧（全 ' + payload.entries.length + ' 件）';
+        holidaysEl.innerHTML = '';
+        if (payload.holidays && payload.holidays.length > 0) {
+          payload.holidays.forEach(function (name) {
+            const span = document.createElement('span');
+            span.className = 'calendar-holiday-label';
+            span.textContent = name;
+            holidaysEl.appendChild(span);
+          });
+        }
+
+        listEl.innerHTML = '';
+        payload.entries.forEach(function (entry) {
+          const li = document.createElement('li');
+          li.className = 'calendar-modal-item' + (entry.overdue ? ' cal-entry-overdue' : '');
+          const link = document.createElement('a');
+          link.href = entry.url;
+
+          const badge = document.createElement('span');
+          badge.className = 'cal-entry-badge';
+          badge.textContent = entry.label;
+          link.appendChild(badge);
+
+          const title = document.createElement('span');
+          title.className = 'calendar-modal-item-title';
+          title.textContent = entry.title;
+          link.appendChild(title);
+
+          const meta = document.createElement('span');
+          meta.className = 'muted calendar-modal-item-meta';
+          const parts = [];
+          if (entry.projectName) parts.push(entry.projectName);
+          if (entry.statusName) parts.push(entry.statusName);
+          if (entry.assigneeName) parts.push(entry.assigneeName);
+          meta.textContent = parts.join(' / ');
+          link.appendChild(meta);
+
+          li.appendChild(link);
+          listEl.appendChild(li);
+        });
+
+        modal.hidden = false;
+      }
+
+      document.querySelectorAll('.calendar-more-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          openModal(btn.getAttribute('data-date'));
+        });
+      });
+
+      modal.querySelectorAll('[data-modal-close="true"]').forEach(function (el) {
+        el.addEventListener('click', closeModal);
+      });
+
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && !modal.hidden) {
+          closeModal();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

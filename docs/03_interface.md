@@ -545,3 +545,15 @@ Authorization: Bearer <accessToken>
 | `POST` | `/api/issues/{issueId}/attachments` | `ISSUE_EDIT` | `multipart/form-data`（`file`, `description`）で添付登録（最大 10MB・20 件・許可拡張子限定・無害化・`issue_journals` 自動記録、`201 Created`） |
 | `GET` | `/api/issues/{issueId}/attachments/{attachmentId}/download` | プロジェクト閲覧権限 | 原本バイナリ返却（`inline=true` かつ画像時のみ `inline`、それ以外は `attachment`、RFC 5987 UTF-8 ファイル名、`X-Content-Type-Options: nosniff`） |
 | `DELETE` | `/api/issues/{issueId}/attachments/{attachmentId}` | `ISSUE_EDIT` | 添付ファイル削除（`issue_journals` 自動記録、`204 No Content`） |
+
+---
+
+### カレンダー API（`/api/calendar`）
+
+| メソッド | パス | 必要権限 | 概要 |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/calendar` | 認証済み（プロジェクト指定時は閲覧権限必須） | 月表示／週表示のカレンダー描画用集約データ（対象期間のチケット予定・マイルストーン期日・祝日・JST 当日）を取得 |
+
+- **クエリパラメータ**: `view`（`month` 既定 / `week`）、`year`（1900〜2100）、`month`（1〜12）、`date`（`YYYY-MM-DD`）、`projectId`、`statusId`、`openOnly`、`trackerId`、`priorityId`、`assigneeId`、`assigneeGroupId`、`unassigned`、`versionId`、`keyword`、`limit`（既定・最大 500）。
+- **レスポンス**: `CalendarResponse`（`view`, `today`, `baseDate`, `year`, `month`, `periodStart`, `periodEnd`, `gridStart`, `gridEnd`, `totalCount`, `limit`, `truncated`, `items`, `milestones`, `holidays`）。
+- **権限・フォールバック**: 非公開プロジェクト指定時は `403`、存在しないプロジェクト指定時は `404`。未指定時は閲覧可能プロジェクトのチケット・バージョンのみ返却。不正な `year`/`month`/`date`/`view` は JST 当月（または今週）へ安全にフォールバック。
