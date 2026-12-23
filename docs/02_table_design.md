@@ -385,3 +385,23 @@ erDiagram
 | `created_at` / `updated_at` | `TIMESTAMPTZ` | NO | `CURRENT_TIMESTAMP` | - | 作成・更新日時 |
 
 - 初期データ（`DML/01_initial_data.sql` / `DDL/07_create_holidays.sql`）として 2026〜2028 年（3 年分）の日本の国民の祝日（振替休日・国民の休日を含む）を冪等に投入します。
+
+
+---
+
+## `issue_attachments`（チケット添付ファイル）
+
+| カラム名 | 型 | NULL | デフォルト / 制約 | 説明 |
+| :--- | :--- | :---: | :--- | :--- |
+| `id` | `BIGINT` | NO | `PRIMARY KEY (IDENTITY)` | 添付ファイル ID |
+| `issue_id` | `BIGINT` | NO | `REFERENCES issues (id) ON DELETE CASCADE` | 所属チケット ID |
+| `uploader_id` | `BIGINT` | NO | `REFERENCES users (id)` | アップロード者ユーザー ID |
+| `file_name` | `VARCHAR(255)` | NO | | 無害化済みの元ファイル名 |
+| `content_type` | `VARCHAR(128)` | NO | | 正規化済み MIME タイプ |
+| `file_size` | `BIGINT` | NO | `CHECK (file_size > 0)` | ファイルサイズ（バイト数） |
+| `description` | `VARCHAR(500)` | YES | | 任意の説明文 |
+| `content` | `BYTEA` | NO | | ファイル本体バイナリ |
+| `created_at` | `TIMESTAMPTZ` | NO | `CURRENT_TIMESTAMP` | 登録日時 |
+
+- インデックス: `idx_issue_attachments_issue_id (issue_id, created_at, id)`
+- 既存 DB マイグレーション: `DDL/08_create_issue_attachments.sql`

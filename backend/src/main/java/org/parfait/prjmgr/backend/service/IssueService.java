@@ -33,6 +33,7 @@ import org.parfait.prjmgr.backend.entity.UserGroup;
 import org.parfait.prjmgr.backend.entity.Version;
 import org.parfait.prjmgr.backend.exception.ConflictException;
 import org.parfait.prjmgr.backend.exception.ResourceNotFoundException;
+import org.parfait.prjmgr.backend.repository.IssueAttachmentRepository;
 import org.parfait.prjmgr.backend.repository.IssueJournalRepository;
 import org.parfait.prjmgr.backend.repository.IssueRelationRepository;
 import org.parfait.prjmgr.backend.repository.IssueRepository;
@@ -69,6 +70,7 @@ public class IssueService {
   private final UserRepository userRepository;
   private final UserGroupRepository userGroupRepository;
   private final IssueJournalRepository issueJournalRepository;
+  private final IssueAttachmentRepository issueAttachmentRepository;
   private final IssueRelationRepository issueRelationRepository;
   private final IssueWatcherRepository issueWatcherRepository;
   private final AuthorizationService authorizationService;
@@ -86,6 +88,7 @@ public class IssueService {
       UserRepository userRepository,
       UserGroupRepository userGroupRepository,
       IssueJournalRepository issueJournalRepository,
+      IssueAttachmentRepository issueAttachmentRepository,
       IssueRelationRepository issueRelationRepository,
       IssueWatcherRepository issueWatcherRepository,
       AuthorizationService authorizationService,
@@ -101,6 +104,7 @@ public class IssueService {
     this.userRepository = userRepository;
     this.userGroupRepository = userGroupRepository;
     this.issueJournalRepository = issueJournalRepository;
+    this.issueAttachmentRepository = issueAttachmentRepository;
     this.issueRelationRepository = issueRelationRepository;
     this.issueWatcherRepository = issueWatcherRepository;
     this.authorizationService = authorizationService;
@@ -671,6 +675,7 @@ public class IssueService {
         issue.getProject().getId(), operatorUserId, "ISSUE_DELETE");
     Long parentId = issue.getParent() != null ? issue.getParent().getId() : null;
     User operator = parentId != null ? getUserEntity(operatorUserId) : null;
+    issueAttachmentRepository.deleteByIssueId(id);
     issueJournalRepository.deleteByIssueId(id);
     issueRepository.delete(issue);
     issueRepository.flush();

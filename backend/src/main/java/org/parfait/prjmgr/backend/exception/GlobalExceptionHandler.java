@@ -9,6 +9,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 /** アプリケーション全体の例外を統一的な JSON レスポンスへ変換するハンドラ。 */
 @RestControllerAdvice
@@ -95,6 +96,17 @@ public class GlobalExceptionHandler {
             .map(err -> err.getField() + ": " + err.getDefaultMessage())
             .toList();
     return build(HttpStatus.BAD_REQUEST, "入力内容に誤りがあります", details);
+  }
+
+  /**
+   * マルチパートファイルサイズ上限超過例外を HTTP 400 レスポンスへ変換します。
+   *
+   * @param ex 発生した例外
+   * @return 400 エラーレスポンス
+   */
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  public ResponseEntity<ErrorResponse> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
+    return build(HttpStatus.BAD_REQUEST, "アップロード可能なファイルサイズ上限（10MB）を超えています", List.of());
   }
 
   /**

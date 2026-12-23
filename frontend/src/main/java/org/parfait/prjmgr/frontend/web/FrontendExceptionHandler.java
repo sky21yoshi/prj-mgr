@@ -1,5 +1,6 @@
 package org.parfait.prjmgr.frontend.web;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -38,15 +39,24 @@ public class FrontendExceptionHandler {
   }
 
   /**
-   * アップロードファイルサイズ超過エラー発生時にインポート画面へエラー付きでリダイレクトします。
+   * アップロードファイルサイズ超過エラー発生時に元の機能画面へエラー付きでリダイレクトします。
    *
    * @param ex ファイルサイズ超過例外
+   * @param request HTTP リクエスト
    * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
-   * @return CSV インポート画面へのリダイレクト先
+   * @return リダイレクト先
    */
   @ExceptionHandler(MaxUploadSizeExceededException.class)
   public String handleMaxUploadSize(
-      MaxUploadSizeExceededException ex, RedirectAttributes redirectAttributes) {
+      MaxUploadSizeExceededException ex,
+      HttpServletRequest request,
+      RedirectAttributes redirectAttributes) {
+    String uri = request != null ? request.getRequestURI() : "";
+    if (uri.matches("^/issues/\\d+/attachments.*")) {
+      String issueId = uri.split("/")[2];
+      redirectAttributes.addFlashAttribute("errorMessage", "添付ファイルサイズは 10MB 以内にしてください。");
+      return "redirect:/issues/" + issueId;
+    }
     redirectAttributes.addFlashAttribute("errorMessage", "アップロード可能なファイルサイズ上限（5MB）を超えています。");
     return "redirect:/issues/import";
   }

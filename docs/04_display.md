@@ -18,7 +18,7 @@
 | 6 | プロジェクト詳細 | `/projects/{id}` | [projects/detail.html](../frontend/src/main/resources/templates/projects/detail.html) | 必須 | プロジェクト概要、バージョン管理、メンバー管理 |
 | 7 | チケット一覧 | `/issues` | [issues/list.html](../frontend/src/main/resources/templates/issues/list.html) | 必須 | 複数条件によるチケット検索・ページング一覧 |
 | 8 | チケット起票・編集 | `/issues/new`, `/issues/{id}/edit` | [issues/form.html](../frontend/src/main/resources/templates/issues/form.html) | 必須 | チケットの新規起票・更新 |
-| 9 | チケット詳細 | `/issues/{id}` | [issues/detail.html](../frontend/src/main/resources/templates/issues/detail.html) | 必須 | チケット詳細、関連チケット、ウォッチャー、履歴・コメント |
+| 9 | チケット詳細 | `/issues/{id}` | [issues/detail.html](../frontend/src/main/resources/templates/issues/detail.html) | 必須 | チケット詳細、関連チケット、ウォッチャー、添付ファイル（画像プレビュー／ダウンロード／削除）、履歴・コメント |
 | 10 | 工数管理 | `/time-entries` | [time-entries/list.html](../frontend/src/main/resources/templates/time-entries/list.html) | 必須 | 工数検索、合計サマリー、工数記録の登録・削除 |
 | 11 | ユーザー管理 | `/admin/users` | [admin/users.html](../frontend/src/main/resources/templates/admin/users.html) | 必須（管理者） | ユーザー一覧表示および他ユーザーのパスワード初期化 |
 | 12 | テンプレート一覧・登録・編集 | `/issue-templates`, `/issue-templates/new`（`?copyFrom={id}` 対応）, `/issue-templates/{id}/edit` | [issue-templates/list.html](../frontend/src/main/resources/templates/issue-templates/list.html), [form.html](../frontend/src/main/resources/templates/issue-templates/form.html) | 必須 | チケットテンプレート（複数明細・複製・並び替え）の登録・編集・削除 |

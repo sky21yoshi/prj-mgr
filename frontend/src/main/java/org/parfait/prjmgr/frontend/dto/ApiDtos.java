@@ -956,4 +956,33 @@ public final class ApiDtos {
       int limit,
       boolean truncated,
       List<ActivityItemDto> items) {}
+
+  /** チケット添付ファイルメタデータ DTO。 */
+  public record IssueAttachmentDto(
+      Long id,
+      Long issueId,
+      String fileName,
+      String contentType,
+      long fileSize,
+      String description,
+      boolean imagePreviewable,
+      Long uploaderId,
+      String uploaderName,
+      OffsetDateTime createdAt) {
+
+    /**
+     * ファイルサイズを人間が読みやすい単位（B / KB / MB）へ整形して返します。
+     *
+     * @return 整形済みサイズ文字列
+     */
+    public String formattedSize() {
+      if (fileSize < 1024L) {
+        return fileSize + " B";
+      }
+      if (fileSize < 1024L * 1024L) {
+        return String.format("%.1f KB", fileSize / 1024.0);
+      }
+      return String.format("%.2f MB", fileSize / (1024.0 * 1024.0));
+    }
+  }
 }

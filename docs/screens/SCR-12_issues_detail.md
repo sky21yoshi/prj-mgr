@@ -124,3 +124,12 @@
 
 
 > 補足（2026-12-18 追記）: 履歴・コメントカードの上部に「関連コミット」カード（`GET /api/issues/{id}/commits` 連携、短縮ハッシュ GitHub リンク・メッセージ・作成者・日時）を追加。
+
+
+---
+
+## 7. 添付ファイルセクション（チケットへの画像・資料添付）
+
+- **表示内容**: 添付件数バッジ（`N / 20 件`）、添付ファイル一覧（画像形式は `/issues/{id}/attachments/{attId}/preview` サムネイル付き・別タブ原寸確認可、ファイル名ダウンロードリンク、整形サイズ、説明、アップロード者・登録日時、ダウンロード／削除ボタン）、およびアップロードフォーム（`multipart/form-data`、`file`・`description`）。
+- **連携 API**: `GET / POST / DELETE /api/issues/{issueId}/attachments` および `GET /api/issues/{issueId}/attachments/{attachmentId}/download?inline={boolean}`。
+- **制約・セキュリティ**: 1 ファイル最大 10MB・1 チケット最大 20 件、許可拡張子限定（HTML/SVG/実行形式拒否）、ファイル名無害化、`X-Content-Type-Options: nosniff`、追加・削除時の `issue_journals` 自動記録。

@@ -17,6 +17,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.GroupRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HealthStatusDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HolidayDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HolidayRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueAttachmentDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueBulkEditRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueBulkEditResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueCsvImportRequest;
@@ -57,13 +58,19 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.BufferingClientHttpRequestFactory;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /** バックエンド REST API を呼び出すクライアント。 */
@@ -1094,6 +1101,117 @@ public class BackendApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(ActivityResponseDto.class));
+  }
+
+  /**
+   * 指定チケットの添付ファイルメタデータ一覧を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param issueId チケット ID
+   * @return 添付ファイルメタデータ一覧
+   */
+  public List<IssueAttachmentDto> listIssueAttachments(String token, Long issueId) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri("/api/issues/{issueId}/attachments", issueId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(new ParameterizedTypeReference<List<IssueAttachmentDto>>() {}));
+  }
+
+  /**
+   * 指定チケットへファイルを添付します。
+   *
+   * @param token JWT アクセストークン
+   * @param issueId チケット ID
+   * @param file アップロードファイル
+   * @param description 任意の説明文
+   * @return 登録された添付ファイルメタデータ
+   */
+  public IssueAttachmentDto uploadIssueAttachment(
+      String token, Long issueId, MultipartFile file, String description) {
+    byte[] bytes;
+    try {
+      bytes = file.getBytes();
+    } catch (java.io.IOException ex) {
+      throw new BackendApiException(400, "添付ファイルの読み込みに失敗しました");
+    }
+    String originalName =
+        file.getOriginalFilename() != null ? file.getOriginalFilename() : "upload.bin";
+    ByteArrayResource resource =
+        new ByteArrayResource(bytes) {
+          @Override
+          public String getFilename() {
+            return originalName;
+          }
+        };
+    HttpHeaders fileHeaders = new HttpHeaders();
+    if (file.getContentType() != null && !file.getContentType().isBlank()) {
+      fileHeaders.setContentType(MediaType.parseMediaType(file.getContentType()));
+    }
+    MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+    body.add("file", new HttpEntity<>(resource, fileHeaders));
+    if (description != null && !description.isBlank()) {
+      body.add("description", description.trim());
+    }
+    return execute(
+        () ->
+            restClient
+                .post()
+                .uri("/api/issues/{issueId}/attachments", issueId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(body)
+                .retrieve()
+                .body(IssueAttachmentDto.class));
+  }
+
+  /**
+   * 添付ファイルのバイナリ本体とヘッダーを取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param issueId チケット ID
+   * @param attachmentId 添付ファイル ID
+   * @param inline インラインプレビュー要求か
+   * @return バイナリレスポンス
+   */
+  public ResponseEntity<byte[]> downloadIssueAttachment(
+      String token, Long issueId, Long attachmentId, boolean inline) {
+    String uri =
+        UriComponentsBuilder.fromPath("/api/issues/{issueId}/attachments/{attachmentId}/download")
+            .queryParam("inline", inline)
+            .buildAndExpand(issueId, attachmentId)
+            .toUriString();
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri(uri)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .toEntity(byte[].class));
+  }
+
+  /**
+   * 添付ファイルを削除します。
+   *
+   * @param token JWT アクセストークン
+   * @param issueId チケット ID
+   * @param attachmentId 添付ファイル ID
+   */
+  public void deleteIssueAttachment(String token, Long issueId, Long attachmentId) {
+    execute(
+        () -> {
+          restClient
+              .delete()
+              .uri("/api/issues/{issueId}/attachments/{attachmentId}", issueId, attachmentId)
+              .header(HttpHeaders.AUTHORIZATION, bearer(token))
+              .retrieve()
+              .toBodilessEntity();
+          return null;
+        });
   }
 
   /**

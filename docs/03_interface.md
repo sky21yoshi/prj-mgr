@@ -533,3 +533,15 @@ Authorization: Bearer <accessToken>
   - `from` / `to`（任意、`yyyy-MM-dd`）: 集計期間（JST、既定は JST 当日を終了日とする直近 30 日間、逆転時は自動補正）
   - `limit`（任意）: 最大取得件数（既定 `100`、範囲 `1`〜`200`）
 - **レスポンス (`200 OK`, `application/json`)**: `today`、`fromDate`、`toDate`、`projectId`、`selectedTypes`、`limit`、`truncated`、`items`（`ActivityItem` 一覧：発生日時降順安定ソート済み）。
+
+
+---
+
+## 19. チケット添付ファイル API（`/api/issues/{issueId}/attachments/**`）
+
+| HTTP | エンドポイント | 権限 | 概要 |
+| :---: | :--- | :---: | :--- |
+| `GET` | `/api/issues/{issueId}/attachments` | プロジェクト閲覧権限 | 添付ファイルメタデータ一覧を登録日時昇順で返却（バイナリ本体非取得） |
+| `POST` | `/api/issues/{issueId}/attachments` | `ISSUE_EDIT` | `multipart/form-data`（`file`, `description`）で添付登録（最大 10MB・20 件・許可拡張子限定・無害化・`issue_journals` 自動記録、`201 Created`） |
+| `GET` | `/api/issues/{issueId}/attachments/{attachmentId}/download` | プロジェクト閲覧権限 | 原本バイナリ返却（`inline=true` かつ画像時のみ `inline`、それ以外は `attachment`、RFC 5987 UTF-8 ファイル名、`X-Content-Type-Options: nosniff`） |
+| `DELETE` | `/api/issues/{issueId}/attachments/{attachmentId}` | `ISSUE_EDIT` | 添付ファイル削除（`issue_journals` 自動記録、`204 No Content`） |

@@ -8,8 +8,8 @@
 | 状況 | 件数 | 概要 |
 | :--- | :---: | :--- |
 | 実装済み | 10 | チケット基本機能・親子/関連、フィルタ・一括編集・CSV入出力、ガントチャート、ロードマップ、活動（アクティビティ）、工数記録、リポジトリ連携、ロール権限制御、チケットテンプレート |
-| 一部実装 | 6 | 工数集計、REST API、検索、プロジェクト管理、グループ、マイページ |
-| 未実装 | 11 | カレンダー、工数代理入力/CSV、Wiki/ニュース/フォーラム/添付ファイル、メール通知/チャット連携、カスタムフィールド、拡張ボード等 |
+| 一部実装 | 7 | 添付ファイル（チケット添付済み）、工数集計、REST API、検索、プロジェクト管理、グループ、マイページ |
+| 未実装 | 10 | カレンダー、工数代理入力/CSV、Wiki/ニュース/フォーラム、メール通知/チャット連携、カスタムフィールド、拡張ボード等 |
 
 ---
 
@@ -45,7 +45,7 @@
 | **Wiki** | **未実装** | — | ページ作成・共同編集・履歴・差分・エクスポート全般 | — |
 | **ニュース** | **未実装** | — | お知らせ掲載・コメント機能全般 | — |
 | **フォーラム（掲示板）** | **未実装** | — | トピック・スレッド議論機能全般 | — |
-| **ファイル管理・添付ファイル** | **未実装** | — | ファイル共有、チケット／Wiki への添付・プレビュー全般 | — |
+| **ファイル管理・添付ファイル** | **一部実装** | チケットへの画像・資料添付機能（`issue_attachments` テーブル・PostgreSQL `BYTEA` 保存・`DDL/08_create_issue_attachments.sql`、`/api/issues/{id}/attachments/**`、チケット詳細画面の添付一覧・画像インラインプレビュー［PNG/JPEG/GIF/WebP］・原本ダウンロード・削除・10MB/20件上限・許可拡張子検証・ファイル名無害化・`nosniff`・変更履歴自動記録・チケット削除連動） | プロジェクト単位ファイル共有、Wiki 添付 | `DDL/08_create_issue_attachments.sql`<br>`backend/.../controller/IssueAttachmentController.java`<br>`backend/.../service/IssueAttachmentService.java`<br>`frontend/.../controller/IssueController.java`<br>`frontend/.../templates/issues/detail.html` |
 | **活動（アクティビティ）** | **実装済み** | 専用画面（`/activities`）・集約 API（`GET /api/activities`）およびマイページ「最近の活動」（最新 10 件）を実装。既存 4 テーブル（チケット起票・変更履歴/コメント・工数記録・リポジトリコミット）からの動的横断集約、JST 日付別グルーピング、プロジェクト・種別・期間（既定 30 日＋前後 30 日移動）絞り込み、非公開プロジェクト厳格除外（全体除外・直接指定 `403`）、上限 100 件保護・超過通知に対応 | Atom フィード配信、リアルタイム自動更新 | `backend/.../controller/ActivityController.java`<br>`backend/.../service/ActivityService.java`<br>`frontend/.../controller/ActivityController.java`<br>`frontend/.../templates/activities/index.html`<br>`frontend/.../templates/index.html` |
 
 ---

@@ -134,6 +134,71 @@
     </div>
 
     <section class="card">
+      <div class="page-header" style="margin-bottom:0.5rem;">
+        <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+          <h2 style="margin:0;">添付ファイル</h2>
+          <span class="badge"
+                th:text="(${attachments != null ? attachments.size() : 0}) + ' / 20 件'">0 / 20 件</span>
+        </div>
+      </div>
+
+      <p class="muted" th:if="${attachments == null || attachments.isEmpty()}">
+        添付ファイルはまだありません。
+      </p>
+
+      <ul class="attachment-list" th:if="${attachments != null && !attachments.isEmpty()}">
+        <li class="attachment-item" th:each="att : ${attachments}">
+          <a th:if="${att.imagePreviewable}"
+             th:href="@{/issues/{id}/attachments/{attId}/preview(id=${issue.id}, attId=${att.id})}"
+             target="_blank" rel="noopener noreferrer" title="別タブで原寸表示">
+            <img class="attachment-thumb"
+                 th:src="@{/issues/{id}/attachments/{attId}/preview(id=${issue.id}, attId=${att.id})}"
+                 th:alt="${att.fileName}">
+          </a>
+          <div class="attachment-meta">
+            <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+              <a th:href="@{/issues/{id}/attachments/{attId}/download(id=${issue.id}, attId=${att.id})}"
+                 th:text="${att.fileName}" style="font-weight:600;">sample.png</a>
+              <span class="badge" th:text="${att.formattedSize()}">12.0 KB</span>
+              <span class="muted" style="font-size:0.85rem;"
+                    th:text="${att.uploaderName} + ' / ' + ${att.createdAt}">User / timestamp</span>
+            </div>
+            <p class="muted" style="margin:0.25rem 0 0;"
+               th:if="${att.description != null && !att.description.isBlank()}"
+               th:text="${att.description}">説明</p>
+          </div>
+          <div style="display:flex; gap:0.4rem; flex-shrink:0;">
+            <a th:href="@{/issues/{id}/attachments/{attId}/download(id=${issue.id}, attId=${att.id})}"
+               class="btn btn-sm">ダウンロード</a>
+            <form th:action="@{/issues/{id}/attachments/{attId}/delete(id=${issue.id}, attId=${att.id})}"
+                  method="post" style="margin:0;">
+              <button type="submit" class="btn btn-sm btn-danger"
+                      onclick="return confirm('この添付ファイルを削除しますか？')">削除</button>
+            </form>
+          </div>
+        </li>
+      </ul>
+
+      <form th:action="@{/issues/{id}/attachments(id=${issue.id})}" method="post"
+            enctype="multipart/form-data"
+            style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end; margin-top:0.5rem;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="att-file">ファイル *</label>
+          <input id="att-file" name="file" type="file" class="form-control" required>
+        </div>
+        <div class="form-group" style="flex:1; min-width:200px; margin-bottom:0;">
+          <label for="att-desc">説明（任意）</label>
+          <input id="att-desc" name="description" type="text" class="form-control" maxlength="500"
+                 placeholder="画面キャプチャ・仕様資料の説明など">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">添付する</button>
+      </form>
+      <p class="muted" style="margin:0.4rem 0 0; font-size:0.82rem;">
+        ※ 1 ファイル最大 10MB・1 チケット最大 20 件まで（許可形式: PNG, JPEG, GIF, WebP, PDF, TXT, MD, CSV, JSON, XML, LOG, Office, ZIP）
+      </p>
+    </section>
+
+    <section class="card">
       <h2>関連コミット</h2>
       <p class="muted" th:if="${relatedCommits == null || relatedCommits.isEmpty()}">関連コミットはありません。</p>
       <ul th:if="${relatedCommits != null && !relatedCommits.isEmpty()}" style="list-style:none; padding-left:0; margin:0;">
