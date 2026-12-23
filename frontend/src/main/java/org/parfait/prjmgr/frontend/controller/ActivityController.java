@@ -1,5 +1,6 @@
 package org.parfait.prjmgr.frontend.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -9,9 +10,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
+import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ActivityItemDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ActivityResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
+import org.parfait.prjmgr.frontend.web.SearchFilterSessionStore;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
@@ -27,6 +30,7 @@ public class ActivityController {
 
   private static final ZoneId JST_ZONE = ZoneId.of("Asia/Tokyo");
   private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
+  private static final List<String> FILTER_PARAMS = List.of("projectId", "types", "from", "to");
 
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
@@ -59,11 +63,47 @@ public class ActivityController {
       @RequestParam(required = false) List<String> types,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+      HttpServletRequest request,
       HttpSession session,
       Model model) {
     String token = sessionAuthHelper.requireToken(session);
+    if (SearchFilterSessionStore.isResetRequest(request)) {
+      SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_ACTIVITIES);
+      return "redirect:/activities";
+    }
+    boolean hasExplicitParams = SearchFilterSessionStore.hasAnyParam(request, FILTER_PARAMS);
+    boolean restoredFromSession = false;
+    if (!hasExplicitParams) {
+      Map<String, List<String>> saved =
+          SearchFilterSessionStore.load(session, SearchFilterSessionStore.SCREEN_ACTIVITIES);
+      if (!saved.isEmpty()) {
+        restoredFromSession = true;
+        projectId = SearchFilterSessionStore.getLong(saved, "projectId");
+        types = SearchFilterSessionStore.getStringList(saved, "types");
+        from = SearchFilterSessionStore.getLocalDate(saved, "from");
+        to = SearchFilterSessionStore.getLocalDate(saved, "to");
+      }
+    }
     List<ProjectDto> projects = apiClient.listProjects(token);
-    ActivityResponseDto activity = apiClient.getActivities(token, projectId, types, from, to, null);
+    ActivityResponseDto activity = null;
+    try {
+      activity = apiClient.getActivities(token, projectId, types, from, to, null);
+      if (hasExplicitParams) {
+        Map<String, List<String>> toSave = new LinkedHashMap<>();
+        SearchFilterSessionStore.putSingle(toSave, "projectId", projectId);
+        if (types != null && !types.isEmpty()) {
+          toSave.put("types", List.copyOf(types));
+        }
+        SearchFilterSessionStore.putSingle(toSave, "from", from);
+        SearchFilterSessionStore.putSingle(toSave, "to", to);
+        SearchFilterSessionStore.save(session, SearchFilterSessionStore.SCREEN_ACTIVITIES, toSave);
+      }
+    } catch (BackendApiException ex) {
+      if (restoredFromSession) {
+        SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_ACTIVITIES);
+      }
+      model.addAttribute("errorMessage", ex.getMessage());
+    }
 
     // JST 日付ごとにグルーピング
     Map<LocalDate, List<ActivityItemDto>> groupedByDate = new LinkedHashMap<>();

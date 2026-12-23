@@ -52,7 +52,7 @@
                       th:selected="${selectedYear != null && selectedYear == y}"></option>
             </select>
           </div>
-          <a th:if="${selectedYear != null}" th:href="@{/admin/holidays}" class="btn btn-sm">すべて表示</a>
+          <a th:if="${selectedYear != null}" th:href="@{/admin/holidays(reset=1)}" class="btn btn-sm">すべて表示</a>
         </form>
       </div>
 

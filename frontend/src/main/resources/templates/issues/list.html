@@ -79,7 +79,7 @@
           </select>
         </div>
         <button type="submit" class="btn btn-primary">絞り込み</button>
-        <a th:href="@{/issues}" class="btn">リセット</a>
+        <a th:href="@{/issues(reset=1)}" class="btn">リセット</a>
       </form>
 
       <p class="muted" th:if="${issuePage.content == null || issuePage.content.isEmpty()}">

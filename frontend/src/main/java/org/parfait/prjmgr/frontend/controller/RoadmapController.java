@@ -1,9 +1,15 @@
 package org.parfait.prjmgr.frontend.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
+import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.RoadmapResponseDto;
+import org.parfait.prjmgr.frontend.web.SearchFilterSessionStore;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -16,6 +22,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Controller
 @RequestMapping("/projects/{projectId}/roadmap")
 public class RoadmapController {
+
+  private static final List<String> FILTER_PARAMS = List.of("includeClosed", "trackerId");
 
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
@@ -46,11 +54,44 @@ public class RoadmapController {
       @PathVariable Long projectId,
       @RequestParam(defaultValue = "false") boolean includeClosed,
       @RequestParam(required = false) Long trackerId,
+      HttpServletRequest request,
       HttpSession session,
       Model model) {
     String token = sessionAuthHelper.requireToken(session);
-    RoadmapResponseDto roadmap =
-        apiClient.getProjectRoadmap(token, projectId, includeClosed, trackerId);
+    String screenKey = SearchFilterSessionStore.roadmapScreenKey(projectId);
+    if (SearchFilterSessionStore.isResetRequest(request)) {
+      SearchFilterSessionStore.clear(session, screenKey);
+      return "redirect:/projects/" + projectId + "/roadmap";
+    }
+    boolean hasExplicitParams = SearchFilterSessionStore.hasAnyParam(request, FILTER_PARAMS);
+    boolean restoredFromSession = false;
+    if (!hasExplicitParams) {
+      Map<String, List<String>> saved = SearchFilterSessionStore.load(session, screenKey);
+      if (!saved.isEmpty()) {
+        restoredFromSession = true;
+        Boolean savedIncludeClosed = SearchFilterSessionStore.getBoolean(saved, "includeClosed");
+        if (savedIncludeClosed != null) {
+          includeClosed = savedIncludeClosed;
+        }
+        trackerId = SearchFilterSessionStore.getLong(saved, "trackerId");
+      }
+    }
+
+    RoadmapResponseDto roadmap;
+    try {
+      roadmap = apiClient.getProjectRoadmap(token, projectId, includeClosed, trackerId);
+      if (hasExplicitParams) {
+        Map<String, List<String>> toSave = new LinkedHashMap<>();
+        SearchFilterSessionStore.putSingle(toSave, "includeClosed", includeClosed);
+        SearchFilterSessionStore.putSingle(toSave, "trackerId", trackerId);
+        SearchFilterSessionStore.save(session, screenKey, toSave);
+      }
+    } catch (BackendApiException ex) {
+      if (restoredFromSession) {
+        SearchFilterSessionStore.clear(session, screenKey);
+      }
+      throw ex;
+    }
     MasterResponse masters = apiClient.getMasters(token);
 
     model.addAttribute("roadmap", roadmap);

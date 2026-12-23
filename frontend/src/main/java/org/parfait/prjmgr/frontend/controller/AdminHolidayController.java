@@ -1,9 +1,12 @@
 package org.parfait.prjmgr.frontend.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.time.LocalDate;
 import java.time.Year;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
@@ -11,6 +14,7 @@ import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HolidayDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HolidayRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
+import org.parfait.prjmgr.frontend.web.SearchFilterSessionStore;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
@@ -26,6 +30,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller
 @RequestMapping("/admin/holidays")
 public class AdminHolidayController {
+
+  private static final List<String> FILTER_PARAMS = List.of("year");
 
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
@@ -47,6 +53,7 @@ public class AdminHolidayController {
   @GetMapping
   public String list(
       @RequestParam(required = false) Integer year,
+      HttpServletRequest request,
       HttpSession session,
       Model model,
       RedirectAttributes redirectAttributes) {
@@ -56,9 +63,38 @@ public class AdminHolidayController {
       redirectAttributes.addFlashAttribute("errorMessage", "システム管理者権限が必要です");
       return "redirect:/";
     }
+    if (SearchFilterSessionStore.isResetRequest(request)) {
+      SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_ADMIN_HOLIDAYS);
+      return "redirect:/admin/holidays";
+    }
+    boolean hasExplicitParams = SearchFilterSessionStore.hasAnyParam(request, FILTER_PARAMS);
+    boolean restoredFromSession = false;
+    if (!hasExplicitParams) {
+      Map<String, List<String>> saved =
+          SearchFilterSessionStore.load(session, SearchFilterSessionStore.SCREEN_ADMIN_HOLIDAYS);
+      if (!saved.isEmpty()) {
+        restoredFromSession = true;
+        year = SearchFilterSessionStore.getInteger(saved, "year");
+      }
+    }
 
-    List<HolidayDto> holidays = apiClient.listHolidays(token, year);
-    List<HolidayDto> allHolidays = year != null ? apiClient.listHolidays(token, null) : holidays;
+    List<HolidayDto> holidays = List.of();
+    List<HolidayDto> allHolidays = List.of();
+    try {
+      holidays = apiClient.listHolidays(token, year);
+      allHolidays = year != null ? apiClient.listHolidays(token, null) : holidays;
+      if (hasExplicitParams) {
+        Map<String, List<String>> toSave = new LinkedHashMap<>();
+        SearchFilterSessionStore.putSingle(toSave, "year", year);
+        SearchFilterSessionStore.save(
+            session, SearchFilterSessionStore.SCREEN_ADMIN_HOLIDAYS, toSave);
+      }
+    } catch (BackendApiException ex) {
+      if (restoredFromSession) {
+        SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_ADMIN_HOLIDAYS);
+      }
+      model.addAttribute("errorMessage", ex.getMessage());
+    }
     int currentYear = Year.now().getValue();
     Set<Integer> availableYears = new TreeSet<>();
     availableYears.add(currentYear - 1);

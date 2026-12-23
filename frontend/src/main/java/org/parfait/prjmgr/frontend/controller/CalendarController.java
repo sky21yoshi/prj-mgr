@@ -2,6 +2,7 @@ package org.parfait.prjmgr.frontend.controller;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -23,6 +24,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.CalendarResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionDto;
+import org.parfait.prjmgr.frontend.web.SearchFilterSessionStore;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +45,19 @@ public class CalendarController {
   private static final int MIN_YEAR = 1900;
   private static final int MAX_YEAR = 2100;
   private static final List<String> WEEKDAY_LABELS = List.of("日", "月", "火", "水", "木", "金", "土");
+  private static final List<String> FILTER_PARAMS =
+      List.of(
+          "view",
+          "year",
+          "month",
+          "date",
+          "projectId",
+          "statusId",
+          "trackerId",
+          "priorityId",
+          "assignee",
+          "versionId",
+          "keyword");
 
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
@@ -93,9 +108,37 @@ public class CalendarController {
       @RequestParam(required = false) String assignee,
       @RequestParam(required = false) Long versionId,
       @RequestParam(required = false) String keyword,
+      HttpServletRequest request,
       HttpSession session,
       Model model) {
     String token = sessionAuthHelper.requireToken(session);
+    if (SearchFilterSessionStore.isResetRequest(request)) {
+      SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_CALENDAR);
+      if ("week".equalsIgnoreCase(view)) {
+        return "redirect:/calendar?view=week";
+      }
+      return "redirect:/calendar";
+    }
+    boolean hasExplicitParams = SearchFilterSessionStore.hasAnyParam(request, FILTER_PARAMS);
+    boolean restoredFromSession = false;
+    if (!hasExplicitParams) {
+      Map<String, List<String>> saved =
+          SearchFilterSessionStore.load(session, SearchFilterSessionStore.SCREEN_CALENDAR);
+      if (!saved.isEmpty()) {
+        restoredFromSession = true;
+        view = SearchFilterSessionStore.getString(saved, "view");
+        year = SearchFilterSessionStore.getString(saved, "year");
+        month = SearchFilterSessionStore.getString(saved, "month");
+        date = SearchFilterSessionStore.getString(saved, "date");
+        projectId = SearchFilterSessionStore.getLong(saved, "projectId");
+        statusId = SearchFilterSessionStore.getString(saved, "statusId");
+        trackerId = SearchFilterSessionStore.getLong(saved, "trackerId");
+        priorityId = SearchFilterSessionStore.getLong(saved, "priorityId");
+        assignee = SearchFilterSessionStore.getString(saved, "assignee");
+        versionId = SearchFilterSessionStore.getLong(saved, "versionId");
+        keyword = SearchFilterSessionStore.getString(saved, "keyword");
+      }
+    }
     MasterResponse masters = apiClient.getMasters(token);
     List<ProjectDto> projects = apiClient.listProjects(token);
 
@@ -186,8 +229,26 @@ public class CalendarController {
         if (projectId != null) {
           versions = apiClient.listVersions(token, projectId);
         }
+        if (hasExplicitParams) {
+          Map<String, List<String>> toSave = new LinkedHashMap<>();
+          SearchFilterSessionStore.putSingle(toSave, "view", normalizedView);
+          SearchFilterSessionStore.putSingle(toSave, "year", parsedYear);
+          SearchFilterSessionStore.putSingle(toSave, "month", parsedMonth);
+          SearchFilterSessionStore.putSingle(toSave, "date", parsedDate);
+          SearchFilterSessionStore.putSingle(toSave, "projectId", projectId);
+          SearchFilterSessionStore.putSingle(toSave, "statusId", effectiveStatusId);
+          SearchFilterSessionStore.putSingle(toSave, "trackerId", trackerId);
+          SearchFilterSessionStore.putSingle(toSave, "priorityId", priorityId);
+          SearchFilterSessionStore.putSingle(toSave, "assignee", effectiveAssignee);
+          SearchFilterSessionStore.putSingle(toSave, "versionId", effectiveVersionId);
+          SearchFilterSessionStore.putSingle(toSave, "keyword", keyword);
+          SearchFilterSessionStore.save(session, SearchFilterSessionStore.SCREEN_CALENDAR, toSave);
+        }
       } catch (BackendApiException ex) {
         log.warn("カレンダーデータの取得に失敗しました: status={}, message={}", ex.getStatusCode(), ex.getMessage());
+        if (restoredFromSession) {
+          SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_CALENDAR);
+        }
         model.addAttribute("errorMessage", ex.getMessage());
       }
     }

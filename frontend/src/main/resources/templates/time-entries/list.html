@@ -34,7 +34,7 @@
           <input id="f-to" name="to" type="date" class="form-control" th:value="${to}">
         </div>
         <button type="submit" class="btn btn-primary">絞り込み</button>
-        <a th:href="@{/time-entries}" class="btn">リセット</a>
+        <a th:href="@{/time-entries(reset=1)}" class="btn">リセット</a>
       </form>
 
       <p class="muted" th:if="${entryPage.content == null || entryPage.content.isEmpty()}">

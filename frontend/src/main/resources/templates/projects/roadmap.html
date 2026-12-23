@@ -39,7 +39,7 @@
         </label>
 
         <button type="submit" class="btn btn-primary btn-sm">適用</button>
-        <a th:href="@{/projects/{id}/roadmap(id=${roadmap.projectId})}" class="btn btn-sm">リセット</a>
+        <a th:href="@{/projects/{id}/roadmap(id=${roadmap.projectId}, reset=1)}" class="btn btn-sm">リセット</a>
       </form>
     </section>
 

@@ -1,9 +1,12 @@
 package org.parfait.prjmgr.frontend.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateDto;
@@ -12,6 +15,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
+import org.parfait.prjmgr.frontend.web.SearchFilterSessionStore;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -26,6 +30,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller
 @RequestMapping("/issue-templates")
 public class IssueTemplateController {
+
+  private static final List<String> FILTER_PARAMS = List.of("projectId");
 
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
@@ -51,12 +57,46 @@ public class IssueTemplateController {
    */
   @GetMapping
   public String list(
-      @RequestParam(required = false) Long projectId, HttpSession session, Model model) {
+      @RequestParam(required = false) Long projectId,
+      HttpServletRequest request,
+      HttpSession session,
+      Model model) {
     String token = sessionAuthHelper.requireToken(session);
+    if (SearchFilterSessionStore.isResetRequest(request)) {
+      SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_ISSUE_TEMPLATES);
+      return "redirect:/issue-templates";
+    }
+    boolean hasExplicitParams = SearchFilterSessionStore.hasAnyParam(request, FILTER_PARAMS);
+    boolean restoredFromSession = false;
+    if (!hasExplicitParams) {
+      Map<String, List<String>> saved =
+          SearchFilterSessionStore.load(session, SearchFilterSessionStore.SCREEN_ISSUE_TEMPLATES);
+      if (!saved.isEmpty()) {
+        restoredFromSession = true;
+        projectId = SearchFilterSessionStore.getLong(saved, "projectId");
+      }
+    }
+
+    List<IssueTemplateDto> templates = List.of();
+    try {
+      templates = apiClient.listIssueTemplates(token, projectId, false);
+      if (hasExplicitParams) {
+        Map<String, List<String>> toSave = new LinkedHashMap<>();
+        SearchFilterSessionStore.putSingle(toSave, "projectId", projectId);
+        SearchFilterSessionStore.save(
+            session, SearchFilterSessionStore.SCREEN_ISSUE_TEMPLATES, toSave);
+      }
+    } catch (BackendApiException ex) {
+      if (restoredFromSession) {
+        SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_ISSUE_TEMPLATES);
+      }
+      model.addAttribute("errorMessage", ex.getMessage());
+    }
+
     model.addAttribute("currentUser", sessionAuthHelper.getCurrentUser(session));
     model.addAttribute("projects", apiClient.listProjects(token));
     model.addAttribute("projectId", projectId);
-    model.addAttribute("templates", apiClient.listIssueTemplates(token, projectId, false));
+    model.addAttribute("templates", templates);
     return "issue-templates/list";
   }
 

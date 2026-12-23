@@ -1,11 +1,19 @@
 package org.parfait.prjmgr.frontend.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeEntryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeEntryRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeSummaryDto;
+import org.parfait.prjmgr.frontend.web.SearchFilterSessionStore;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,6 +33,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class TimeEntryController {
 
   private static final Logger log = LoggerFactory.getLogger(TimeEntryController.class);
+  private static final List<String> FILTER_PARAMS = List.of("projectId", "from", "to", "page");
 
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
@@ -57,14 +66,60 @@ public class TimeEntryController {
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
       @RequestParam(defaultValue = "0") int page,
+      HttpServletRequest request,
       HttpSession session,
       Model model) {
     String token = sessionAuthHelper.requireToken(session);
+    if (SearchFilterSessionStore.isResetRequest(request)) {
+      SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_TIME_ENTRIES);
+      return "redirect:/time-entries";
+    }
+    boolean hasExplicitParams = SearchFilterSessionStore.hasAnyParam(request, FILTER_PARAMS);
+    boolean restoredFromSession = false;
+    if (!hasExplicitParams) {
+      Map<String, List<String>> saved =
+          SearchFilterSessionStore.load(session, SearchFilterSessionStore.SCREEN_TIME_ENTRIES);
+      if (!saved.isEmpty()) {
+        restoredFromSession = true;
+        projectId = SearchFilterSessionStore.getLong(saved, "projectId");
+        from = SearchFilterSessionStore.getLocalDate(saved, "from");
+        to = SearchFilterSessionStore.getLocalDate(saved, "to");
+        Integer savedPage = SearchFilterSessionStore.getInteger(saved, "page");
+        if (savedPage != null && savedPage >= 0) {
+          page = savedPage;
+        }
+      }
+    }
+
+    int effectivePage = Math.max(page, 0);
+    PageDto<TimeEntryDto> entryPage;
+    TimeSummaryDto summary;
+    try {
+      entryPage = apiClient.searchTimeEntries(token, projectId, from, to, effectivePage, 20);
+      summary = apiClient.summarizeTimeEntries(token, projectId, from, to);
+      if (hasExplicitParams) {
+        Map<String, List<String>> toSave = new LinkedHashMap<>();
+        SearchFilterSessionStore.putSingle(toSave, "projectId", projectId);
+        SearchFilterSessionStore.putSingle(toSave, "from", from);
+        SearchFilterSessionStore.putSingle(toSave, "to", to);
+        SearchFilterSessionStore.putSingle(toSave, "page", effectivePage);
+        SearchFilterSessionStore.save(
+            session, SearchFilterSessionStore.SCREEN_TIME_ENTRIES, toSave);
+      }
+    } catch (BackendApiException ex) {
+      log.warn("工数一覧の取得に失敗しました: status={}, message={}", ex.getStatusCode(), ex.getMessage());
+      if (restoredFromSession) {
+        SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_TIME_ENTRIES);
+      }
+      model.addAttribute("errorMessage", ex.getMessage());
+      entryPage = new PageDto<>(List.of(), 0, 20, 0L, 0);
+      summary = new TimeSummaryDto(BigDecimal.ZERO, 0L);
+    }
+
     model.addAttribute("currentUser", sessionAuthHelper.getCurrentUser(session));
     model.addAttribute("projects", apiClient.listProjects(token));
-    model.addAttribute(
-        "entryPage", apiClient.searchTimeEntries(token, projectId, from, to, page, 20));
-    model.addAttribute("summary", apiClient.summarizeTimeEntries(token, projectId, from, to));
+    model.addAttribute("entryPage", entryPage);
+    model.addAttribute("summary", summary);
     model.addAttribute("projectId", projectId);
     model.addAttribute("from", from);
     model.addAttribute("to", to);

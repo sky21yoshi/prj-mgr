@@ -34,6 +34,7 @@ public class SessionAuthHelper {
   public void clear(HttpSession session) {
     session.removeAttribute(SESSION_TOKEN_KEY);
     session.removeAttribute(SESSION_USER_KEY);
+    SearchFilterSessionStore.clearAll(session);
   }
 
   /**

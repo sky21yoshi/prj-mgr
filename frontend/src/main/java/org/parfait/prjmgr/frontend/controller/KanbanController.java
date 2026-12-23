@@ -1,8 +1,10 @@
 package org.parfait.prjmgr.frontend.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
@@ -13,6 +15,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.KanbanResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionDto;
+import org.parfait.prjmgr.frontend.web.SearchFilterSessionStore;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,6 +38,15 @@ public class KanbanController {
 
   private static final Logger log = LoggerFactory.getLogger(KanbanController.class);
   private static final ZoneId JST_ZONE = ZoneId.of("Asia/Tokyo");
+  private static final List<String> FILTER_PARAMS =
+      List.of(
+          "projectId",
+          "trackerId",
+          "priorityId",
+          "assignee",
+          "versionId",
+          "keyword",
+          "includeClosed");
 
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
@@ -73,9 +85,30 @@ public class KanbanController {
       @RequestParam(required = false) Long versionId,
       @RequestParam(required = false) String keyword,
       @RequestParam(required = false) Boolean includeClosed,
+      HttpServletRequest request,
       HttpSession session,
       Model model) {
     String token = sessionAuthHelper.requireToken(session);
+    if (SearchFilterSessionStore.isResetRequest(request)) {
+      SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_KANBAN);
+      return "redirect:/kanban";
+    }
+    boolean hasExplicitParams = SearchFilterSessionStore.hasAnyParam(request, FILTER_PARAMS);
+    boolean restoredFromSession = false;
+    if (!hasExplicitParams) {
+      Map<String, List<String>> saved =
+          SearchFilterSessionStore.load(session, SearchFilterSessionStore.SCREEN_KANBAN);
+      if (!saved.isEmpty()) {
+        restoredFromSession = true;
+        projectId = SearchFilterSessionStore.getLong(saved, "projectId");
+        trackerId = SearchFilterSessionStore.getLong(saved, "trackerId");
+        priorityId = SearchFilterSessionStore.getLong(saved, "priorityId");
+        assignee = SearchFilterSessionStore.getString(saved, "assignee");
+        versionId = SearchFilterSessionStore.getLong(saved, "versionId");
+        keyword = SearchFilterSessionStore.getString(saved, "keyword");
+        includeClosed = SearchFilterSessionStore.getBoolean(saved, "includeClosed");
+      }
+    }
     MasterResponse masters = apiClient.getMasters(token);
     List<ProjectDto> projects = apiClient.listProjects(token);
 
@@ -133,9 +166,23 @@ public class KanbanController {
         if (projectId != null) {
           versions = apiClient.listVersions(token, projectId);
         }
+        if (hasExplicitParams) {
+          Map<String, List<String>> toSave = new LinkedHashMap<>();
+          SearchFilterSessionStore.putSingle(toSave, "projectId", projectId);
+          SearchFilterSessionStore.putSingle(toSave, "trackerId", trackerId);
+          SearchFilterSessionStore.putSingle(toSave, "priorityId", priorityId);
+          SearchFilterSessionStore.putSingle(toSave, "assignee", effectiveAssignee);
+          SearchFilterSessionStore.putSingle(toSave, "versionId", effectiveVersionId);
+          SearchFilterSessionStore.putSingle(toSave, "keyword", keyword);
+          SearchFilterSessionStore.putSingle(toSave, "includeClosed", effectiveIncludeClosed);
+          SearchFilterSessionStore.save(session, SearchFilterSessionStore.SCREEN_KANBAN, toSave);
+        }
       } catch (BackendApiException ex) {
         log.warn(
             "カンバンボードデータの取得に失敗しました: status={}, message={}", ex.getStatusCode(), ex.getMessage());
+        if (restoredFromSession) {
+          SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_KANBAN);
+        }
         model.addAttribute("errorMessage", ex.getMessage());
       }
     }

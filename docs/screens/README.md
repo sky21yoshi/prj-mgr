@@ -115,3 +115,4 @@
 | **アップロードサイズ超過** | `FrontendExceptionHandler#handleMaxUploadSize` | `MaxUploadSizeExceededException`（上限 6MB / アプリ制約 5MB）発生時、`errorMessage="アップロード可能なファイルサイズ上限（5MB）を超えています。"` で `GET /issues/import` へリダイレクト。 |
 | **CSRF 保護** | `FrontendSecurityConfig` | すべての `POST` フォームへ Thymeleaf (`th:action`) が `_csrf` hidden input を自動挿入。Ajax 通信は `<meta name="_csrf_header">` / `<meta name="_csrf">` をヘッダへ付与。 |
 | **XSS 対策** | Thymeleaf / `MarkdownRenderer` | 原則すべて `th:text` で自動 HTML エスケープ。マークダウン描画（`SCR-12` の説明・コメント本文のみ `th:utext`）は CommonMark + Jsoup 許可リストサニタイズ済みの HTML のみ出力。 |
+| **検索条件セッション保持** | `SearchFilterSessionStore` / `SessionAuthHelper` | 検索条件を持つ全 9 画面の正常な絞り込み条件を HTTP セッション（`PRJ_MGR_SAVED_SEARCH_FILTERS`）に画面別保存し、作業完了後の条件未指定アクセス時に自動復元（フラッシュメッセージ維持）。`?reset=1` で明示クリア、条件付き遷移リンクはリクエスト優先、復元時 API エラーは自動クリア、ログアウト／401 切れ時に `SessionAuthHelper#clear` で全破棄。 |

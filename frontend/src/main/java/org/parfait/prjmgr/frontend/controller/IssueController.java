@@ -40,6 +40,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.service.IssueCsvCodec;
 import org.parfait.prjmgr.frontend.service.IssueCsvCodec.ParsedCsvResult;
 import org.parfait.prjmgr.frontend.service.MarkdownRenderer;
+import org.parfait.prjmgr.frontend.web.SearchFilterSessionStore;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -79,6 +80,19 @@ public class IssueController {
 
   /** チケット一覧の既定 1 ページあたり表示件数。 */
   private static final int DEFAULT_PAGE_SIZE = 20;
+
+  /** チケット一覧の検索条件パラメータ名一覧。 */
+  private static final List<String> ISSUE_FILTER_PARAMS =
+      List.of(
+          "projectId",
+          "statusId",
+          "trackerId",
+          "priorityId",
+          "assignee",
+          "assigneeGroupId",
+          "keyword",
+          "page",
+          "size");
 
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
@@ -129,9 +143,38 @@ public class IssueController {
       @RequestParam(required = false) String keyword,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(required = false) Integer size,
+      HttpServletRequest request,
       HttpSession session,
       Model model) {
     String token = sessionAuthHelper.requireToken(session);
+
+    // 明示的なリセット操作時は保存済み条件をクリアして初期 URL へリダイレクト
+    if (SearchFilterSessionStore.isResetRequest(request)) {
+      SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_ISSUES);
+      return "redirect:/issues";
+    }
+
+    // 検索パラメータ未指定時はセッションに保存された直前の条件を復元する
+    boolean restoredFromSession = false;
+    if (!SearchFilterSessionStore.hasAnyParam(request, ISSUE_FILTER_PARAMS)) {
+      Map<String, List<String>> saved =
+          SearchFilterSessionStore.load(session, SearchFilterSessionStore.SCREEN_ISSUES);
+      if (!saved.isEmpty()) {
+        restoredFromSession = true;
+        projectId = SearchFilterSessionStore.getLong(saved, "projectId");
+        statusId = SearchFilterSessionStore.getString(saved, "statusId");
+        trackerId = SearchFilterSessionStore.getLong(saved, "trackerId");
+        priorityId = SearchFilterSessionStore.getLong(saved, "priorityId");
+        assignee = SearchFilterSessionStore.getString(saved, "assignee");
+        keyword = SearchFilterSessionStore.getString(saved, "keyword");
+        Integer savedPage = SearchFilterSessionStore.getInteger(saved, "page");
+        if (savedPage != null && savedPage >= 0) {
+          page = savedPage;
+        }
+        size = SearchFilterSessionStore.getInteger(saved, "size");
+      }
+    }
+
     MasterResponse masters = apiClient.getMasters(token);
     Long statusIdFilter = null;
     Boolean openOnly = null;
@@ -198,29 +241,74 @@ public class IssueController {
       }
     }
 
+    int effectivePage = Math.max(page, 0);
     int effectiveSize =
         (size != null && ALLOWED_PAGE_SIZES.contains(size)) ? size : DEFAULT_PAGE_SIZE;
 
     PageDto<IssueDto> issuePage;
     if (invalidStatusFilter || invalidAssigneeFilter) {
-      issuePage = new PageDto<>(List.of(), page, effectiveSize, 0L, 0);
+      issuePage = new PageDto<>(List.of(), effectivePage, effectiveSize, 0L, 0);
     } else {
-      issuePage =
-          apiClient.searchIssues(
-              token,
-              projectId,
-              statusIdFilter,
-              openOnly,
-              trackerId,
-              priorityId,
-              assigneeIdFilter,
-              groupIdFilter,
-              unassignedGroup,
-              unassignedFilter,
-              keyword,
-              Boolean.TRUE,
-              page,
-              effectiveSize);
+      try {
+        issuePage =
+            apiClient.searchIssues(
+                token,
+                projectId,
+                statusIdFilter,
+                openOnly,
+                trackerId,
+                priorityId,
+                assigneeIdFilter,
+                groupIdFilter,
+                unassignedGroup,
+                unassignedFilter,
+                keyword,
+                Boolean.TRUE,
+                effectivePage,
+                effectiveSize);
+        // 削除・更新により保存ページ番号が総ページ数を超えた場合は最終ページへ自動補正する
+        if (effectivePage > 0
+            && (issuePage.totalPages() == 0 || effectivePage >= issuePage.totalPages())) {
+          effectivePage = Math.max(0, issuePage.totalPages() - 1);
+          issuePage =
+              apiClient.searchIssues(
+                  token,
+                  projectId,
+                  statusIdFilter,
+                  openOnly,
+                  trackerId,
+                  priorityId,
+                  assigneeIdFilter,
+                  groupIdFilter,
+                  unassignedGroup,
+                  unassignedFilter,
+                  keyword,
+                  Boolean.TRUE,
+                  effectivePage,
+                  effectiveSize);
+        }
+        // 正常に取得できた検索条件をセッションへ保存する（明示指定時または補正時）
+        if (SearchFilterSessionStore.hasAnyParam(request, ISSUE_FILTER_PARAMS)
+            || restoredFromSession) {
+          Map<String, List<String>> toSave = new LinkedHashMap<>();
+          SearchFilterSessionStore.putSingle(toSave, "projectId", projectId);
+          SearchFilterSessionStore.putSingle(toSave, "statusId", effectiveStatusId);
+          SearchFilterSessionStore.putSingle(toSave, "trackerId", trackerId);
+          SearchFilterSessionStore.putSingle(toSave, "priorityId", priorityId);
+          SearchFilterSessionStore.putSingle(toSave, "assignee", effectiveAssignee);
+          SearchFilterSessionStore.putSingle(toSave, "keyword", keyword);
+          SearchFilterSessionStore.putSingle(toSave, "page", effectivePage);
+          SearchFilterSessionStore.putSingle(toSave, "size", effectiveSize);
+          SearchFilterSessionStore.save(session, SearchFilterSessionStore.SCREEN_ISSUES, toSave);
+        }
+      } catch (BackendApiException ex) {
+        log.warn("チケット一覧の取得に失敗しました: status={}, message={}", ex.getStatusCode(), ex.getMessage());
+        if (restoredFromSession) {
+          SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_ISSUES);
+        }
+        model.addAttribute("errorMessage", ex.getMessage());
+        issuePage = new PageDto<>(List.of(), 0, effectiveSize, 0L, 0);
+      }
     }
     model.addAttribute("currentUser", sessionAuthHelper.getCurrentUser(session));
     model.addAttribute("projects", apiClient.listProjects(token));
