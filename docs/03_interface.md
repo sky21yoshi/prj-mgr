@@ -513,3 +513,23 @@ Authorization: Bearer <accessToken>
 | `DELETE` | `/api/groups/{groupId}` | 管理者必須 | 既存チケットの担当グループ参照を自動解除（`null` 化）し、メンバー紐付けとともにグループを削除（`204 No Content`） |
 | `POST` | `/api/groups/{groupId}/members/{userId}` | 管理者必須 | グループへ有効ユーザーを追加（無効ユーザー `400`、重複所属 `409`、不在 `404`、`204 No Content`） |
 | `DELETE` | `/api/groups/{groupId}/members/{userId}` | 管理者必須 | グループから指定ユーザーを除外（不在時 `404`、`204 No Content`） |
+
+
+---
+
+## 18. 活動（アクティビティ）タイムライン API
+
+### `GET /api/activities`
+
+既存の 4 データソース（チケット起票・変更履歴／コメント・工数記録・リポジトリコミット）から閲覧権限のあるプロジェクトの活動を動的集約して返却します。
+
+- **認証**: 必須（Bearer JWT、未認証は `401 Unauthorized`）
+- **認可**:
+  - `projectId` 指定時：不存在は `404 Not Found`、閲覧権限のない非公開プロジェクトは `403 Forbidden`。
+  - `projectId` 未指定時：公開プロジェクトおよびメンバー所属プロジェクト（システム管理者は全プロジェクト）のみ対象とし、閲覧権限のない非公開プロジェクトを厳格に除外。
+- **クエリパラメータ**:
+  - `projectId`（任意）: 指定プロジェクトのみに絞り込み
+  - `types`（任意・複数指定可）: `ISSUE_CREATED` / `ISSUE_UPDATED` / `TIME_ENTRY` / `COMMIT`（未指定・空時は全 4 種別）
+  - `from` / `to`（任意、`yyyy-MM-dd`）: 集計期間（JST、既定は JST 当日を終了日とする直近 30 日間、逆転時は自動補正）
+  - `limit`（任意）: 最大取得件数（既定 `100`、範囲 `1`〜`200`）
+- **レスポンス (`200 OK`, `application/json`)**: `today`、`fromDate`、`toDate`、`projectId`、`selectedTypes`、`limit`、`truncated`、`items`（`ActivityItem` 一覧：発生日時降順安定ソート済み）。

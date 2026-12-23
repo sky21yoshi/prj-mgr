@@ -931,4 +931,29 @@ public final class ApiDtos {
       List<RoadmapVersionItemDto> versions,
       int unassignedOpenCount,
       List<RoadmapIssueItemDto> unassignedOpenIssues) {}
+
+  /** 活動（アクティビティ）タイムラインの 1 イベント DTO。 */
+  public record ActivityItemDto(
+      String eventType,
+      String eventTypeLabel,
+      Long sourceId,
+      OffsetDateTime occurredAt,
+      LocalDate occurredDate,
+      Long projectId,
+      String projectName,
+      Long targetId,
+      String title,
+      String summary,
+      String actorName) {}
+
+  /** 活動（アクティビティ）タイムライン集約レスポンス DTO。 */
+  public record ActivityResponseDto(
+      LocalDate today,
+      LocalDate fromDate,
+      LocalDate toDate,
+      Long projectId,
+      List<String> selectedTypes,
+      int limit,
+      boolean truncated,
+      List<ActivityItemDto> items) {}
 }

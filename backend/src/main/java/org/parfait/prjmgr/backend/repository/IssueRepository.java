@@ -1,7 +1,10 @@
 package org.parfait.prjmgr.backend.repository;
 
+import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import org.parfait.prjmgr.backend.entity.Issue;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
@@ -36,4 +39,26 @@ public interface IssueRepository
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query("UPDATE Issue i SET i.assigneeGroup = null WHERE i.assigneeGroup.id = :groupId")
   void clearAssigneeGroupByGroupId(@Param("groupId") Long groupId);
+
+  /**
+   * 指定プロジェクト群・期間内で起票されたチケットを作成日時降順で取得します。
+   *
+   * @param projectIds 対象プロジェクト ID 群
+   * @param from 開始日時（以上）
+   * @param to 終了日時（未満）
+   * @param pageable 取得件数制限
+   * @return チケット一覧
+   */
+  @Query(
+      "SELECT i FROM Issue i"
+          + " JOIN FETCH i.project"
+          + " JOIN FETCH i.author"
+          + " WHERE i.project.id IN :projectIds"
+          + " AND i.createdAt >= :from AND i.createdAt < :to"
+          + " ORDER BY i.createdAt DESC, i.id DESC")
+  List<Issue> findRecentCreatedByProjectIds(
+      @Param("projectIds") Collection<Long> projectIds,
+      @Param("from") OffsetDateTime from,
+      @Param("to") OffsetDateTime to,
+      Pageable pageable);
 }

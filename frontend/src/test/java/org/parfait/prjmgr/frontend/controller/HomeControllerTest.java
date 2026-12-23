@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.config.FrontendSecurityConfig;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.ActivityItemDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.ActivityResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HealthStatusDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MyPageIssueItemDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MyPageResponseDto;
@@ -102,18 +104,44 @@ class HomeControllerTest {
             List.of(overdueItem, watchedItem),
             List.of(watchedItem));
     when(apiClient.getMyPage("jwt-token")).thenReturn(myPage);
+    ActivityItemDto actItem =
+        new ActivityItemDto(
+            "ISSUE_CREATED",
+            "チケット起票",
+            99L,
+            OffsetDateTime.now(),
+            LocalDate.of(2026, 12, 22),
+            1L,
+            "サンプルPJ",
+            99L,
+            "#99 最近の活動テスト",
+            null,
+            "山田 太郎");
+    when(apiClient.getActivities("jwt-token", null, null, null, null, 10))
+        .thenReturn(
+            new ActivityResponseDto(
+                LocalDate.of(2026, 12, 22),
+                LocalDate.of(2026, 11, 23),
+                LocalDate.of(2026, 12, 22),
+                null,
+                List.of("ISSUE_CREATED"),
+                10,
+                false,
+                List.of(actItem)));
 
     mockMvc
         .perform(get("/").session(authenticatedSession()))
         .andExpect(status().isOk())
         .andExpect(view().name("index"))
-        .andExpect(model().attributeExists("myPage"))
+        .andExpect(model().attributeExists("myPage", "recentActivities"))
         .andExpect(content().string(containsString("期限間近・期限超過チケット")))
         .andExpect(content().string(containsString("遅延チケット")))
         .andExpect(content().string(containsString("グループ: 開発チーム")))
         .andExpect(content().string(containsString("期限超過")))
         .andExpect(content().string(containsString("あと 3 日")))
-        .andExpect(content().string(containsString("ウォッチ対象")));
+        .andExpect(content().string(containsString("ウォッチ対象")))
+        .andExpect(content().string(containsString("最近の活動")))
+        .andExpect(content().string(containsString("#99 最近の活動テスト")));
   }
 
   @Test

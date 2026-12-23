@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('活動')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+      <div class="page-header">
+        <div>
+          <h1>活動（アクティビティ）</h1>
+          <span class="muted" th:text="${fromDate} + ' 〜 ' + ${toDate} + '（JST）'">2026-11-24 〜 2026-12-23</span>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <a th:href="@{/activities(projectId=${selectedProjectId}, types=${selectedTypes}, from=${prevFrom}, to=${prevTo})}"
+             class="btn btn-sm">« 前の30日</a>
+          <a th:href="@{/activities(projectId=${selectedProjectId}, types=${selectedTypes}, from=${nextFrom}, to=${nextTo})}"
+             class="btn btn-sm">次の30日 »</a>
+        </div>
+      </div>
+
+      <form th:action="@{/activities}" method="get"
+            style="display:flex; flex-direction:column; gap:0.75rem; margin-top:0.5rem;">
+        <div style="display:flex; gap:0.85rem; flex-wrap:wrap; align-items:flex-end;">
+          <div class="form-group" style="margin-bottom:0; min-width:200px;">
+            <label for="projectId">プロジェクト</label>
+            <select id="projectId" name="projectId" class="form-control">
+              <option value="">すべての閲覧可能プロジェクト</option>
+              <option th:each="p : ${projects}"
+                      th:value="${p.id}"
+                      th:text="${p.name}"
+                      th:selected="${selectedProjectId != null && selectedProjectId.equals(p.id)}">Project</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="from">開始日</label>
+            <input id="from" name="from" type="date" class="form-control" th:value="${fromDate}">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="to">終了日</label>
+            <input id="to" name="to" type="date" class="form-control" th:value="${toDate}">
+          </div>
+          <div style="display:flex; gap:0.4rem;">
+            <button type="submit" class="btn btn-primary btn-sm">適用</button>
+            <a th:href="@{/activities}" class="btn btn-sm">リセット</a>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:1rem; flex-wrap:wrap; align-items:center; font-size:0.9rem;">
+          <span style="font-weight:600;">種別:</span>
+          <label style="display:flex; align-items:center; gap:0.3rem; cursor:pointer;">
+            <input type="checkbox" name="types" value="ISSUE_CREATED"
+                   th:checked="${selectedTypes.contains('ISSUE_CREATED')}">
+            チケット起票
+          </label>
+          <label style="display:flex; align-items:center; gap:0.3rem; cursor:pointer;">
+            <input type="checkbox" name="types" value="ISSUE_UPDATED"
+                   th:checked="${selectedTypes.contains('ISSUE_UPDATED')}">
+            更新・コメント
+          </label>
+          <label style="display:flex; align-items:center; gap:0.3rem; cursor:pointer;">
+            <input type="checkbox" name="types" value="TIME_ENTRY"
+                   th:checked="${selectedTypes.contains('TIME_ENTRY')}">
+            工数記録
+          </label>
+          <label style="display:flex; align-items:center; gap:0.3rem; cursor:pointer;">
+            <input type="checkbox" name="types" value="COMMIT"
+                   th:checked="${selectedTypes.contains('COMMIT')}">
+            コミット
+          </label>
+        </div>
+      </form>
+    </section>
+
+    <!-- 上限超過通知 -->
+    <div class="alert alert-error" th:if="${activity != null && activity.truncated}"
+         style="background-color:#fffbeb; border-color:#fcd34d; color:#92400e;"
+         th:text="'表示件数が上限（' + ${activity.limit} + '件）に達したため、最新の' + ${activity.limit} + '件のみ表示しています。期間や種別で絞り込んでください。'">
+      上限超過通知
+    </div>
+
+    <section class="card" th:if="${groupedByDate == null || groupedByDate.isEmpty()}">
+      <p class="muted">指定された条件・期間に該当する活動はありません。</p>
+    </section>
+
+    <section class="card" th:if="${groupedByDate != null && !groupedByDate.isEmpty()}">
+      <div class="activity-day-group" th:each="entry : ${groupedByDate}">
+        <h2 class="activity-day-header" th:text="${entry.key}">2026-12-23</h2>
+        <ul class="activity-list">
+          <li class="activity-row" th:each="item : ${entry.value}">
+            <span class="activity-time"
+                  th:text="${formattedTimes[item.eventType + ':' + item.sourceId]}">09:30</span>
+            <div class="activity-body">
+              <div class="activity-title-line">
+                <span class="badge"
+                      th:classappend="${item.eventType == 'ISSUE_CREATED'} ? 'badge-act-created' : (${item.eventType == 'ISSUE_UPDATED'} ? 'badge-act-updated' : (${item.eventType == 'TIME_ENTRY'} ? 'badge-act-time' : 'badge-act-commit'))"
+                      th:text="${item.eventTypeLabel}">チケット起票</span>
+                <span class="muted" th:text="'[' + ${item.projectName} + ']'">[Project]</span>
+
+                <!-- 遷移先リンク：チケット関連は /issues/{id}、チケット未紐付け工数は /time-entries、コミットは /projects/{id}/repository -->
+                <a th:if="${item.eventType == 'COMMIT'}"
+                   th:href="@{/projects/{id}/repository(id=${item.projectId})}"
+                   th:text="${item.title}" style="font-weight:600;">Commit</a>
+                <a th:if="${item.eventType != 'COMMIT' && item.targetId != null}"
+                   th:href="@{/issues/{id}(id=${item.targetId})}"
+                   th:text="${item.title}" style="font-weight:600;">Issue</a>
+                <a th:if="${item.eventType == 'TIME_ENTRY' && item.targetId == null}"
+                   th:href="@{/time-entries(projectId=${item.projectId})}"
+                   th:text="${item.title}" style="font-weight:600;">TimeEntry</a>
+
+                <span class="muted" th:text="'— ' + ${item.actorName}">— 山田 太郎</span>
+              </div>
+              <p class="activity-summary"
+                 th:if="${item.summary != null && !item.summary.isBlank()}"
+                 th:text="${item.summary}">要約</p>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

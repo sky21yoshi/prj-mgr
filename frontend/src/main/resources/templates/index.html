@@ -246,6 +246,44 @@
           </table>
         </section>
       </div>
+
+      <!-- 最近の活動 -->
+      <section class="card" th:if="${recentActivities != null}">
+        <div class="page-header">
+          <h2>最近の活動</h2>
+          <a th:href="@{/activities}" class="btn btn-sm">すべての活動を見る</a>
+        </div>
+        <p class="muted" th:if="${recentActivities.items == null || recentActivities.items.isEmpty()}">
+          該当する活動はまだありません。
+        </p>
+        <ul class="activity-list"
+            th:if="${recentActivities.items != null && !recentActivities.items.isEmpty()}">
+          <li class="activity-row" th:each="item : ${recentActivities.items}">
+            <span class="activity-time" th:text="${item.occurredDate}">2026-12-23</span>
+            <div class="activity-body">
+              <div class="activity-title-line">
+                <span class="badge"
+                      th:classappend="${item.eventType == 'ISSUE_CREATED'} ? 'badge-act-created' : (${item.eventType == 'ISSUE_UPDATED'} ? 'badge-act-updated' : (${item.eventType == 'TIME_ENTRY'} ? 'badge-act-time' : 'badge-act-commit'))"
+                      th:text="${item.eventTypeLabel}">チケット起票</span>
+                <span class="muted" th:text="'[' + ${item.projectName} + ']'">[Project]</span>
+                <a th:if="${item.eventType == 'COMMIT'}"
+                   th:href="@{/projects/{id}/repository(id=${item.projectId})}"
+                   th:text="${item.title}" style="font-weight:600;">Commit</a>
+                <a th:if="${item.eventType != 'COMMIT' && item.targetId != null}"
+                   th:href="@{/issues/{id}(id=${item.targetId})}"
+                   th:text="${item.title}" style="font-weight:600;">Issue</a>
+                <a th:if="${item.eventType == 'TIME_ENTRY' && item.targetId == null}"
+                   th:href="@{/time-entries(projectId=${item.projectId})}"
+                   th:text="${item.title}" style="font-weight:600;">TimeEntry</a>
+                <span class="muted" th:text="'— ' + ${item.actorName}">— 山田 太郎</span>
+              </div>
+              <p class="activity-summary"
+                 th:if="${item.summary != null && !item.summary.isBlank()}"
+                 th:text="${item.summary}">要約</p>
+            </div>
+          </li>
+        </ul>
+      </section>
     </th:block>
   </main>
 </body>

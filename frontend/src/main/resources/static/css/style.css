@@ -644,3 +644,83 @@ textarea.form-control {
   color: var(--primary);
   padding: 0.35rem 0;
 }
+
+/* 活動（アクティビティ）タイムライン用スタイル */
+.activity-day-group {
+  margin-bottom: 1.25rem;
+}
+
+.activity-day-header {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+  padding-bottom: 0.35rem;
+  border-bottom: 2px solid var(--border);
+  margin: 0 0 0.65rem;
+}
+
+.activity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.activity-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.55rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+}
+
+.activity-time {
+  font-family: monospace;
+  font-size: 0.85rem;
+  color: var(--muted);
+  white-space: nowrap;
+  padding-top: 0.1rem;
+}
+
+.activity-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.activity-title-line {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.activity-summary {
+  margin: 0.25rem 0 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+  word-break: break-word;
+}
+
+.badge-act-created {
+  background-color: #dbeafe;
+  color: #1e40af;
+}
+
+.badge-act-updated {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.badge-act-time {
+  background-color: #d1fae5;
+  color: #065f46;
+}
+
+.badge-act-commit {
+  background-color: #ede9fe;
+  color: #5b21b6;
+}

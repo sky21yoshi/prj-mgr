@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.ActivityResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.AddProjectRoleRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.AuthResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateRequest;
@@ -1052,6 +1053,47 @@ public class BackendApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(RoadmapResponseDto.class));
+  }
+
+  /**
+   * 閲覧権限のあるプロジェクトの活動（アクティビティ）タイムラインを取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId 絞り込み対象プロジェクト ID（任意）
+   * @param types イベント種別一覧（任意）
+   * @param from 集計開始日（任意）
+   * @param to 集計終了日（任意）
+   * @param limit 最大取得件数（任意）
+   * @return 活動タイムライン集約データ
+   */
+  public ActivityResponseDto getActivities(
+      String token,
+      Long projectId,
+      List<String> types,
+      LocalDate from,
+      LocalDate to,
+      Integer limit) {
+    UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/api/activities");
+    Optional.ofNullable(projectId).ifPresent(v -> builder.queryParam("projectId", v));
+    if (types != null) {
+      for (String t : types) {
+        if (t != null && !t.isBlank()) {
+          builder.queryParam("types", t.trim());
+        }
+      }
+    }
+    Optional.ofNullable(from).ifPresent(v -> builder.queryParam("from", v));
+    Optional.ofNullable(to).ifPresent(v -> builder.queryParam("to", v));
+    Optional.ofNullable(limit).ifPresent(v -> builder.queryParam("limit", v));
+    String uri = builder.toUriString();
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri(uri)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(ActivityResponseDto.class));
   }
 
   /**

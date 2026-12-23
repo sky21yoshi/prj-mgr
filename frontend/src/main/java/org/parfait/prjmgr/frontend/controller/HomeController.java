@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpSession;
 import java.util.List;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.ActivityResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HealthStatusDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MyPageResponseDto;
@@ -60,9 +61,12 @@ public class HomeController {
         PageDto<IssueDto> recentIssues =
             apiClient.searchIssues(token, null, null, null, null, null, 0, 5);
         MyPageResponseDto myPage = apiClient.getMyPage(token);
+        ActivityResponseDto recentActivities =
+            apiClient.getActivities(token, null, null, null, null, 10);
         model.addAttribute("projects", projects);
         model.addAttribute("recentIssues", recentIssues.content());
         model.addAttribute("myPage", myPage);
+        model.addAttribute("recentActivities", recentActivities);
       } catch (BackendApiException ex) {
         if (ex.getStatusCode() == 401) {
           // トークン期限切れ等で 401 が返った場合はセッションを破棄し、トップページを未ログイン表示へフォールバックする

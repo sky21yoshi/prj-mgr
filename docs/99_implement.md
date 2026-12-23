@@ -7,9 +7,9 @@
 
 | 状況 | 件数 | 概要 |
 | :--- | :---: | :--- |
-| 実装済み | 9 | チケット基本機能・親子/関連、フィルタ・一括編集・CSV入出力、ガントチャート、ロードマップ、工数記録、リポジトリ連携、ロール権限制御、チケットテンプレート |
+| 実装済み | 10 | チケット基本機能・親子/関連、フィルタ・一括編集・CSV入出力、ガントチャート、ロードマップ、活動（アクティビティ）、工数記録、リポジトリ連携、ロール権限制御、チケットテンプレート |
 | 一部実装 | 6 | 工数集計、REST API、検索、プロジェクト管理、グループ、マイページ |
-| 未実装 | 12 | カレンダー、工数代理入力/CSV、情報共有全般（Wiki等）、メール通知/チャット連携、カスタムフィールド、拡張ボード等 |
+| 未実装 | 11 | カレンダー、工数代理入力/CSV、Wiki/ニュース/フォーラム/添付ファイル、メール通知/チャット連携、カスタムフィールド、拡張ボード等 |
 
 ---
 
@@ -46,7 +46,7 @@
 | **ニュース** | **未実装** | — | お知らせ掲載・コメント機能全般 | — |
 | **フォーラム（掲示板）** | **未実装** | — | トピック・スレッド議論機能全般 | — |
 | **ファイル管理・添付ファイル** | **未実装** | — | ファイル共有、チケット／Wiki への添付・プレビュー全般 | — |
-| **活動（アクティビティ）** | **未実装** | — | プロジェクト内の更新履歴タイムライン表示全般 | — |
+| **活動（アクティビティ）** | **実装済み** | 専用画面（`/activities`）・集約 API（`GET /api/activities`）およびマイページ「最近の活動」（最新 10 件）を実装。既存 4 テーブル（チケット起票・変更履歴/コメント・工数記録・リポジトリコミット）からの動的横断集約、JST 日付別グルーピング、プロジェクト・種別・期間（既定 30 日＋前後 30 日移動）絞り込み、非公開プロジェクト厳格除外（全体除外・直接指定 `403`）、上限 100 件保護・超過通知に対応 | Atom フィード配信、リアルタイム自動更新 | `backend/.../controller/ActivityController.java`<br>`backend/.../service/ActivityService.java`<br>`frontend/.../controller/ActivityController.java`<br>`frontend/.../templates/activities/index.html`<br>`frontend/.../templates/index.html` |
 
 ---
 
@@ -69,7 +69,7 @@
 | **ロール（役割）とアクセス制御** | **実装済み** | `roles` の権限識別子と `project_members` に基づくプロジェクト単位のアクセス制御、システム管理者判定 | （補足）ロール自体の管理画面はなく DB 初期データ定義ベース | `backend/.../service/AuthorizationService.java`<br>`backend/.../entity/Role.java` |
 | **グループ・認証連携・多言語対応** | **一部実装** | グループ管理画面（`/admin/groups`：管理者専用の一覧・作成・編集・削除・メンバー追加／除外）および API（`UserController`：メンバー同梱一覧・更新・削除時チケット担当解除・メンバー追加／除外）、チケットの担当グループ指定・絞り込み、マイページのグループ担当集計 | LDAP／外部認証連携、多言語対応（i18n） | `backend/.../controller/UserController.java`<br>`backend/.../service/UserService.java`<br>`backend/.../entity/UserGroup.java`<br>`frontend/.../controller/AdminGroupController.java`<br>`frontend/.../templates/admin/groups.html` |
 | **カスタムフィールド** | **未実装** | — | 独自項目の定義・保持・画面表示全般 | — |
-| **マイページ** | **一部実装** | トップページ（`/`）＋集約 API（`GET /api/mypage`）により、上部 4 サマリー（担当・期限超過・期限間近［7 日以内］・ウォッチ中）、期限間近・期限超過チケット（関与分の重複排除・緊急度バッジ）、担当チケット（個人＋所属グループ担当・グループ名バッジ・期日昇順・「すべて見る」導線）、ウォッチ中チケット（更新日時降順）、プロジェクト一覧、最近のチケットを表示。非公開プロジェクト閲覧権限の厳格除外、および初回システム管理者自動登録・未ログイン導線制御に対応 | 最近の活動の表示、ウィジェットのレイアウトカスタマイズ | `backend/.../controller/MyPageController.java`<br>`backend/.../service/MyPageService.java`<br>`backend/.../controller/HealthController.java`<br>`backend/.../service/AuthService.java`<br>`frontend/.../controller/HomeController.java`<br>`frontend/.../templates/index.html` |
+| **マイページ** | **一部実装** | トップページ（`/`）＋集約 API（`GET /api/mypage`・`GET /api/activities?limit=10`）により、上部 4 サマリー（担当・期限超過・期限間近［7 日以内］・ウォッチ中）、期限間近・期限超過チケット（関与分の重複排除・緊急度バッジ）、担当チケット（個人＋所属グループ担当・グループ名バッジ・期日昇順・「すべて見る」導線）、ウォッチ中チケット（更新日時降順）、プロジェクト一覧、最近のチケット、および最近の活動（最新 10 件＋「すべての活動を見る」導線）を表示。非公開プロジェクト閲覧権限の厳格除外、および初回システム管理者自動登録・未ログイン導線制御に対応 | ウィジェットのレイアウトカスタマイズ | `backend/.../controller/MyPageController.java`<br>`backend/.../service/MyPageService.java`<br>`backend/.../controller/ActivityController.java`<br>`backend/.../controller/HealthController.java`<br>`backend/.../service/AuthService.java`<br>`frontend/.../controller/HomeController.java`<br>`frontend/.../templates/index.html` |
 
 ---
 
