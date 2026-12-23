@@ -1026,4 +1026,52 @@ public final class ApiDtos {
       List<CalendarIssueItemDto> items,
       List<CalendarMilestoneItemDto> milestones,
       List<CalendarHolidayItemDto> holidays) {}
+
+  /** カンバンボード上に表示するチケットカード DTO。 */
+  public record KanbanCardItemDto(
+      Long id,
+      Long projectId,
+      String projectName,
+      String trackerName,
+      Long statusId,
+      String statusName,
+      boolean closed,
+      String priorityName,
+      int priorityDisplayOrder,
+      String subject,
+      String assigneeName,
+      LocalDate dueDate,
+      short doneRatio,
+      boolean overdue,
+      Long parentId,
+      boolean hasChildren,
+      boolean editable,
+      boolean movable) {}
+
+  /** カンバンボードの 1 ステータス列 DTO。 */
+  public record KanbanColumnDto(
+      Long statusId, String statusName, boolean closed, int count, List<KanbanCardItemDto> cards) {}
+
+  /** カンバンボード描画用データの集約レスポンス DTO。 */
+  public record KanbanResponseDto(
+      LocalDate today,
+      boolean includeClosed,
+      int totalCount,
+      int limit,
+      boolean truncated,
+      List<KanbanColumnDto> columns) {}
+
+  /** カンバンボードからのステータス移動リクエスト DTO。 */
+  public record KanbanMoveRequest(Long statusId) {}
+
+  /** カンバンボードからのステータス移動レスポンス DTO。 */
+  public record KanbanMoveResponseDto(
+      Long issueId,
+      Long statusId,
+      String statusName,
+      boolean closed,
+      short doneRatio,
+      boolean overdue,
+      boolean changed,
+      boolean parentRefreshRequired) {}
 }

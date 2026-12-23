@@ -557,3 +557,15 @@ Authorization: Bearer <accessToken>
 - **クエリパラメータ**: `view`（`month` 既定 / `week`）、`year`（1900〜2100）、`month`（1〜12）、`date`（`YYYY-MM-DD`）、`projectId`、`statusId`、`openOnly`、`trackerId`、`priorityId`、`assigneeId`、`assigneeGroupId`、`unassigned`、`versionId`、`keyword`、`limit`（既定・最大 500）。
 - **レスポンス**: `CalendarResponse`（`view`, `today`, `baseDate`, `year`, `month`, `periodStart`, `periodEnd`, `gridStart`, `gridEnd`, `totalCount`, `limit`, `truncated`, `items`, `milestones`, `holidays`）。
 - **権限・フォールバック**: 非公開プロジェクト指定時は `403`、存在しないプロジェクト指定時は `404`。未指定時は閲覧可能プロジェクトのチケット・バージョンのみ返却。不正な `year`/`month`/`date`/`view` は JST 当月（または今週）へ安全にフォールバック。
+
+---
+
+### カンバンボード API（`/api/kanban`）
+
+| メソッド | パス | 必要権限 | 概要 |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/kanban` | 認証済み（プロジェクト指定時は閲覧権限必須） | ステータスマスタ順のカンバン列・カード（権限／子有無／期限超過フラグ付き）集約データを取得 |
+| `PATCH` | `/api/kanban/issues/{issueId}/status` | `ISSUE_EDIT` | カンバンボードからのカード移動によるチケットステータス即時更新（変更履歴・実績日自動入力・親自動集計連動、子持ち親は `400` 保護） |
+
+- **`GET /api/kanban` クエリパラメータ**: `projectId`, `trackerId`, `priorityId`, `assigneeId`, `assigneeGroupId`, `unassigned`, `versionId`, `keyword`, `includeClosed`（既定 `true`）, `limit`（既定・最大 500）。
+- **`PATCH /api/kanban/issues/{issueId}/status` リクエスト／レスポンス**: `{"statusId": 2}` → `KanbanMoveResponse`（`issueId`, `statusId`, `statusName`, `closed`, `doneRatio`, `overdue`, `changed`, `parentRefreshRequired`）。同一ステータス指定時は `changed=false` で履歴記録なし。

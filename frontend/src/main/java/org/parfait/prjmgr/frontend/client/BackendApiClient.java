@@ -32,6 +32,9 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueWatcherDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.KanbanMoveRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.KanbanMoveResponseDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.KanbanResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.LoginRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MyPageResponseDto;
@@ -1981,6 +1984,99 @@ public class BackendApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(CalendarResponseDto.class));
+  }
+
+  /**
+   * 指定条件でカンバンボード描画用データ一式を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID（任意）
+   * @param trackerId トラッカー ID（任意）
+   * @param priorityId 優先度 ID（任意）
+   * @param assigneeId 担当ユーザー ID（任意）
+   * @param assigneeGroupId 担当グループ ID（任意）
+   * @param unassigned 未割り当てのみ抽出する場合は true（任意）
+   * @param versionId バージョン ID（任意）
+   * @param keyword 検索キーワード（任意）
+   * @param includeClosed クローズ済みステータス列を含める場合は true（任意）
+   * @param limit 表示上限件数（任意）
+   * @return カンバンボード描画データレスポンス
+   */
+  public KanbanResponseDto getKanban(
+      String token,
+      Long projectId,
+      Long trackerId,
+      Long priorityId,
+      Long assigneeId,
+      Long assigneeGroupId,
+      Boolean unassigned,
+      Long versionId,
+      String keyword,
+      Boolean includeClosed,
+      Integer limit) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri(
+                    uriBuilder -> {
+                      var builder = uriBuilder.path("/api/kanban");
+                      if (projectId != null) {
+                        builder.queryParam("projectId", projectId);
+                      }
+                      if (trackerId != null) {
+                        builder.queryParam("trackerId", trackerId);
+                      }
+                      if (priorityId != null) {
+                        builder.queryParam("priorityId", priorityId);
+                      }
+                      if (assigneeId != null) {
+                        builder.queryParam("assigneeId", assigneeId);
+                      }
+                      if (assigneeGroupId != null) {
+                        builder.queryParam("assigneeGroupId", assigneeGroupId);
+                      }
+                      if (unassigned != null) {
+                        builder.queryParam("unassigned", unassigned);
+                      }
+                      if (versionId != null) {
+                        builder.queryParam("versionId", versionId);
+                      }
+                      if (keyword != null && !keyword.isBlank()) {
+                        builder.queryParam("keyword", keyword.trim());
+                      }
+                      if (includeClosed != null) {
+                        builder.queryParam("includeClosed", includeClosed);
+                      }
+                      if (limit != null) {
+                        builder.queryParam("limit", limit);
+                      }
+                      return builder.build();
+                    })
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(KanbanResponseDto.class));
+  }
+
+  /**
+   * カンバンボードから対象チケットのステータスを移動（更新）します。
+   *
+   * @param token JWT アクセストークン
+   * @param issueId 対象チケット ID
+   * @param statusId 移動先ステータス ID
+   * @return ステータス移動結果
+   */
+  public KanbanMoveResponseDto moveKanbanIssueStatus(String token, Long issueId, Long statusId) {
+    return execute(
+        () ->
+            restClient
+                .patch()
+                .uri("/api/kanban/issues/{issueId}/status", issueId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new KanbanMoveRequest(statusId))
+                .retrieve()
+                .body(KanbanMoveResponseDto.class));
   }
 
   /** 戻り値のある API 呼び出しを実行し、HTTP エラーを {@link BackendApiException} へ変換します。 */

@@ -32,6 +32,15 @@ public interface IssueRepository
   boolean existsByParentId(Long parentId);
 
   /**
+   * 指定されたチケット ID 群のうち、1 件以上の子チケットを持つ親チケット ID 一覧を一括取得します。
+   *
+   * @param parentIds 判定対象のチケット ID 群
+   * @return 子チケットを持つ親チケット ID 一覧
+   */
+  @Query("SELECT DISTINCT i.parent.id FROM Issue i WHERE i.parent.id IN :parentIds")
+  List<Long> findParentIdsWithChildren(@Param("parentIds") Collection<Long> parentIds);
+
+  /**
    * 指定された担当グループ ID を参照する全チケットの担当グループを解除（{@code null} 化）します。
    *
    * @param groupId 解除対象のグループ ID

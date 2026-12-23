@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('カンバンボード')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container container-wide">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+    <div id="kanban-feedback" class="alert alert-error" hidden></div>
+
+    <div class="page-header">
+      <h1>カンバンボード</h1>
+      <div style="display:flex; gap:0.5rem;">
+        <a th:if="${selectedProjectId != null}"
+           th:href="@{/issues/new(projectId=${selectedProjectId})}"
+           class="btn btn-primary btn-sm">新規チケット起票</a>
+        <a th:if="${selectedProjectId == null}"
+           th:href="@{/issues/new}"
+           class="btn btn-primary btn-sm">新規チケット起票</a>
+      </div>
+    </div>
+
+    <!-- 絞り込み検索フォーム -->
+    <section class="card">
+      <form th:action="@{/kanban}" method="get" class="filter-bar">
+        <div class="form-group">
+          <label for="f-project">プロジェクト</label>
+          <select id="f-project" name="projectId" class="form-control">
+            <option value="">すべて</option>
+            <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
+                    th:selected="${selectedProjectId != null && selectedProjectId == p.id}"></option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="f-tracker">トラッカー</label>
+          <select id="f-tracker" name="trackerId" class="form-control">
+            <option value="">すべて</option>
+            <option th:each="t : ${masters.trackers}" th:value="${t.id}" th:text="${t.name}"
+                    th:selected="${selectedTrackerId != null && selectedTrackerId == t.id}"></option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="f-priority">優先度</label>
+          <select id="f-priority" name="priorityId" class="form-control">
+            <option value="">すべて</option>
+            <option th:each="pr : ${masters.priorities}" th:value="${pr.id}" th:text="${pr.name}"
+                    th:selected="${selectedPriorityId != null && selectedPriorityId == pr.id}"></option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="f-assignee">担当者</label>
+          <select id="f-assignee" name="assignee" class="form-control">
+            <option value="" th:selected="${selectedAssignee == ''}">すべて</option>
+            <option value="unassigned" th:selected="${selectedAssignee == 'unassigned'}">未割り当て</option>
+            <optgroup label="ユーザー">
+              <option th:each="u : ${users}" th:value="'user:' + ${u.id}"
+                      th:text="${u.displayName} + ' (@' + ${u.username} + ')'"
+                      th:selected="${selectedAssignee == 'user:' + u.id}"></option>
+            </optgroup>
+            <optgroup label="グループ">
+              <option th:each="g : ${groups}" th:value="'group:' + ${g.id}"
+                      th:text="${g.name} + '（グループ）'"
+                      th:selected="${selectedAssignee == 'group:' + g.id}"></option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="f-version">対象バージョン</label>
+          <select id="f-version" name="versionId" class="form-control"
+                  th:disabled="${selectedProjectId == null}">
+            <option value="">すべて</option>
+            <option th:each="v : ${versions}" th:value="${v.id}" th:text="${v.name}"
+                    th:selected="${selectedVersionId != null && selectedVersionId == v.id}"></option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="f-closed">クローズ済み列</label>
+          <select id="f-closed" name="includeClosed" class="form-control">
+            <option value="true" th:selected="${includeClosed}">表示する（全列）</option>
+            <option value="false" th:selected="${!includeClosed}">非表示（未クローズのみ）</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="f-keyword">キーワード</label>
+          <input id="f-keyword" name="keyword" type="text" class="form-control"
+                 placeholder="題名・説明を検索" th:value="${keyword}">
+        </div>
+        <div class="form-group" style="display:flex; gap:0.5rem; align-items:flex-end;">
+          <button type="submit" class="btn btn-primary">絞り込み</button>
+          <a th:href="@{/kanban}" class="btn">リセット</a>
+        </div>
+      </form>
+    </section>
+
+    <!-- 上限超過警告バナー -->
+    <div class="alert alert-error" th:if="${kanbanData.truncated}"
+         th:text="'表示対象チケットが上限（' + ${kanbanData.limit} + ' 件）を超えているため、一部のみ表示しています（全 ' + ${kanbanData.totalCount} + ' 件）。絞り込み条件を指定してください。'">
+    </div>
+
+    <!-- カンバンボード本体 -->
+    <section class="kanban-board-wrapper">
+      <div class="kanban-board" id="kanban-board">
+        <div class="kanban-column"
+             th:each="col : ${kanbanData.columns}"
+             th:classappend="${col.closed} ? ' kanban-column-closed' : ''"
+             th:attr="data-status-id=${col.statusId}">
+          <div class="kanban-column-header">
+            <span class="kanban-column-title" th:text="${col.statusName}">新規</span>
+            <span class="badge kanban-column-count" th:text="${col.count}">0</span>
+          </div>
+
+          <div class="kanban-column-body" th:attr="data-status-id=${col.statusId}">
+            <div class="kanban-card"
+                 th:each="card : ${col.cards}"
+                 th:classappend="(${card.overdue} ? ' kanban-card-overdue' : '')
+                   + (${card.closed} ? ' kanban-card-closed' : '')
+                   + (${card.movable} ? ' kanban-card-movable' : ' kanban-card-locked')"
+                 th:attr="draggable=${card.movable}, data-issue-id=${card.id}, data-status-id=${card.statusId}, data-movable=${card.movable}">
+              <div class="kanban-card-top">
+                <span class="badge" th:text="${card.trackerName}">Feature</span>
+                <span class="badge" th:text="${card.priorityName}">通常</span>
+                <span class="kanban-parent-lock" th:if="${card.hasChildren}"
+                      title="子チケットから自動集計されるため直接移動できません">自動集計</span>
+              </div>
+
+              <div class="kanban-card-title">
+                <a th:href="@{/issues/{id}(id=${card.id})}"
+                   th:text="'#' + ${card.id} + ' ' + ${card.subject}">#1 題名</a>
+              </div>
+
+              <div class="kanban-card-meta">
+                <span th:if="${selectedProjectId == null}" class="muted" th:text="${card.projectName}">PJ</span>
+                <span th:text="${card.assigneeName != null} ? ${card.assigneeName} : '未割り当て'">担当者</span>
+              </div>
+
+              <div class="kanban-card-footer">
+                <span th:if="${card.dueDate != null}"
+                      th:class="${card.overdue} ? 'kanban-due-overdue' : 'muted'"
+                      th:text="(${card.overdue} ? '期限超過: ' : '期日: ') + ${card.dueDate}">期日</span>
+                <span th:if="${card.dueDate == null}" class="muted">期日なし</span>
+                <span class="muted" th:text="${card.doneRatio} + '%'">0%</span>
+              </div>
+
+              <!-- キーボード・モバイル向け代替ステータス変更セレクト -->
+              <div class="kanban-card-actions" th:if="${card.movable}">
+                <select class="form-control kanban-move-select"
+                        aria-label="ステータスを変更"
+                        th:attr="data-issue-id=${card.id}">
+                  <option th:each="st : ${masters.statuses}"
+                          th:value="${st.id}"
+                          th:text="${st.name}"
+                          th:selected="${st.id == card.statusId}"></option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const board = document.getElementById('kanban-board');
+      const feedbackEl = document.getElementById('kanban-feedback');
+      if (!board) return;
+
+      const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
+      const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
+
+      let draggingCard = null;
+      let originColumnBody = null;
+      let originNextSibling = null;
+
+      function showError(msg) {
+        if (!feedbackEl) return;
+        feedbackEl.textContent = msg || 'ステータスの更新に失敗しました。';
+        feedbackEl.hidden = false;
+      }
+
+      function clearError() {
+        if (!feedbackEl) return;
+        feedbackEl.hidden = true;
+        feedbackEl.textContent = '';
+      }
+
+      function updateColumnCounts() {
+        board.querySelectorAll('.kanban-column').forEach(function (col) {
+          const body = col.querySelector('.kanban-column-body');
+          const countEl = col.querySelector('.kanban-column-count');
+          if (body && countEl) {
+            countEl.textContent = String(body.querySelectorAll('.kanban-card').length);
+          }
+        });
+      }
+
+      async function moveCardToStatus(card, targetStatusId, targetBody, prevBody, prevNextSibling) {
+        clearError();
+        const issueId = card.getAttribute('data-issue-id');
+        const currentStatusId = card.getAttribute('data-status-id');
+        if (!issueId || String(targetStatusId) === String(currentStatusId)) {
+          return;
+        }
+
+        // 楽観的に移動して件数を更新
+        if (targetBody) {
+          targetBody.appendChild(card);
+          updateColumnCounts();
+        }
+
+        const headers = { 'Content-Type': 'application/json' };
+        if (csrfToken && csrfHeader) {
+          headers[csrfHeader] = csrfToken;
+        }
+
+        try {
+          const res = await fetch('/kanban/issues/' + encodeURIComponent(issueId) + '/status', {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify({ statusId: Number(targetStatusId) })
+          });
+          const data = await res.json().catch(function () { return {}; });
+          if (!res.ok) {
+            throw new Error(data.message || 'ステータスの更新に失敗しました。');
+          }
+
+          if (data.parentRefreshRequired) {
+            // 親チケット自動集計の反映を即時同期するため現在条件でリロード
+            window.location.reload();
+            return;
+          }
+
+          card.setAttribute('data-status-id', String(data.statusId));
+          card.classList.toggle('kanban-card-closed', Boolean(data.closed));
+          card.classList.toggle('kanban-card-overdue', Boolean(data.overdue));
+          const select = card.querySelector('.kanban-move-select');
+          if (select) {
+            select.value = String(data.statusId);
+          }
+          // 移動先列が現在ボード上にない場合（クローズ列非表示時など）はカードを除去
+          if (!targetBody) {
+            card.remove();
+            updateColumnCounts();
+          }
+        } catch (err) {
+          // 失敗時は元の列・位置・セレクト値へ復元する
+          if (prevBody) {
+            if (prevNextSibling && prevNextSibling.parentNode === prevBody) {
+              prevBody.insertBefore(card, prevNextSibling);
+            } else {
+              prevBody.appendChild(card);
+            }
+          }
+          const select = card.querySelector('.kanban-move-select');
+          if (select) {
+            select.value = String(currentStatusId);
+          }
+          updateColumnCounts();
+          showError(err.message);
+        }
+      }
+
+      board.addEventListener('dragstart', function (ev) {
+        const card = ev.target.closest('.kanban-card[draggable="true"]');
+        if (!card) return;
+        draggingCard = card;
+        originColumnBody = card.parentElement;
+        originNextSibling = card.nextElementSibling;
+        card.classList.add('kanban-card-dragging');
+        if (ev.dataTransfer) {
+          ev.dataTransfer.effectAllowed = 'move';
+          ev.dataTransfer.setData('text/plain', card.getAttribute('data-issue-id') || '');
+        }
+      });
+
+      board.addEventListener('dragend', function () {
+        if (draggingCard) {
+          draggingCard.classList.remove('kanban-card-dragging');
+        }
+        board.querySelectorAll('.kanban-column-body.kanban-drop-active').forEach(function (el) {
+          el.classList.remove('kanban-drop-active');
+        });
+        draggingCard = null;
+        originColumnBody = null;
+        originNextSibling = null;
+      });
+
+      board.querySelectorAll('.kanban-column-body').forEach(function (colBody) {
+        colBody.addEventListener('dragover', function (ev) {
+          if (!draggingCard) return;
+          ev.preventDefault();
+          colBody.classList.add('kanban-drop-active');
+        });
+        colBody.addEventListener('dragleave', function () {
+          colBody.classList.remove('kanban-drop-active');
+        });
+        colBody.addEventListener('drop', function (ev) {
+          ev.preventDefault();
+          colBody.classList.remove('kanban-drop-active');
+          if (!draggingCard) return;
+          const targetStatusId = colBody.getAttribute('data-status-id');
+          moveCardToStatus(draggingCard, targetStatusId, colBody, originColumnBody, originNextSibling);
+        });
+      });
+
+      // 代替ステータス移動セレクト
+      board.addEventListener('change', function (ev) {
+        const select = ev.target.closest('.kanban-move-select');
+        if (!select) return;
+        const card = select.closest('.kanban-card');
+        if (!card) return;
+        const targetStatusId = select.value;
+        const prevBody = card.parentElement;
+        const prevNextSibling = card.nextElementSibling;
+        const targetBody = board.querySelector(
+          '.kanban-column-body[data-status-id="' + CSS.escape(targetStatusId) + '"]'
+        );
+        moveCardToStatus(card, targetStatusId, targetBody, prevBody, prevNextSibling);
+      });
+    })();
+  </script>
+</body>
+</html>
