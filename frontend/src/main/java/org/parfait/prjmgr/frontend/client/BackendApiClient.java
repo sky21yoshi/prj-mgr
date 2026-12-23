@@ -1413,6 +1413,48 @@ public class BackendApiClient {
   }
 
   /**
+   * 指定チケットの投稿済みコメントを編集します。
+   *
+   * @param token JWT アクセストークン
+   * @param issueId チケット ID
+   * @param journalId 履歴（コメント）ID
+   * @param notes 更新後のコメント本文
+   * @return 更新後の更新履歴情報
+   */
+  public IssueJournalDto updateJournal(String token, Long issueId, Long journalId, String notes) {
+    return execute(
+        () ->
+            restClient
+                .put()
+                .uri("/api/issues/{issueId}/journals/{journalId}", issueId, journalId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("notes", notes))
+                .retrieve()
+                .body(IssueJournalDto.class));
+  }
+
+  /**
+   * 指定チケットの投稿済みコメントを削除します。
+   *
+   * @param token JWT アクセストークン
+   * @param issueId チケット ID
+   * @param journalId 履歴（コメント）ID
+   */
+  public void deleteJournal(String token, Long issueId, Long journalId) {
+    execute(
+        () -> {
+          restClient
+              .delete()
+              .uri("/api/issues/{issueId}/journals/{journalId}", issueId, journalId)
+              .header(HttpHeaders.AUTHORIZATION, bearer(token))
+              .retrieve()
+              .toBodilessEntity();
+          return null;
+        });
+  }
+
+  /**
    * 指定チケットに紐づく関連チケット一覧を取得します。
    *
    * @param token JWT アクセストークン

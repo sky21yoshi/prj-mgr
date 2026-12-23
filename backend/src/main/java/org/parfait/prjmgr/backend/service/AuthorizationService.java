@@ -86,6 +86,30 @@ public class AuthorizationService {
   }
 
   /**
+   * 指定プロジェクトで特定のロール権限を持つかを判定します（例外を送出しません）。
+   *
+   * <p>システム管理者は全プロジェクトに対して {@code true} を返します。
+   *
+   * @param projectId 対象プロジェクトID
+   * @param userId 判定対象のユーザーID
+   * @param permission 必要な権限識別子
+   * @return 権限を保持している場合は {@code true}
+   */
+  @Transactional(readOnly = true)
+  public boolean hasProjectPermission(Long projectId, Long userId, String permission) {
+    if (isSystemAdmin(userId)) {
+      return true;
+    }
+    return projectMemberRepository
+        .findByProjectIdAndUserId(projectId, userId)
+        .map(
+            member ->
+                member.getRoles().stream()
+                    .anyMatch(role -> role.getPermissions().contains(permission)))
+        .orElse(false);
+  }
+
+  /**
    * 指定ユーザーがシステム管理者であるかを返します。
    *
    * @param userId 判定対象のユーザーID

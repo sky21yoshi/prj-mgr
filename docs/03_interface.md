@@ -95,6 +95,8 @@ Authorization: Bearer <accessToken>
 | チケット一括・CSV | `POST` | `/api/issues/import` | 必須 | CSV 解析済みチケットデータの一括インポート（`CREATE_ONLY` / `UPSERT`、All-or-Nothing、排他検証・部分更新自動切替、最大500行） |
 | チケット履歴 | `GET` | `/api/issues/{id}/journals` | 必須 | 変更履歴・コメント一覧取得 |
 | チケット履歴 | `POST` | `/api/issues/{id}/journals` | 必須 | コメント投稿 |
+| チケット履歴 | `PUT` | `/api/issues/{id}/journals/{journalId}` | 必須 | 投稿済みコメントの編集（本人・PJ管理者・システム管理者） |
+| チケット履歴 | `DELETE` | `/api/issues/{id}/journals/{journalId}` | 必須 | 投稿済みコメントの削除（属性差分保護対応） |
 | 関連チケット | `GET` | `/api/issues/{id}/relations` | 必須 | 関連チケット一覧取得 |
 | 関連チケット | `POST` | `/api/issues/{id}/relations` | 必須 | 関連チケット登録 |
 | 関連チケット | `DELETE` | `/api/issues/{id}/relations/{relationId}` | 必須 | 関連チケット削除 |
@@ -339,10 +341,17 @@ Authorization: Bearer <accessToken>
 #### 履歴・コメント (`/api/issues/{id}/journals`)
 
 - **`GET /api/issues/{id}/journals`**: 変更履歴・コメント一覧（`IssueJournalResponse[]`、作成日時昇順）を取得 (`200 OK`)。
-  - 各要素の `details`（生の差分配列・後方互換）に加え、日本語項目名・名称解決・単位（`%`/`時間`）・空値「未設定」・担当者/担当グループ 1 行統合（グループは「（グループ）」付記）・説明の「説明を更新しました」・削除済み/閲覧権限のない非公開親チケットの `#ID` フォールバックを適用した表示行配列 `displayDetails`（`string[]`）を返却する。
+  - 各要素の `details`（生の差分配列・後方互換）に加え、日本語項目名・名称解決・単位（`%`/`時間`）・空値「未設定」・担当者/担当グループ 1 行統合（グループは「（グループ）」付記）・説明の「説明を更新しました」・削除済み/閲覧権限のない非公開親チケットの `#ID` フォールバックを適用した表示行配列 `displayDetails`（`string[]`）、コメント最終編集日時 `updatedAt`（未編集時は `null`）、および閲覧ユーザーが編集・削除可能かを示す `editable`（`boolean`）を返却する。
   - 単体チケット更新（`PUT /api/issues/{id}`）では全 15 項目（`trackerId`, `statusId`, `priorityId`, `subject`, `description`, `assigneeId`, `assigneeGroupId`, `versionId`, `parentId`, `startDate`［開始予定日］, `dueDate`, `actualStartDate`［開始日］, `actualEndDate`［完了日］, `estimatedHours`, `doneRatio`）の変更差分を記録する（変更なし・コメント空時は履歴を作成しない）。
 - **`POST /api/issues/{id}/journals`**: コメントを投稿 (`201 Created`)。
   - リクエスト: `{ "notes": "調査を開始しました" }`（`notes` 必須）
+- **`PUT /api/issues/{id}/journals/{journalId}`**: 投稿済みコメントを編集 (`200 OK`)。
+  - リクエスト: `{ "notes": "更新後のコメント本文" }`（`notes` 必須・空白のみ不可、前後空白はトリムして保存）
+  - 権限: コメント投稿者本人（対象プロジェクトの閲覧権限を保持していること）、対象プロジェクトの管理者（`PROJECT_MANAGE` 権限）、またはシステム管理者のみ許可（それ以外は `403 Forbidden`）。
+  - 挙動: `updatedAt` を現在日時で更新し、更新後の `IssueJournalResponse` を返却。対象履歴が別チケット所属または不存在時は `404 Not Found`、コメント本文が存在しない属性差分のみの履歴時は `400 Bad Request`。
+- **`DELETE /api/issues/{id}/journals/{journalId}`**: 投稿済みコメントを削除 (`204 No Content`)。
+  - 権限: `PUT` と同一（本人・`PROJECT_MANAGE`・システム管理者）。
+  - 挙動: 属性変更差分（`details`）が空のコメントのみ履歴はレコードを物理削除し、属性変更差分を含む履歴は `details` を保持したまま `notes` と `updatedAt` のみを `null` にクリアして監査証跡を保護する。
 
 #### 関連チケット (`/api/issues/{id}/relations`)
 

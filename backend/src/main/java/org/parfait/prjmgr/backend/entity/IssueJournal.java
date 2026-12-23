@@ -44,6 +44,9 @@ public class IssueJournal {
   @Column(name = "created_at", nullable = false, updatable = false)
   private OffsetDateTime createdAt;
 
+  @Column(name = "updated_at")
+  private OffsetDateTime updatedAt;
+
   /** 登録時に作成日時を設定します。 */
   @PrePersist
   protected void onCreate() {
@@ -88,5 +91,13 @@ public class IssueJournal {
 
   public OffsetDateTime getCreatedAt() {
     return createdAt;
+  }
+
+  public OffsetDateTime getUpdatedAt() {
+    return updatedAt;
+  }
+
+  public void setUpdatedAt(OffsetDateTime updatedAt) {
+    this.updatedAt = updatedAt;
   }
 }

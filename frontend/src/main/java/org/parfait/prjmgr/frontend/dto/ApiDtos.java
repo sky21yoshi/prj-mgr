@@ -409,7 +409,9 @@ public final class ApiDtos {
       String notes,
       List<Map<String, Object>> details,
       OffsetDateTime createdAt,
-      List<String> displayDetails) {
+      List<String> displayDetails,
+      OffsetDateTime updatedAt,
+      boolean editable) {
 
     /** 既存呼び出し元（7 引数）との後方互換用コンストラクタ。 */
     public IssueJournalDto(
@@ -420,7 +422,20 @@ public final class ApiDtos {
         String notes,
         List<Map<String, Object>> details,
         OffsetDateTime createdAt) {
-      this(id, issueId, userId, userName, notes, details, createdAt, List.of());
+      this(id, issueId, userId, userName, notes, details, createdAt, List.of(), null, false);
+    }
+
+    /** 既存呼び出し元（8 引数）との後方互換用コンストラクタ。 */
+    public IssueJournalDto(
+        Long id,
+        Long issueId,
+        Long userId,
+        String userName,
+        String notes,
+        List<Map<String, Object>> details,
+        OffsetDateTime createdAt,
+        List<String> displayDetails) {
+      this(id, issueId, userId, userName, notes, details, createdAt, displayDetails, null, false);
     }
   }
 

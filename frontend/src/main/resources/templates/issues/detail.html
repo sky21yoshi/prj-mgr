@@ -217,9 +217,24 @@
       <h2>履歴・コメント</h2>
       <p class="muted" th:if="${journals == null || journals.isEmpty()}">履歴やコメントはまだありません。</p>
       <div th:each="j : ${journals}" style="border-bottom:1px solid var(--border); padding:0.75rem 0;">
-        <div>
-          <strong th:text="${j.userName}">User</strong>
-          <span class="muted" th:text="${j.createdAt}">timestamp</span>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+          <div>
+            <strong th:text="${j.userName}">User</strong>
+            <span class="muted" th:text="${j.createdAt}">timestamp</span>
+            <span class="muted" th:if="${j.updatedAt != null}"
+                  th:text="'（編集済み: ' + ${j.updatedAt} + '）'"
+                  style="font-size:0.85rem; margin-left:0.25rem;">（編集済み）</span>
+          </div>
+          <div th:if="${j.editable}" style="display:flex; gap:0.35rem; align-items:center;">
+            <button type="button" class="btn btn-sm btn-secondary"
+                    data-journal-edit-toggle
+                    th:attr="data-journal-id=${j.id}">編集</button>
+            <form th:action="@{/issues/{id}/journals/{journalId}/delete(id=${issue.id}, journalId=${j.id})}"
+                  method="post" style="display:inline; margin:0;"
+                  onsubmit="return confirm('このコメントを削除しますか？');">
+              <button type="submit" class="btn btn-sm btn-danger">削除</button>
+            </form>
+          </div>
         </div>
         <ul th:if="${j.displayDetails != null && !j.displayDetails.isEmpty()}" class="muted" style="margin:0.3rem 0;">
           <li th:each="line : ${j.displayDetails}" th:text="${line}">diff</li>
@@ -230,9 +245,33 @@
               th:text="${d['field']} + ': ' + ${d['oldValue']} + ' → ' + ${d['newValue']}">diff</li>
         </ul>
         <div class="markdown-body"
+             th:attr="id='journal-body-' + ${j.id}"
              th:if="${renderedJournalNotes != null && renderedJournalNotes[j.id] != null && !renderedJournalNotes[j.id].isEmpty()}"
              th:utext="${renderedJournalNotes[j.id]}"
              style="margin:0.35rem 0 0;"></div>
+        <form th:if="${j.editable}"
+              th:attr="id='journal-edit-form-' + ${j.id}"
+              th:action="@{/issues/{id}/journals/{journalId}/edit(id=${issue.id}, journalId=${j.id})}"
+              method="post" style="margin-top:0.5rem;" hidden>
+          <div class="form-group" style="margin-bottom:0.5rem;">
+            <div class="md-editor" data-markdown-editor>
+              <div class="md-tabs" role="tablist">
+                <button type="button" class="md-tab is-active" data-md-tab="write" role="tab" aria-selected="true">編集</button>
+                <button type="button" class="md-tab" data-md-tab="preview" role="tab" aria-selected="false">プレビュー</button>
+              </div>
+              <textarea name="notes" class="form-control" data-md-input
+                        placeholder="マークダウン記法で記述できます" required
+                        th:text="${j.notes}"></textarea>
+              <div class="md-preview-pane markdown-body" data-md-preview hidden></div>
+            </div>
+          </div>
+          <div style="display:flex; gap:0.5rem;">
+            <button type="submit" class="btn btn-primary btn-sm">保存</button>
+            <button type="button" class="btn btn-secondary btn-sm"
+                    data-journal-edit-cancel
+                    th:attr="data-journal-id=${j.id}">キャンセル</button>
+          </div>
+        </form>
       </div>
 
       <form th:action="@{/issues/{id}/journals(id=${issue.id})}" method="post" style="margin-top:1rem;">
@@ -253,5 +292,38 @@
     </section>
   </main>
   <script th:src="@{/js/markdown-preview.js}"></script>
+  <script>
+    (function () {
+      document.querySelectorAll('[data-journal-edit-toggle]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var id = btn.getAttribute('data-journal-id');
+          var form = document.getElementById('journal-edit-form-' + id);
+          var body = document.getElementById('journal-body-' + id);
+          if (!form) {
+            return;
+          }
+          var willShow = form.hidden;
+          form.hidden = !willShow;
+          if (body) {
+            body.hidden = willShow;
+          }
+        });
+      });
+      document.querySelectorAll('[data-journal-edit-cancel]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var id = btn.getAttribute('data-journal-id');
+          var form = document.getElementById('journal-edit-form-' + id);
+          var body = document.getElementById('journal-body-' + id);
+          if (form) {
+            form.reset();
+            form.hidden = true;
+          }
+          if (body) {
+            body.hidden = false;
+          }
+        });
+      });
+    })();
+  </script>
 </body>
 </html>

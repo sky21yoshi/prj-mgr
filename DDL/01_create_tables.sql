@@ -200,7 +200,8 @@ CREATE TABLE issue_journals (
   user_id BIGINT NOT NULL REFERENCES users (id),
   notes TEXT,
   details JSONB NOT NULL DEFAULT '[]'::jsonb,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ
 );
 
 COMMENT ON TABLE issue_journals IS 'チケット変更履歴・コメント';

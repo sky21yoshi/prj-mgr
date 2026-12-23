@@ -76,6 +76,20 @@ public class IssueJournalFormatterService {
    */
   @Transactional(readOnly = true)
   public List<IssueJournalResponse> formatJournals(List<IssueJournal> journals, Long viewerUserId) {
+    return formatJournals(journals, viewerUserId, false);
+  }
+
+  /**
+   * 履歴エンティティ一覧を日本語整形済み {@code displayDetails} および {@code editable} フラグ付きレスポンス一覧へ変換します。
+   *
+   * @param journals 履歴エンティティ一覧
+   * @param viewerUserId 閲覧実行ユーザーの ID
+   * @param canManageProject 閲覧ユーザーが対象プロジェクトの管理者権限（またはシステム管理者権限）を持つか
+   * @return 日本語表示行・編集可否フラグを含む履歴レスポンス一覧
+   */
+  @Transactional(readOnly = true)
+  public List<IssueJournalResponse> formatJournals(
+      List<IssueJournal> journals, Long viewerUserId, boolean canManageProject) {
     if (journals == null || journals.isEmpty()) {
       return List.of();
     }
@@ -83,9 +97,28 @@ public class IssueJournalFormatterService {
     List<IssueJournalResponse> responses = new ArrayList<>(journals.size());
     for (IssueJournal journal : journals) {
       List<String> displayDetails = formatJournalDetails(journal.getDetails(), ctx);
-      responses.add(IssueJournalResponse.from(journal, displayDetails));
+      boolean hasNotes = journal.getNotes() != null && !journal.getNotes().isBlank();
+      boolean editable =
+          hasNotes
+              && viewerUserId != null
+              && (canManageProject || journal.getUser().getId().equals(viewerUserId));
+      responses.add(IssueJournalResponse.from(journal, displayDetails, editable));
     }
     return responses;
+  }
+
+  /**
+   * 単一の履歴エンティティを日本語整形済み {@code displayDetails} および {@code editable} フラグ付きレスポンスへ変換します。
+   *
+   * @param journal 履歴エンティティ
+   * @param viewerUserId 閲覧実行ユーザーの ID
+   * @param canManageProject 閲覧ユーザーが対象プロジェクトの管理者権限（またはシステム管理者権限）を持つか
+   * @return 日本語表示行・編集可否フラグを含む履歴レスポンス
+   */
+  @Transactional(readOnly = true)
+  public IssueJournalResponse formatJournal(
+      IssueJournal journal, Long viewerUserId, boolean canManageProject) {
+    return formatJournals(List.of(journal), viewerUserId, canManageProject).get(0);
   }
 
   private LookupContext buildLookupContext(List<IssueJournal> journals, Long viewerUserId) {

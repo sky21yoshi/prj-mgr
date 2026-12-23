@@ -1005,6 +1005,62 @@ public class IssueController {
   }
 
   /**
+   * チケットの投稿済みコメントを編集します。
+   *
+   * @param id チケット ID
+   * @param journalId 履歴（コメント）ID
+   * @param notes 更新後のコメント本文
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return チケット詳細画面へのリダイレクト先
+   */
+  @PostMapping("/{id}/journals/{journalId}/edit")
+  public String editComment(
+      @PathVariable Long id,
+      @PathVariable Long journalId,
+      @RequestParam(defaultValue = "") String notes,
+      HttpSession session,
+      RedirectAttributes redirectAttributes) {
+    String token = sessionAuthHelper.requireToken(session);
+    if (notes.isBlank()) {
+      redirectAttributes.addFlashAttribute("errorMessage", "コメント内容を入力してください。");
+      return "redirect:/issues/" + id;
+    }
+    try {
+      apiClient.updateJournal(token, id, journalId, notes);
+      redirectAttributes.addFlashAttribute("successMessage", "コメントを更新しました。");
+    } catch (BackendApiException ex) {
+      redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+    }
+    return "redirect:/issues/" + id;
+  }
+
+  /**
+   * チケットの投稿済みコメントを削除します。
+   *
+   * @param id チケット ID
+   * @param journalId 履歴（コメント）ID
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return チケット詳細画面へのリダイレクト先
+   */
+  @PostMapping("/{id}/journals/{journalId}/delete")
+  public String deleteComment(
+      @PathVariable Long id,
+      @PathVariable Long journalId,
+      HttpSession session,
+      RedirectAttributes redirectAttributes) {
+    String token = sessionAuthHelper.requireToken(session);
+    try {
+      apiClient.deleteJournal(token, id, journalId);
+      redirectAttributes.addFlashAttribute("successMessage", "コメントを削除しました。");
+    } catch (BackendApiException ex) {
+      redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+    }
+    return "redirect:/issues/" + id;
+  }
+
+  /**
    * 指定チケットに関連チケットを追加します。
    *
    * @param id チケット ID

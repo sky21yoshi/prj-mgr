@@ -230,6 +230,41 @@ public class IssueController {
   }
 
   /**
+   * 指定されたチケットの投稿済みコメントを編集します。
+   *
+   * @param id チケットID
+   * @param journalId 履歴（コメント）ID
+   * @param request コメント更新リクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 更新されたコメント情報のレスポンス
+   */
+  @PutMapping("/{id}/journals/{journalId}")
+  public ResponseEntity<IssueJournalResponse> updateJournal(
+      @PathVariable Long id,
+      @PathVariable Long journalId,
+      @Valid @RequestBody IssueJournalRequest request,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.ok(issueService.updateJournal(id, journalId, request, principal.getId()));
+  }
+
+  /**
+   * 指定されたチケットの投稿済みコメントを削除します。
+   *
+   * @param id チケットID
+   * @param journalId 履歴（コメント）ID
+   * @param principal 認証済みユーザー情報
+   * @return コンテンツなしの成功レスポンス
+   */
+  @DeleteMapping("/{id}/journals/{journalId}")
+  public ResponseEntity<Void> deleteJournal(
+      @PathVariable Long id,
+      @PathVariable Long journalId,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    issueService.deleteJournal(id, journalId, principal.getId());
+    return ResponseEntity.noContent().build();
+  }
+
+  /**
    * 指定されたチケットの関連チケット一覧を取得します。
    *
    * @param id チケットID

@@ -3,6 +3,7 @@ package org.parfait.prjmgr.backend.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -52,6 +53,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -696,8 +698,11 @@ public class IssueService {
   public List<IssueJournalResponse> findJournals(Long issueId, Long userId) {
     Issue issue = getIssueEntity(issueId);
     authorizationService.requireProjectView(issue.getProject(), userId);
+    boolean canManage =
+        authorizationService.hasProjectPermission(
+            issue.getProject().getId(), userId, "PROJECT_MANAGE");
     List<IssueJournal> journals = issueJournalRepository.findByIssueIdOrderByCreatedAtAsc(issueId);
-    return issueJournalFormatterService.formatJournals(journals, userId);
+    return issueJournalFormatterService.formatJournals(journals, userId, canManage);
   }
 
   /**
@@ -717,7 +722,92 @@ public class IssueService {
     journal.setIssue(issue);
     journal.setUser(user);
     journal.setNotes(request.notes());
-    return IssueJournalResponse.from(issueJournalRepository.save(journal));
+    IssueJournal saved = issueJournalRepository.save(journal);
+    return IssueJournalResponse.from(saved, List.of(), true);
+  }
+
+  /**
+   * チケットの投稿済みコメントを編集します。
+   *
+   * <p>コメント投稿者本人（対象プロジェクトの閲覧権限を保持していること）、プロジェクト管理者（{@code PROJECT_MANAGE} 権限）、 またはシステム管理者のみが編集可能です。
+   *
+   * @param issueId チケットID
+   * @param journalId 履歴（コメント）ID
+   * @param request コメント更新リクエスト
+   * @param userId 操作実行ユーザーのID
+   * @return 更新後の履歴情報
+   */
+  @Transactional
+  public IssueJournalResponse updateJournal(
+      Long issueId, Long journalId, IssueJournalRequest request, Long userId) {
+    Issue issue = getIssueEntity(issueId);
+    authorizationService.requireProjectView(issue.getProject(), userId);
+    IssueJournal journal =
+        issueJournalRepository
+            .findById(journalId)
+            .orElseThrow(() -> new ResourceNotFoundException("コメントが見つかりません: " + journalId));
+    if (!journal.getIssue().getId().equals(issueId)) {
+      throw new ResourceNotFoundException("指定されたチケットにコメントが見つかりません: " + journalId);
+    }
+    if (journal.getNotes() == null || journal.getNotes().isBlank()) {
+      throw new IllegalArgumentException("編集対象のコメントが存在しません");
+    }
+    boolean canManage =
+        authorizationService.hasProjectPermission(
+            issue.getProject().getId(), userId, "PROJECT_MANAGE");
+    if (!canManage && !journal.getUser().getId().equals(userId)) {
+      throw new AccessDeniedException("このコメントを編集する権限がありません");
+    }
+    if (request == null || request.notes() == null || request.notes().isBlank()) {
+      throw new IllegalArgumentException("コメント内容は必須です");
+    }
+    journal.setNotes(request.notes().trim());
+    journal.setUpdatedAt(OffsetDateTime.now());
+    IssueJournal saved = issueJournalRepository.save(journal);
+    log.info(
+        "コメントを更新しました: issueId={}, journalId={}, operatorUserId={}", issueId, journalId, userId);
+    return issueJournalFormatterService.formatJournal(saved, userId, canManage);
+  }
+
+  /**
+   * チケットの投稿済みコメントを削除します。
+   *
+   * <p>属性変更差分が空のコメントのみ履歴はレコード自体を物理削除し、属性変更差分を含む履歴は差分を保持したまま {@code notes} と {@code updatedAt} のみを
+   * {@code null} にクリアします。
+   *
+   * @param issueId チケットID
+   * @param journalId 履歴（コメント）ID
+   * @param userId 操作実行ユーザーのID
+   */
+  @Transactional
+  public void deleteJournal(Long issueId, Long journalId, Long userId) {
+    Issue issue = getIssueEntity(issueId);
+    authorizationService.requireProjectView(issue.getProject(), userId);
+    IssueJournal journal =
+        issueJournalRepository
+            .findById(journalId)
+            .orElseThrow(() -> new ResourceNotFoundException("コメントが見つかりません: " + journalId));
+    if (!journal.getIssue().getId().equals(issueId)) {
+      throw new ResourceNotFoundException("指定されたチケットにコメントが見つかりません: " + journalId);
+    }
+    if (journal.getNotes() == null || journal.getNotes().isBlank()) {
+      throw new IllegalArgumentException("削除対象のコメントが存在しません");
+    }
+    boolean canManage =
+        authorizationService.hasProjectPermission(
+            issue.getProject().getId(), userId, "PROJECT_MANAGE");
+    if (!canManage && !journal.getUser().getId().equals(userId)) {
+      throw new AccessDeniedException("このコメントを削除する権限がありません");
+    }
+    if (journal.getDetails() == null || journal.getDetails().isEmpty()) {
+      issueJournalRepository.delete(journal);
+    } else {
+      journal.setNotes(null);
+      journal.setUpdatedAt(null);
+      issueJournalRepository.save(journal);
+    }
+    log.info(
+        "コメントを削除しました: issueId={}, journalId={}, operatorUserId={}", issueId, journalId, userId);
   }
 
   /**

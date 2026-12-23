@@ -262,6 +262,7 @@ erDiagram
 | `notes` | `TEXT` | YES | - | - | コメント（注記） |
 | `details` | `JSONB` | NO | `'[]'::jsonb` | - | フィールド変更差分（JSON） |
 | `created_at` | `TIMESTAMPTZ` | NO | `CURRENT_TIMESTAMP` | - | 作成日時 |
+| `updated_at` | `TIMESTAMPTZ` | YES | - | - | コメント最終編集日時（未編集時は NULL） |
 
 - **インデックス**: `idx_issue_journals_issue_id` (`issue_id`)
 
