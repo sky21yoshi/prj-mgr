@@ -19,6 +19,7 @@
       <a th:if="${currentUser != null}" th:href="@{/kanban}">カンバン</a>
       <a th:if="${currentUser != null}" th:href="@{/activities}">活動</a>
       <a th:if="${currentUser != null}" th:href="@{/news}">お知らせ</a>
+      <a th:if="${currentUser != null}" th:href="@{/search}">検索</a>
       <a th:if="${currentUser != null}" th:href="@{/issue-templates}">テンプレート</a>
       <a th:if="${currentUser != null}" th:href="@{/time-entries}">工数管理</a>
       <a th:if="${currentUser != null && currentUser.admin}" th:href="@{/admin/users}">ユーザー管理</a>
@@ -27,6 +28,10 @@
     </div>
     <div class="topbar-user">
       <th:block th:if="${currentUser != null}">
+        <form th:action="@{/search}" method="get" style="margin:0; display:flex; align-items:center; gap:0.25rem;">
+          <input type="search" name="q" maxlength="200" placeholder="横断検索..." aria-label="横断検索"
+                 style="padding:0.2rem 0.5rem; font-size:0.85rem; width:140px; border:1px solid var(--border); border-radius:4px;">
+        </form>
         <a th:href="@{/profile}"
            th:text="${currentUser.displayName} + ' (@' + ${currentUser.username} + ')'"
            title="ユーザー情報変更">User</a>

@@ -31,6 +31,7 @@ public class SearchFilterSessionStore {
   public static final String SCREEN_ISSUE_TEMPLATES = "issue-templates";
   public static final String SCREEN_ADMIN_HOLIDAYS = "admin-holidays";
   public static final String SCREEN_NEWS = "news";
+  public static final String SCREEN_SEARCH = "search";
   public static final String SCREEN_PROJECT_NEWS_PREFIX = "project-news:";
   public static final String SCREEN_ROADMAP_PREFIX = "roadmap:";
 

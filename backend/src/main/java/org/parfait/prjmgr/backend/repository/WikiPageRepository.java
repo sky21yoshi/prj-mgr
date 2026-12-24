@@ -4,12 +4,14 @@ import java.util.List;
 import java.util.Optional;
 import org.parfait.prjmgr.backend.entity.WikiPage;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /** {@link WikiPage} エンティティのデータアクセスを提供するリポジトリ。 */
-public interface WikiPageRepository extends JpaRepository<WikiPage, Long> {
+public interface WikiPageRepository
+    extends JpaRepository<WikiPage, Long>, JpaSpecificationExecutor<WikiPage> {
 
   /** 指定プロジェクト内の全 Wiki ページをタイトル昇順で取得します。 */
   List<WikiPage> findByProjectIdOrderByTitleAsc(Long projectId);

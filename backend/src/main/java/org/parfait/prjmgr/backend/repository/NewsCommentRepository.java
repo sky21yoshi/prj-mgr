@@ -4,11 +4,13 @@ import java.util.Collection;
 import java.util.List;
 import org.parfait.prjmgr.backend.entity.NewsComment;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /** ニュースコメントリポジトリ。 */
-public interface NewsCommentRepository extends JpaRepository<NewsComment, Long> {
+public interface NewsCommentRepository
+    extends JpaRepository<NewsComment, Long>, JpaSpecificationExecutor<NewsComment> {
 
   /** 指定ニュースのコメントを作成日時昇順で取得します。 */
   @Query(

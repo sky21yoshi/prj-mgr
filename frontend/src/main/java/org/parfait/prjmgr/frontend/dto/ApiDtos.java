@@ -1285,4 +1285,34 @@ public final class ApiDtos {
   /** ニュース作成権限確認 DTO。 */
   public record NewsPermissionDto(
       boolean canCreateGlobal, boolean canCreateInProject, List<Long> creatableProjectIds) {}
+
+  /** 横断検索結果項目 DTO。 */
+  public record GlobalSearchItemDto(
+      String type,
+      String typeLabel,
+      Long id,
+      Long parentId,
+      Long projectId,
+      String projectName,
+      String title,
+      String snippet,
+      String authorName,
+      OffsetDateTime occurredAt) {}
+
+  /** 横断検索レスポンス DTO。 */
+  public record GlobalSearchResponseDto(
+      String query,
+      List<String> terms,
+      boolean executed,
+      Long projectId,
+      boolean titleOnly,
+      List<String> selectedTypes,
+      Map<String, Long> facetCounts,
+      long totalCount,
+      long displayedTotalCount,
+      boolean truncated,
+      int page,
+      int size,
+      int totalPages,
+      List<GlobalSearchItemDto> items) {}
 }

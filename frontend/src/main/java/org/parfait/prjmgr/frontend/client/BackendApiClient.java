@@ -15,6 +15,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.CalendarResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ChangePasswordRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ErrorResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.GanttResponseDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.GlobalSearchResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.GroupRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HealthStatusDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HolidayDto;
@@ -2670,6 +2671,58 @@ public class BackendApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .toBodilessEntity());
+  }
+
+  /**
+   * 6 種別（チケット・Wiki・チケットコメント・コミット・ニュース・ニュースコメント）を横断検索します。
+   *
+   * @param token JWT アクセストークン
+   * @param query 検索キーワード
+   * @param types 対象種別一覧（任意）
+   * @param projectId 絞り込み対象プロジェクト ID（任意）
+   * @param titleOnly タイトルのみ検索フラグ
+   * @param page ページ番号（0 始まり）
+   * @param size ページサイズ
+   * @return 横断検索レスポンス DTO
+   */
+  public GlobalSearchResponseDto globalSearch(
+      String token,
+      String query,
+      List<String> types,
+      Long projectId,
+      boolean titleOnly,
+      int page,
+      int size) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri(
+                    uriBuilder -> {
+                      var builder =
+                          uriBuilder
+                              .path("/api/search")
+                              .queryParam("titleOnly", titleOnly)
+                              .queryParam("page", page)
+                              .queryParam("size", size);
+                      if (query != null && !query.isBlank()) {
+                        builder.queryParam("q", query);
+                      }
+                      if (types != null && !types.isEmpty()) {
+                        for (String t : types) {
+                          if (t != null && !t.isBlank()) {
+                            builder.queryParam("types", t);
+                          }
+                        }
+                      }
+                      if (projectId != null) {
+                        builder.queryParam("projectId", projectId);
+                      }
+                      return builder.build();
+                    })
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(GlobalSearchResponseDto.class));
   }
 
   /** 戻り値のある API 呼び出しを実行し、HTTP エラーを {@link BackendApiException} へ変換します。 */

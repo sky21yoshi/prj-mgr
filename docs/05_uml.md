@@ -397,9 +397,9 @@ flowchart TB
 
   subgraph FrontendContainer["frontend コンテナ (Spring Boot + Thymeleaf)"]
     FE_Sec["FrontendSecurityConfig\nSessionAuthHelper"]
-    FE_Views["Thymeleaf Templates\n(index / projects / issues / gantt / calendar / kanban /\nactivities / news / wiki / issue-templates / time-entries / profile / admin)"]
-    FE_Ctrl["Frontend Controllers\n(Home / Auth / Profile / Project / Issue / Gantt / Calendar / Kanban /\nActivity / News / Wiki / Roadmap / IssueTemplate / TimeEntry / Admin* / MarkdownPreview)"]
-    FE_Svc["Frontend Services\n(MarkdownRenderer: commonmark + jsoup)"]
+    FE_Views["Thymeleaf Templates\n(index / projects / issues / gantt / calendar / kanban /\nactivities / news / search / wiki / issue-templates / time-entries / profile / admin)"]
+    FE_Ctrl["Frontend Controllers\n(Home / Auth / Profile / Project / Issue / Gantt / Calendar / Kanban /\nActivity / News / GlobalSearch / Wiki / Roadmap / IssueTemplate / TimeEntry / Admin* / MarkdownPreview)"]
+    FE_Svc["Frontend Services\n(MarkdownRenderer: commonmark + jsoup / SearchHighlightHelper)"]
     FE_Client["BackendApiClient\n(RestClient + LoggingInterceptor)"]
 
     FE_Views <--> FE_Ctrl
@@ -410,8 +410,8 @@ flowchart TB
 
   subgraph BackendContainer["backend コンテナ (Spring Boot REST API)"]
     BE_Sec["SecurityConfig\nJwtAuthenticationFilter\nJwtTokenProvider"]
-    BE_Ctrl["REST Controllers\n(Auth / Health / Master / User / Project / Issue /\nGantt / Calendar / Kanban / Activity / News / Wiki / Roadmap / Holiday / IssueTemplate / TimeEntry)"]
-    BE_Svc["Business Services\n(Auth / Authorization / Master / User / Project / Issue /\nGantt / Calendar / Kanban / Activity / News / Wiki / Roadmap / Holiday / IssueTemplate / TimeEntry)"]
+    BE_Ctrl["REST Controllers\n(Auth / Health / Master / User / Project / Issue /\nGantt / Calendar / Kanban / Activity / News / GlobalSearch / Wiki / Roadmap / Holiday / IssueTemplate / TimeEntry)"]
+    BE_Svc["Business Services\n(Auth / Authorization / Master / User / Project / Issue /\nGantt / Calendar / Kanban / Activity / News / GlobalSearch / Wiki / Roadmap / Holiday / IssueTemplate / TimeEntry)"]
     BE_Repo["JPA Repositories\n(Spring Data JPA)"]
 
     BE_Sec --> BE_Ctrl

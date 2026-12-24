@@ -618,3 +618,11 @@ Authorization: Bearer <accessToken>
 | `DELETE` | `/api/news/{id}/comments/{commentId}` | ニュースコメント削除 | 投稿者本人・管理者・PJ の `ISSUE_DELETE`/`PROJECT_MANAGE` |
 
 - **活動タイムライン拡張 (`GET /api/activities`)**: `types` に `NEWS_CREATED` を追加（プロジェクトニュースは対象 PJ・横断活動へ、システム全体のお知らせは横断活動へ `projectName="システム全体"` として反映）。
+
+---
+
+## 横断検索 API（Bearer JWT 必須）
+
+| メソッド | パス | 概要 | 権限 |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/search` | 6 種別（`ISSUE`, `WIKI`, `COMMENT`, `COMMIT`, `NEWS`, `NEWS_COMMENT`）の横断検索。`q`（最大 200 文字・空白区切り AND・最大 5 語）、`types`、`projectId`、`titleOnly`、`page`、`size`（既定 20・最大 50）を受付。種別別総件数（`facetCounts`）と最新最大 200 件の日時降順統合結果（`truncated` フラグ付）を返却 | 認証ユーザー（非公開 PJ は閲覧権限必須・直接指定時 403） |

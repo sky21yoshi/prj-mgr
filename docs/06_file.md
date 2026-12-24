@@ -132,3 +132,10 @@ id,project,status,assignee,done_ratio
 - **DDL**: `DDL/11_create_news_tables.sql`（`news`・`news_comments` テーブルおよびインデックス定義、`DDL/01_create_tables.sql` へ同期済み）
 - **Backend**: `News.java`, `NewsComment.java`, `NewsRepository.java`, `NewsCommentRepository.java`, `News*.java`（DTO 6 種）, `NewsService.java`, `NewsController.java`, `ActivityService.java`（`NEWS_CREATED` 連携）, `NewsIntegrationTest.java`
 - **Frontend**: `ApiDtos.java`（News 系 DTO）, `BackendApiClient.java`, `SearchFilterSessionStore.java`（`SCREEN_NEWS` / `project-news:{projectId}`）, `NewsController.java`, `HomeController.java`（マイページ連携）, `templates/news/{list,detail,form}.html`, `NewsControllerTest.java`, `HomeControllerTest.java`
+
+---
+
+## 横断検索関連ファイル
+
+- **Backend**: `WikiPageRepository.java`, `IssueJournalRepository.java`, `RepositoryCommitRepository.java`, `NewsCommentRepository.java`（`JpaSpecificationExecutor` 拡張）, `GlobalSearchItemResponse.java`, `GlobalSearchResponse.java`, `GlobalSearchService.java`, `GlobalSearchController.java`, `GlobalSearchIntegrationTest.java`
+- **Frontend**: `ApiDtos.java`（`GlobalSearch*` DTO）, `BackendApiClient.java`, `SearchFilterSessionStore.java`（`SCREEN_SEARCH`）, `SearchHighlightHelper.java`, `GlobalSearchController.java`, `templates/search/index.html`, `templates/fragments/layout.html`（ヘッダークイック検索欄）, `SearchHighlightHelperTest.java`, `GlobalSearchControllerTest.java`

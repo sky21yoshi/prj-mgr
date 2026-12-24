@@ -6,11 +6,13 @@ import java.util.List;
 import org.parfait.prjmgr.backend.entity.IssueJournal;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /** {@link IssueJournal} エンティティ用リポジトリ。 */
-public interface IssueJournalRepository extends JpaRepository<IssueJournal, Long> {
+public interface IssueJournalRepository
+    extends JpaRepository<IssueJournal, Long>, JpaSpecificationExecutor<IssueJournal> {
 
   /** 指定チケット ID の変更履歴・コメントを作成日時昇順で取得します。 */
   List<IssueJournal> findByIssueIdOrderByCreatedAtAsc(Long issueId);

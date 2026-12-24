@@ -8,11 +8,13 @@ import org.parfait.prjmgr.backend.entity.RepositoryCommit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /** {@link RepositoryCommit} エンティティのリポジトリ。 */
-public interface RepositoryCommitRepository extends JpaRepository<RepositoryCommit, Long> {
+public interface RepositoryCommitRepository
+    extends JpaRepository<RepositoryCommit, Long>, JpaSpecificationExecutor<RepositoryCommit> {
 
   /** 連携リポジトリ内で指定 SHA のコミットを検索します。 */
   Optional<RepositoryCommit> findByRepositoryIdAndCommitSha(Long repositoryId, String commitSha);

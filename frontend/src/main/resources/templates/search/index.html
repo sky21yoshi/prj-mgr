@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('横断検索')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+      <div class="page-header">
+        <div>
+          <h1>横断検索</h1>
+          <p class="muted" style="margin:0.25rem 0 0 0;">
+            チケット・Wiki・チケットコメント・コミット・お知らせ・お知らせコメントをキーワードで一括検索します（空白区切りで AND 検索・最大 5 語）。
+          </p>
+        </div>
+      </div>
+
+      <form th:action="@{/search}" method="get"
+            style="display:flex; flex-direction:column; gap:0.75rem; margin-top:0.75rem;">
+        <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end;">
+          <div class="form-group" style="margin-bottom:0; flex:1; min-width:240px;">
+            <label for="search-q">キーワード（200文字以内）</label>
+            <input id="search-q" name="q" type="search" maxlength="200" class="form-control"
+                   placeholder="例: リリース 認証" th:value="${q}">
+          </div>
+          <div class="form-group" style="margin-bottom:0; min-width:200px;">
+            <label for="search-project">プロジェクト</label>
+            <select id="search-project" name="projectId" class="form-control">
+              <option value="">すべての閲覧可能プロジェクト</option>
+              <option th:each="p : ${projects}"
+                      th:value="${p.id}"
+                      th:text="${p.name}"
+                      th:selected="${selectedProjectId != null && selectedProjectId.equals(p.id)}">Project</option>
+            </select>
+          </div>
+          <div style="display:flex; gap:0.4rem;">
+            <button type="submit" class="btn btn-primary btn-sm">検索</button>
+            <a th:href="@{/search(reset=1)}" class="btn btn-sm">クリア</a>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:1rem; flex-wrap:wrap; align-items:center; font-size:0.9rem;">
+          <span style="font-weight:600;">対象種別:</span>
+          <label style="display:flex; align-items:center; gap:0.3rem; cursor:pointer;">
+            <input type="checkbox" name="types" value="ISSUE" th:checked="${selectedTypes.contains('ISSUE')}">
+            チケット
+          </label>
+          <label style="display:flex; align-items:center; gap:0.3rem; cursor:pointer;">
+            <input type="checkbox" name="types" value="WIKI" th:checked="${selectedTypes.contains('WIKI')}">
+            Wiki
+          </label>
+          <label style="display:flex; align-items:center; gap:0.3rem; cursor:pointer;">
+            <input type="checkbox" name="types" value="COMMENT" th:checked="${selectedTypes.contains('COMMENT')}">
+            チケットコメント
+          </label>
+          <label style="display:flex; align-items:center; gap:0.3rem; cursor:pointer;">
+            <input type="checkbox" name="types" value="COMMIT" th:checked="${selectedTypes.contains('COMMIT')}">
+            コミット
+          </label>
+          <label style="display:flex; align-items:center; gap:0.3rem; cursor:pointer;">
+            <input type="checkbox" name="types" value="NEWS" th:checked="${selectedTypes.contains('NEWS')}">
+            お知らせ
+          </label>
+          <label style="display:flex; align-items:center; gap:0.3rem; cursor:pointer;">
+            <input type="checkbox" name="types" value="NEWS_COMMENT" th:checked="${selectedTypes.contains('NEWS_COMMENT')}">
+            お知らせコメント
+          </label>
+          <span style="margin-left:0.5rem; border-left:1px solid var(--border); padding-left:0.75rem;">
+            <label style="display:flex; align-items:center; gap:0.3rem; cursor:pointer;">
+              <input type="checkbox" name="titleOnly" value="true" th:checked="${titleOnly}">
+              タイトルのみ検索
+            </label>
+          </span>
+        </div>
+      </form>
+    </section>
+
+    <!-- 未検索時の案内 -->
+    <section class="card" th:if="${result == null || !result.executed}">
+      <p class="muted">キーワードを入力して検索してください。</p>
+    </section>
+
+    <!-- 検索実行時の結果表示 -->
+    <th:block th:if="${result != null && result.executed}">
+      <!-- 上限超過バナー -->
+      <div class="alert alert-error" th:if="${result.truncated}"
+           style="background-color:#fffbeb; border-color:#fcd34d; color:#92400e;">
+        最新 200 件のみ表示しています。キーワードや種別・プロジェクトで絞り込んでください。
+      </div>
+
+      <section class="card">
+        <div class="page-header" style="margin-bottom:0.6rem;">
+          <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+            <h2>検索結果</h2>
+            <span class="badge" th:text="${result.totalCount} + ' 件'">0 件</span>
+          </div>
+          <!-- 種別別ファセット件数 -->
+          <div style="display:flex; gap:0.4rem; flex-wrap:wrap; font-size:0.85rem;" th:if="${result.facetCounts != null}">
+            <span class="badge" th:text="'チケット: ' + ${result.facetCounts['ISSUE']}">チケット: 0</span>
+            <span class="badge" th:text="'Wiki: ' + ${result.facetCounts['WIKI']}">Wiki: 0</span>
+            <span class="badge" th:text="'チケットコメント: ' + ${result.facetCounts['COMMENT']}">チケットコメント: 0</span>
+            <span class="badge" th:text="'コミット: ' + ${result.facetCounts['COMMIT']}">コミット: 0</span>
+            <span class="badge" th:text="'お知らせ: ' + ${result.facetCounts['NEWS']}">お知らせ: 0</span>
+            <span class="badge" th:text="'お知らせコメント: ' + ${result.facetCounts['NEWS_COMMENT']}">お知らせコメント: 0</span>
+          </div>
+        </div>
+
+        <p class="muted" th:if="${result.items == null || result.items.isEmpty()}">
+          一致する結果はありませんでした。
+        </p>
+
+        <div th:if="${result.items != null && !result.items.isEmpty()}"
+             style="display:flex; flex-direction:column; gap:0.75rem;">
+          <article th:each="item : ${result.items}"
+                   style="border:1px solid var(--border); border-radius:6px; padding:0.85rem 1rem;">
+            <div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap; margin-bottom:0.35rem;">
+              <span class="badge"
+                    th:classappend="${item.type == 'ISSUE'} ? 'badge-act-created' : (${item.type == 'COMMENT'} ? 'badge-act-updated' : (${item.type == 'COMMIT'} ? 'badge-act-commit' : 'badge-act-time'))"
+                    th:text="${item.typeLabel}">チケット</span>
+              <span class="badge" th:text="${item.projectName}">Project</span>
+
+              <a th:if="${item.type == 'ISSUE'}"
+                 th:href="@{/issues/{id}(id=${item.id})}"
+                 th:utext="${highlightedTitles[item.type + ':' + item.id]}"
+                 style="font-size:1.02rem; font-weight:700;">タイトル</a>
+              <a th:if="${item.type == 'WIKI'}"
+                 th:href="@{/projects/{pid}/wiki/{wid}(pid=${item.projectId}, wid=${item.id})}"
+                 th:utext="${highlightedTitles[item.type + ':' + item.id]}"
+                 style="font-size:1.02rem; font-weight:700;">タイトル</a>
+              <a th:if="${item.type == 'COMMENT'}"
+                 th:href="@{/issues/{iid}(iid=${item.parentId})} + '#journal-' + ${item.id}"
+                 th:utext="${highlightedTitles[item.type + ':' + item.id]}"
+                 style="font-size:1.02rem; font-weight:700;">タイトル</a>
+              <a th:if="${item.type == 'COMMIT'}"
+                 th:href="@{/projects/{pid}/repository(pid=${item.projectId})}"
+                 th:utext="${highlightedTitles[item.type + ':' + item.id]}"
+                 style="font-size:1.02rem; font-weight:700;">タイトル</a>
+              <a th:if="${item.type == 'NEWS'}"
+                 th:href="@{/news/{id}(id=${item.id})}"
+                 th:utext="${highlightedTitles[item.type + ':' + item.id]}"
+                 style="font-size:1.02rem; font-weight:700;">タイトル</a>
+              <a th:if="${item.type == 'NEWS_COMMENT'}"
+                 th:href="@{/news/{nid}(nid=${item.parentId})} + '#comment-' + ${item.id}"
+                 th:utext="${highlightedTitles[item.type + ':' + item.id]}"
+                 style="font-size:1.02rem; font-weight:700;">タイトル</a>
+            </div>
+
+            <p th:if="${highlightedSnippets[item.type + ':' + item.id] != null}"
+               th:utext="${highlightedSnippets[item.type + ':' + item.id]}"
+               style="margin:0.25rem 0 0.4rem 0; font-size:0.92rem;"></p>
+
+            <div class="muted" style="font-size:0.84rem; display:flex; gap:0.85rem; flex-wrap:wrap;">
+              <span th:if="${item.authorName != null}" th:text="'担当／投稿者: ' + ${item.authorName}">投稿者</span>
+              <span th:if="${item.occurredAt != null}"
+                    th:text="'日時: ' + ${#temporals.format(item.occurredAt, 'yyyy-MM-dd HH:mm')}">2026-12-24 10:00</span>
+            </div>
+          </article>
+        </div>
+
+        <!-- ページング -->
+        <div th:if="${result.totalPages > 1}"
+             style="display:flex; justify-content:space-between; align-items:center; margin-top:1rem;">
+          <span class="muted"
+                th:text="(${result.page + 1}) + ' / ' + ${result.totalPages} + ' ページ（表示対象 ' + ${result.displayedTotalCount} + ' 件）'">1 / 2 ページ</span>
+          <div style="display:flex; gap:0.5rem;">
+            <a th:if="${result.page > 0}"
+               th:href="@{/search(q=${q}, types=${selectedTypes}, projectId=${selectedProjectId}, titleOnly=${titleOnly}, page=${result.page - 1})}"
+               class="btn btn-sm">« 前へ</a>
+            <a th:if="${result.page + 1 < result.totalPages}"
+               th:href="@{/search(q=${q}, types=${selectedTypes}, projectId=${selectedProjectId}, titleOnly=${titleOnly}, page=${result.page + 1})}"
+               class="btn btn-sm">次へ »</a>
+          </div>
+        </div>
+      </section>
+    </th:block>
+  </main>
+</body>
+</html>
