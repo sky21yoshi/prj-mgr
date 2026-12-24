@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('差分比較 - ' + ${page.title})}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+      <div class="page-header">
+        <div>
+          <span class="muted">
+            <a th:href="@{/projects/{id}/wiki(id=${page.projectId})}">Wiki</a> /
+            <a th:href="@{/projects/{pid}/wiki/{wid}(pid=${page.projectId}, wid=${page.id})}"
+               th:text="${page.title}">ページタイトル</a> /
+          </span>
+          <h1 th:text="'差分比較: v' + ${diff.fromVersion} + ' → v' + ${diff.toVersion}">差分比較</h1>
+        </div>
+        <div style="display:flex; gap:0.5rem;">
+          <a th:href="@{/projects/{pid}/wiki/{wid}/revisions(pid=${page.projectId}, wid=${page.id})}"
+             class="btn">版履歴へ戻る</a>
+          <a th:href="@{/projects/{pid}/wiki/{wid}(pid=${page.projectId}, wid=${page.id})}"
+             class="btn">最新版へ</a>
+        </div>
+      </div>
+
+      <p th:if="${diff.fromTitle != diff.toTitle}" class="muted" style="margin-top:0.5rem;">
+        タイトル変更:
+        <span style="text-decoration:line-through; color:#b91c1c;" th:text="${diff.fromTitle}">旧タイトル</span>
+        →
+        <strong style="color:#15803d;" th:text="${diff.toTitle}">新タイトル</strong>
+      </p>
+    </section>
+
+    <section class="card">
+      <p class="muted" th:if="${diff.lines == null || diff.lines.isEmpty()}">比較する本文はどちらも空です。</p>
+      <div th:if="${diff.lines != null && !diff.lines.isEmpty()}" style="overflow-x:auto;">
+        <table style="font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:0.875rem; border-collapse:collapse; width:100%;">
+          <thead>
+            <tr>
+              <th style="width:3.5rem; text-align:right;">旧行</th>
+              <th style="width:3.5rem; text-align:right;">新行</th>
+              <th style="width:2rem; text-align:center;">種別</th>
+              <th>内容</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="line : ${diff.lines}"
+                th:style="${line.type == 'ADDED'} ? 'background-color:#dcfce7; color:#14532d;' : (${line.type == 'REMOVED'} ? 'background-color:#fee2e2; color:#7f1d1d;' : '')">
+              <td style="text-align:right; color:#6b7280;"
+                  th:text="${line.oldLineNumber != null} ? ${line.oldLineNumber} : ''"></td>
+              <td style="text-align:right; color:#6b7280;"
+                  th:text="${line.newLineNumber != null} ? ${line.newLineNumber} : ''"></td>
+              <td style="text-align:center; font-weight:700;"
+                  th:text="${line.type == 'ADDED'} ? '+' : (${line.type == 'REMOVED'} ? '-' : ' ')"></td>
+              <td style="white-space:pre-wrap; word-break:break-word;" th:text="${line.text}"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

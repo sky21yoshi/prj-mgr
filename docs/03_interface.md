@@ -442,7 +442,6 @@ Authorization: Bearer <accessToken>
 - **レスポンス (`200 OK`, `application/json`)**: `{ "html": "<h2>見出し</h2>\\n<ul>\\n<li><strong>強調</strong></li>\\n</ul>" }`（空・空白入力時は `""`）
 - **変換・サニタイズ規則**: GFM 拡張（見出し・強調・取り消し線・リスト・タスクリスト閲覧専用・コード・引用・表・水平線・リンク・単一改行保持）、安全な一部 HTML タグ（`<br>`, `<details>`, `<summary>`）のみ許可リストで有効化、XSS・イベント属性・危険スキーム除去、同一サイト相対パス画像のみ許可（外部画像除去）、安全リンクすべてに `target="_blank" rel="noopener noreferrer"` を付与。
 
-
 ---
 
 ### 3.10 GitHub リポジトリ連携・Webhook
@@ -487,7 +486,6 @@ Authorization: Bearer <accessToken>
 - **認証 / 認可**: Bearer JWT 必須。現在閲覧権限を持たない非公開プロジェクトのチケットはすべての集計・一覧から完全に除外されます。
 - **レスポンス (`200 OK`, `application/json`)**: `today`（JST 当日）、`dueSoonDays`（`7`）、`sectionLimit`（`10`）、`assignedTotalCount`、`overdueTotalCount`、`dueSoonTotalCount`、`watchedTotalCount`、`assignedIssues`、`dueIssues`、`watchedIssues`（各要素に `dueStatus`［`OVERDUE` / `DUE_TODAY` / `DUE_SOON` / `NORMAL` / `NONE`］・`daysRemaining` を含む）。
 
-
 ---
 
 ## 16. ロードマップ集約 API
@@ -509,7 +507,6 @@ Authorization: Bearer <accessToken>
   - 工数超過判定（`overBudget`）：予定工数合計 > 0 かつ実績工数合計 > 予定工数合計
 - **レスポンス (`200 OK`, `application/json`)**: `projectId`、`projectIdentifier`、`projectName`、`today`（JST 当日）、`includeClosed`、`trackerId`、`versions`（`RoadmapVersionItem` 一覧）、`unassignedOpenCount`、`unassignedOpenIssues`（上位 10 件）。
 
-
 ---
 
 ## 17. グループ管理 API 拡張（`/api/groups/**`）
@@ -522,7 +519,6 @@ Authorization: Bearer <accessToken>
 | `DELETE` | `/api/groups/{groupId}` | 管理者必須 | 既存チケットの担当グループ参照を自動解除（`null` 化）し、メンバー紐付けとともにグループを削除（`204 No Content`） |
 | `POST` | `/api/groups/{groupId}/members/{userId}` | 管理者必須 | グループへ有効ユーザーを追加（無効ユーザー `400`、重複所属 `409`、不在 `404`、`204 No Content`） |
 | `DELETE` | `/api/groups/{groupId}/members/{userId}` | 管理者必須 | グループから指定ユーザーを除外（不在時 `404`、`204 No Content`） |
-
 
 ---
 
@@ -538,11 +534,10 @@ Authorization: Bearer <accessToken>
   - `projectId` 未指定時：公開プロジェクトおよびメンバー所属プロジェクト（システム管理者は全プロジェクト）のみ対象とし、閲覧権限のない非公開プロジェクトを厳格に除外。
 - **クエリパラメータ**:
   - `projectId`（任意）: 指定プロジェクトのみに絞り込み
-  - `types`（任意・複数指定可）: `ISSUE_CREATED` / `ISSUE_UPDATED` / `TIME_ENTRY` / `COMMIT`（未指定・空時は全 4 種別）
+  - `types`（任意・複数指定可）: `ISSUE_CREATED` / `ISSUE_UPDATED` / `TIME_ENTRY` / `COMMIT` / `WIKI_UPDATED`（未指定・空時は全 5 種別）
   - `from` / `to`（任意、`yyyy-MM-dd`）: 集計期間（JST、既定は JST 当日を終了日とする直近 30 日間、逆転時は自動補正）
   - `limit`（任意）: 最大取得件数（既定 `100`、範囲 `1`〜`200`）
 - **レスポンス (`200 OK`, `application/json`)**: `today`、`fromDate`、`toDate`、`projectId`、`selectedTypes`、`limit`、`truncated`、`items`（`ActivityItem` 一覧：発生日時降順安定ソート済み）。
-
 
 ---
 
@@ -554,6 +549,24 @@ Authorization: Bearer <accessToken>
 | `POST` | `/api/issues/{issueId}/attachments` | `ISSUE_EDIT` | `multipart/form-data`（`file`, `description`）で添付登録（最大 10MB・20 件・許可拡張子限定・無害化・`issue_journals` 自動記録、`201 Created`） |
 | `GET` | `/api/issues/{issueId}/attachments/{attachmentId}/download` | プロジェクト閲覧権限 | 原本バイナリ返却（`inline=true` かつ画像時のみ `inline`、それ以外は `attachment`、RFC 5987 UTF-8 ファイル名、`X-Content-Type-Options: nosniff`） |
 | `DELETE` | `/api/issues/{issueId}/attachments/{attachmentId}` | `ISSUE_EDIT` | 添付ファイル削除（`issue_journals` 自動記録、`204 No Content`） |
+
+---
+
+## 20. プロジェクト Wiki API（`/api/projects/{projectId}/wiki/**`）
+
+| HTTP | エンドポイント | 権限 | 概要 |
+| :---: | :--- | :---: | :--- |
+| `GET` | `/api/projects/{projectId}/wiki/permissions` | プロジェクト閲覧 | 実行ユーザーの Wiki 操作権限（`canEdit`, `canDelete`）を取得 |
+| `GET` | `/api/projects/{projectId}/wiki` | プロジェクト閲覧 | 階層ツリー順のページ一覧取得（`?q=` タイトル／本文検索対応） |
+| `POST` | `/api/projects/{projectId}/wiki` | `ISSUE_EDIT` | 新規 Wiki ページ作成・第 1 版記録（`201 Created`） |
+| `GET` | `/api/projects/{projectId}/wiki/{pageId}` | プロジェクト閲覧 | ページ詳細・パンくず・子ページ・`canEdit`/`canDelete` 取得 |
+| `PUT` | `/api/projects/{projectId}/wiki/{pageId}` | `ISSUE_EDIT` | ページ更新（`expectedVersion` 楽観ロック、変更なし時 `unchanged=true`） |
+| `DELETE` | `/api/projects/{projectId}/wiki/{pageId}` | `ISSUE_DELETE` / `PROJECT_MANAGE` | ページ削除（子ページの親設定を解除しルート階層へ移行、`204 No Content`） |
+| `GET` | `/api/projects/{projectId}/wiki/{pageId}/revisions` | プロジェクト閲覧 | 版履歴一覧取得（版番号降順） |
+| `GET` | `/api/projects/{projectId}/wiki/{pageId}/revisions/{version}` | プロジェクト閲覧 | 指定過去版の詳細取得 |
+| `GET` | `/api/projects/{projectId}/wiki/{pageId}/diff` | プロジェクト閲覧 | 2 版間の LCS 行単位差分取得（`?fromVersion=&toVersion=`） |
+| `POST` | `/api/projects/{projectId}/wiki/{pageId}/revisions/{version}/restore` | `ISSUE_EDIT` | 指定過去版の内容で新版を作成して復元 |
+| `GET` | `/api/projects/{projectId}/wiki/{pageId}/export` | プロジェクト閲覧 | 単一ページ `.md` ファイルダウンロード（`text/markdown; charset=UTF-8`） |
 
 ---
 

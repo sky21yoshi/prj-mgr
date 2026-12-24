@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head((${isEdit} ? 'Wiki 編集' : 'Wiki 新規作成') + ' - ' + ${project.name})}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+      <div class="page-header">
+        <div>
+          <span class="muted">
+            <a th:href="@{/projects/{id}(id=${project.id})}" th:text="${project.name}">Project</a> /
+            <a th:href="@{/projects/{id}/wiki(id=${project.id})}">Wiki</a> /
+          </span>
+          <h1 th:text="${isEdit} ? 'Wiki ページを編集' : '新規 Wiki ページ作成'">Wiki フォーム</h1>
+        </div>
+      </div>
+
+      <form th:action="${isEdit} ? @{/projects/{pid}/wiki/{wid}/edit(pid=${project.id}, wid=${pageId})} : @{/projects/{pid}/wiki(pid=${project.id})}"
+            method="post">
+        <input type="hidden" name="expectedVersion" th:if="${isEdit}" th:value="${expectedVersion}">
+
+        <div class="form-group">
+          <label for="w-title">タイトル *</label>
+          <input id="w-title" name="title" type="text" class="form-control"
+                 maxlength="200" required th:value="${title}">
+        </div>
+
+        <div class="form-group">
+          <label for="w-parent">親ページ（任意）</label>
+          <select id="w-parent" name="parentId" class="form-control">
+            <option value="">（なし / ルート階層）</option>
+            <option th:each="cand : ${parentCandidates}"
+                    th:value="${cand.id}"
+                    th:selected="${parentId != null && parentId.equals(cand.id)}"
+                    th:text="${'-'.repeat(cand.depth) + (cand.depth > 0 ? ' ' : '') + cand.title}">親候補</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="w-content">本文（マークダウン記法・<code>[[ページタイトル]]</code> リンク対応）</label>
+          <div class="md-editor" data-markdown-editor>
+            <div class="md-tabs" role="tablist">
+              <button type="button" class="md-tab is-active" data-md-tab="write" role="tab" aria-selected="true">編集</button>
+              <button type="button" class="md-tab" data-md-tab="preview" role="tab" aria-selected="false">プレビュー</button>
+            </div>
+            <textarea id="w-content" name="content" class="form-control" data-md-input
+                      rows="14" placeholder="マークダウン記法で記述できます（空のまま下書き作成も可）"
+                      th:text="${content}"></textarea>
+            <div class="md-preview-pane markdown-body" data-md-preview hidden></div>
+          </div>
+        </div>
+
+        <div class="form-group" th:if="${isEdit}">
+          <label for="w-comment">変更コメント（任意）</label>
+          <input id="w-comment" name="changeComment" type="text" class="form-control"
+                 maxlength="255" placeholder="例: 議事録の決定事項を追記">
+        </div>
+
+        <div style="display:flex; gap:0.5rem;">
+          <button type="submit" class="btn btn-primary" th:text="${isEdit} ? '更新する' : '作成する'">保存</button>
+          <a th:href="${isEdit} ? @{/projects/{pid}/wiki/{wid}(pid=${project.id}, wid=${pageId})} : @{/projects/{pid}/wiki(pid=${project.id})}"
+             class="btn">キャンセル</a>
+        </div>
+      </form>
+    </section>
+  </main>
+  <script th:src="@{/js/markdown-preview.js}"></script>
+</body>
+</html>

@@ -406,3 +406,38 @@ erDiagram
 
 - インデックス: `idx_issue_attachments_issue_id (issue_id, created_at, id)`
 - 既存 DB マイグレーション: `DDL/08_create_issue_attachments.sql`
+
+---
+
+### 3.8 Wiki（ドキュメント・議事録管理：`DDL/10_create_wiki_tables.sql`）
+
+#### `wiki_pages`（プロジェクト Wiki ページ）
+
+| カラム名 | データ型 | NULL | デフォルト | 制約・キー | 説明 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| `id` | `BIGINT` | NO | IDENTITY | PK (`GENERATED ALWAYS`) | Wiki ページ ID |
+| `project_id` | `BIGINT` | NO | - | FK → `projects(id)` (`ON DELETE CASCADE`) | 所属プロジェクト ID |
+| `parent_id` | `BIGINT` | YES | `NULL` | FK → `wiki_pages(id)` (`ON DELETE SET NULL`) | 親ページ ID |
+| `title` | `VARCHAR(200)` | NO | - | `UNIQUE (project_id, title)` | ページタイトル（プロジェクト内一意） |
+| `content` | `TEXT` | NO | `''` | - | マークダウン本文（空許可） |
+| `version` | `INTEGER` | NO | `1` | `CHECK (version >= 1)` | 現在版番号（楽観ロック兼用） |
+| `author_id` | `BIGINT` | NO | - | FK → `users(id)` | 作成者ユーザー ID |
+| `updated_by_id` | `BIGINT` | NO | - | FK → `users(id)` | 最終更新者ユーザー ID |
+| `created_at` / `updated_at` | `TIMESTAMPTZ` | NO | `CURRENT_TIMESTAMP` | - | 作成・最終更新日時 |
+
+- インデックス: `idx_wiki_pages_project_id (project_id)`, `idx_wiki_pages_parent_id (parent_id)`
+
+#### `wiki_page_revisions`（プロジェクト Wiki ページ版履歴）
+
+| カラム名 | データ型 | NULL | デフォルト | 制約・キー | 説明 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| `id` | `BIGINT` | NO | IDENTITY | PK (`GENERATED ALWAYS`) | リビジョン ID |
+| `wiki_page_id` | `BIGINT` | NO | - | FK → `wiki_pages(id)` (`ON DELETE CASCADE`) | 対象 Wiki ページ ID |
+| `version` | `INTEGER` | NO | - | `UNIQUE (wiki_page_id, version)` | 版番号（1 始まり連番） |
+| `title` | `VARCHAR(200)` | NO | - | - | 当該版タイトル |
+| `content` | `TEXT` | NO | `''` | - | 当該版本文 |
+| `change_comment` | `VARCHAR(255)` | YES | `NULL` | - | 変更コメント（任意） |
+| `author_id` | `BIGINT` | NO | - | FK → `users(id)` | 更新者ユーザー ID |
+| `created_at` | `TIMESTAMPTZ` | NO | `CURRENT_TIMESTAMP` | - | 記録日時 |
+
+- インデックス: `idx_wiki_page_revisions_page_id (wiki_page_id)`, `idx_wiki_page_revisions_created_at (created_at)`

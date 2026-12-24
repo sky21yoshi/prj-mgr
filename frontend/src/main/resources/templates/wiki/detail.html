@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${page.title} + ' - Wiki')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+      <nav class="muted" style="font-size:0.9rem; margin-bottom:0.5rem;">
+        <a th:href="@{/projects/{id}(id=${page.projectId})}" th:text="${page.projectName}">Project</a>
+        <span> / </span>
+        <a th:href="@{/projects/{id}/wiki(id=${page.projectId})}">Wiki</a>
+        <th:block th:each="b : ${page.breadcrumbs}">
+          <span> / </span>
+          <a th:href="@{/projects/{pid}/wiki/{wid}(pid=${page.projectId}, wid=${b.id})}"
+             th:text="${b.title}">親ページ</a>
+        </th:block>
+        <span> / </span>
+        <span th:text="${page.title}">現在ページ</span>
+      </nav>
+
+      <div class="page-header">
+        <div>
+          <h1 th:text="${page.title}">Wiki ページタイトル</h1>
+          <div class="muted" style="font-size:0.9rem;">
+            <span class="badge" th:text="'v' + ${page.version}">v1</span>
+            <span th:text="' 作成者: ' + ${page.authorName}">作成者</span>
+            <span th:text="' / 最終更新: ' + ${page.updatedByName} + ' (' + ${page.updatedAt} + ')'">更新情報</span>
+          </div>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <a th:if="${page.canEdit}"
+             th:href="@{/projects/{pid}/wiki/{wid}/edit(pid=${page.projectId}, wid=${page.id})}"
+             class="btn btn-primary">編集</a>
+          <a th:href="@{/projects/{pid}/wiki/{wid}/revisions(pid=${page.projectId}, wid=${page.id})}"
+             class="btn">版履歴</a>
+          <a th:href="@{/projects/{pid}/wiki/{wid}/export(pid=${page.projectId}, wid=${page.id})}"
+             class="btn">Markdown出力</a>
+          <a th:href="@{/projects/{id}/wiki(id=${page.projectId})}" class="btn">一覧へ</a>
+          <form th:if="${page.canDelete}"
+                th:action="@{/projects/{pid}/wiki/{wid}/delete(pid=${page.projectId}, wid=${page.id})}"
+                method="post" style="margin:0;">
+            <button type="submit" class="btn btn-danger"
+                    onclick="return confirm('この Wiki ページと版履歴を削除しますか？子ページはルート階層へ移行します。')">削除</button>
+          </form>
+        </div>
+      </div>
+
+      <hr style="margin:1rem 0; border:none; border-top:1px solid var(--border);">
+
+      <div class="markdown-body"
+           th:if="${renderedContent != null && !renderedContent.isEmpty()}"
+           th:utext="${renderedContent}"></div>
+      <p class="muted" th:if="${renderedContent == null || renderedContent.isEmpty()}">
+        本文はまだ記述されていません。
+      </p>
+    </section>
+
+    <section class="card" th:if="${(page.children != null && !page.children.isEmpty()) || page.canEdit}">
+      <div class="page-header" style="margin-bottom:0.5rem;">
+        <h2>子ページ</h2>
+        <a th:if="${page.canEdit}"
+           th:href="@{/projects/{pid}/wiki/new(pid=${page.projectId}, parentId=${page.id})}"
+           class="btn btn-sm">子ページを作成</a>
+      </div>
+      <p class="muted" th:if="${page.children == null || page.children.isEmpty()}">子ページはありません。</p>
+      <ul th:if="${page.children != null && !page.children.isEmpty()}">
+        <li th:each="c : ${page.children}">
+          <a th:href="@{/projects/{pid}/wiki/{wid}(pid=${page.projectId}, wid=${c.id})}"
+             th:text="${c.title}">子ページタイトル</a>
+        </li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

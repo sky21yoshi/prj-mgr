@@ -60,6 +60,12 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.UserGroupDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserProfileResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiDiffDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiPageDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiPageListItemDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiPageRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiPermissionsDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiRevisionDto;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.ByteArrayResource;
@@ -2119,6 +2125,245 @@ public class BackendApiClient {
                 .body(new KanbanMoveRequest(statusId))
                 .retrieve()
                 .body(KanbanMoveResponseDto.class));
+  }
+
+  /**
+   * 指定プロジェクトにおける実行ユーザーの Wiki 操作権限を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @return Wiki 操作権限
+   */
+  public WikiPermissionsDto getWikiPermissions(String token, Long projectId) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri("/api/projects/{projectId}/wiki/permissions", projectId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(WikiPermissionsDto.class));
+  }
+
+  /**
+   * プロジェクトの Wiki ページ一覧（階層ツリー順）を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param q キーワード検索文字列（任意）
+   * @return Wiki ページ一覧
+   */
+  public List<WikiPageListItemDto> listWikiPages(String token, Long projectId, String q) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri(
+                    uriBuilder -> {
+                      var builder = uriBuilder.path("/api/projects/{projectId}/wiki");
+                      if (q != null && !q.isBlank()) {
+                        builder.queryParam("q", q);
+                      }
+                      return builder.build(projectId);
+                    })
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(new ParameterizedTypeReference<List<WikiPageListItemDto>>() {}));
+  }
+
+  /**
+   * Wiki ページ詳細を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param pageId Wiki ページ ID
+   * @return Wiki ページ詳細
+   */
+  public WikiPageDto getWikiPage(String token, Long projectId, Long pageId) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri("/api/projects/{projectId}/wiki/{pageId}", projectId, pageId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(WikiPageDto.class));
+  }
+
+  /**
+   * 新しい Wiki ページを作成します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param request 作成リクエスト
+   * @return 作成された Wiki ページ詳細
+   */
+  public WikiPageDto createWikiPage(String token, Long projectId, WikiPageRequest request) {
+    return execute(
+        () ->
+            restClient
+                .post()
+                .uri("/api/projects/{projectId}/wiki", projectId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(WikiPageDto.class));
+  }
+
+  /**
+   * 既存の Wiki ページを更新します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param pageId Wiki ページ ID
+   * @param request 更新リクエスト
+   * @return 更新後の Wiki ページ詳細
+   */
+  public WikiPageDto updateWikiPage(
+      String token, Long projectId, Long pageId, WikiPageRequest request) {
+    return execute(
+        () ->
+            restClient
+                .put()
+                .uri("/api/projects/{projectId}/wiki/{pageId}", projectId, pageId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(WikiPageDto.class));
+  }
+
+  /**
+   * Wiki ページを削除します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param pageId Wiki ページ ID
+   */
+  public void deleteWikiPage(String token, Long projectId, Long pageId) {
+    executeVoid(
+        () ->
+            restClient
+                .delete()
+                .uri("/api/projects/{projectId}/wiki/{pageId}", projectId, pageId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .toBodilessEntity());
+  }
+
+  /**
+   * Wiki ページの版履歴一覧を版番号降順で取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param pageId Wiki ページ ID
+   * @return 版履歴一覧
+   */
+  public List<WikiRevisionDto> listWikiRevisions(String token, Long projectId, Long pageId) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri("/api/projects/{projectId}/wiki/{pageId}/revisions", projectId, pageId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(new ParameterizedTypeReference<List<WikiRevisionDto>>() {}));
+  }
+
+  /**
+   * Wiki ページの指定過去版を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param pageId Wiki ページ ID
+   * @param version 版番号
+   * @return 版履歴詳細
+   */
+  public WikiRevisionDto getWikiRevision(String token, Long projectId, Long pageId, int version) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri(
+                    "/api/projects/{projectId}/wiki/{pageId}/revisions/{version}",
+                    projectId,
+                    pageId,
+                    version)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(WikiRevisionDto.class));
+  }
+
+  /**
+   * Wiki ページの 2 版間差分を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param pageId Wiki ページ ID
+   * @param fromVersion 比較元版番号
+   * @param toVersion 比較先版番号
+   * @return 差分レスポンス
+   */
+  public WikiDiffDto diffWikiRevisions(
+      String token, Long projectId, Long pageId, int fromVersion, int toVersion) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri(
+                    uriBuilder ->
+                        uriBuilder
+                            .path("/api/projects/{projectId}/wiki/{pageId}/diff")
+                            .queryParam("fromVersion", fromVersion)
+                            .queryParam("toVersion", toVersion)
+                            .build(projectId, pageId))
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(WikiDiffDto.class));
+  }
+
+  /**
+   * Wiki ページを指定過去版の内容へ復元します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param pageId Wiki ページ ID
+   * @param version 復元元の版番号
+   * @return 復元後の Wiki ページ詳細
+   */
+  public WikiPageDto restoreWikiRevision(String token, Long projectId, Long pageId, int version) {
+    return execute(
+        () ->
+            restClient
+                .post()
+                .uri(
+                    "/api/projects/{projectId}/wiki/{pageId}/revisions/{version}/restore",
+                    projectId,
+                    pageId,
+                    version)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(WikiPageDto.class));
+  }
+
+  /**
+   * Wiki ページをマークダウン形式でダウンロードします。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param pageId Wiki ページ ID
+   * @return UTF-8 エンコード済みマークダウンバイト配列
+   */
+  public byte[] exportWikiPage(String token, Long projectId, Long pageId) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri("/api/projects/{projectId}/wiki/{pageId}/export", projectId, pageId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(byte[].class));
   }
 
   /** 戻り値のある API 呼び出しを実行し、HTTP エラーを {@link BackendApiException} へ変換します。 */

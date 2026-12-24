@@ -344,3 +344,43 @@ CREATE TABLE issue_attachments (
 
 COMMENT ON TABLE issue_attachments IS 'チケット添付ファイル';
 CREATE INDEX idx_issue_attachments_issue_id ON issue_attachments (issue_id, created_at, id);
+
+-- -----------------------------------------------------------------------------
+-- 8. Wiki（ドキュメント・議事録管理）
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE wiki_pages (
+  id            BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  project_id    BIGINT       NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+  parent_id     BIGINT       REFERENCES wiki_pages (id) ON DELETE SET NULL,
+  title         VARCHAR(200) NOT NULL,
+  content       TEXT         NOT NULL DEFAULT '',
+  version       INTEGER      NOT NULL DEFAULT 1 CHECK (version >= 1),
+  author_id     BIGINT       NOT NULL REFERENCES users (id),
+  updated_by_id BIGINT       NOT NULL REFERENCES users (id),
+  created_at    TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (project_id, title)
+);
+
+COMMENT ON TABLE wiki_pages IS 'プロジェクト Wiki ページ';
+
+CREATE INDEX idx_wiki_pages_project_id ON wiki_pages (project_id);
+CREATE INDEX idx_wiki_pages_parent_id ON wiki_pages (parent_id);
+
+CREATE TABLE wiki_page_revisions (
+  id             BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  wiki_page_id   BIGINT       NOT NULL REFERENCES wiki_pages (id) ON DELETE CASCADE,
+  version        INTEGER      NOT NULL CHECK (version >= 1),
+  title          VARCHAR(200) NOT NULL,
+  content        TEXT         NOT NULL DEFAULT '',
+  change_comment VARCHAR(255),
+  author_id      BIGINT       NOT NULL REFERENCES users (id),
+  created_at     TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (wiki_page_id, version)
+);
+
+COMMENT ON TABLE wiki_page_revisions IS 'プロジェクト Wiki ページ版履歴';
+
+CREATE INDEX idx_wiki_page_revisions_page_id ON wiki_page_revisions (wiki_page_id);
+CREATE INDEX idx_wiki_page_revisions_created_at ON wiki_page_revisions (created_at);

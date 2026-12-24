@@ -1089,4 +1089,73 @@ public final class ApiDtos {
       boolean overdue,
       boolean changed,
       boolean parentRefreshRequired) {}
+
+  /** Wiki パンくず・子ページ参照 DTO。 */
+  public record WikiBreadcrumbDto(Long id, String title) {}
+
+  /** Wiki 操作権限 DTO。 */
+  public record WikiPermissionsDto(boolean canEdit, boolean canDelete) {}
+
+  /** Wiki ページ一覧項目 DTO。 */
+  public record WikiPageListItemDto(
+      Long id,
+      Long projectId,
+      Long parentId,
+      String title,
+      int version,
+      Long updatedById,
+      String updatedByName,
+      OffsetDateTime updatedAt,
+      int depth) {}
+
+  /** Wiki ページ詳細 DTO。 */
+  public record WikiPageDto(
+      Long id,
+      Long projectId,
+      String projectName,
+      Long parentId,
+      String parentTitle,
+      String title,
+      String content,
+      int version,
+      Long authorId,
+      String authorName,
+      Long updatedById,
+      String updatedByName,
+      OffsetDateTime createdAt,
+      OffsetDateTime updatedAt,
+      List<WikiBreadcrumbDto> breadcrumbs,
+      List<WikiBreadcrumbDto> children,
+      boolean canEdit,
+      boolean canDelete,
+      boolean unchanged) {}
+
+  /** Wiki ページ作成・更新リクエスト DTO。 */
+  public record WikiPageRequest(
+      String title, String content, Long parentId, String changeComment, Integer expectedVersion) {}
+
+  /** Wiki ページ版履歴 DTO。 */
+  public record WikiRevisionDto(
+      Long id,
+      Long wikiPageId,
+      int version,
+      String title,
+      String content,
+      String changeComment,
+      Long authorId,
+      String authorName,
+      OffsetDateTime createdAt) {}
+
+  /** Wiki 差分 1 行 DTO。 */
+  public record WikiDiffLineDto(
+      String type, Integer oldLineNumber, Integer newLineNumber, String text) {}
+
+  /** Wiki 2 版間差分レスポンス DTO。 */
+  public record WikiDiffDto(
+      Long wikiPageId,
+      int fromVersion,
+      int toVersion,
+      String fromTitle,
+      String toTitle,
+      List<WikiDiffLineDto> lines) {}
 }

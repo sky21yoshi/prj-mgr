@@ -18,12 +18,15 @@ import org.parfait.prjmgr.backend.entity.IssueJournal;
 import org.parfait.prjmgr.backend.entity.Project;
 import org.parfait.prjmgr.backend.entity.RepositoryCommit;
 import org.parfait.prjmgr.backend.entity.TimeEntry;
+import org.parfait.prjmgr.backend.entity.WikiPage;
+import org.parfait.prjmgr.backend.entity.WikiPageRevision;
 import org.parfait.prjmgr.backend.exception.ResourceNotFoundException;
 import org.parfait.prjmgr.backend.repository.IssueJournalRepository;
 import org.parfait.prjmgr.backend.repository.IssueRepository;
 import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.RepositoryCommitRepository;
 import org.parfait.prjmgr.backend.repository.TimeEntryRepository;
+import org.parfait.prjmgr.backend.repository.WikiPageRevisionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -46,9 +49,13 @@ public class ActivityService {
   /** リポジトリコミットイベント種別。 */
   public static final String TYPE_COMMIT = "COMMIT";
 
+  /** Wiki ページ更新イベント種別。 */
+  public static final String TYPE_WIKI_UPDATED = "WIKI_UPDATED";
+
   /** 全イベント種別の一覧（固定順）。 */
   public static final List<String> ALL_TYPES =
-      List.of(TYPE_ISSUE_CREATED, TYPE_ISSUE_UPDATED, TYPE_TIME_ENTRY, TYPE_COMMIT);
+      List.of(
+          TYPE_ISSUE_CREATED, TYPE_ISSUE_UPDATED, TYPE_TIME_ENTRY, TYPE_COMMIT, TYPE_WIKI_UPDATED);
 
   /** 既定の集計日数（JST 当日含む 30 日間）。 */
   public static final int DEFAULT_RANGE_DAYS = 30;
@@ -69,7 +76,8 @@ public class ActivityService {
           TYPE_ISSUE_CREATED, 0,
           TYPE_ISSUE_UPDATED, 1,
           TYPE_TIME_ENTRY, 2,
-          TYPE_COMMIT, 3);
+          TYPE_COMMIT, 3,
+          TYPE_WIKI_UPDATED, 4);
 
   private static final Comparator<ActivityItem> ACTIVITY_COMPARATOR =
       Comparator.comparing(ActivityItem::occurredAt, Comparator.reverseOrder())
@@ -81,6 +89,7 @@ public class ActivityService {
   private final IssueJournalRepository issueJournalRepository;
   private final TimeEntryRepository timeEntryRepository;
   private final RepositoryCommitRepository repositoryCommitRepository;
+  private final WikiPageRevisionRepository wikiPageRevisionRepository;
   private final AuthorizationService authorizationService;
   private final Clock clock;
 
@@ -92,6 +101,7 @@ public class ActivityService {
    * @param issueJournalRepository 変更履歴リポジトリ
    * @param timeEntryRepository 工数リポジトリ
    * @param repositoryCommitRepository コミットリポジトリ
+   * @param wikiPageRevisionRepository Wiki 版履歴リポジトリ
    * @param authorizationService 認可サービス
    */
   @Autowired
@@ -101,6 +111,7 @@ public class ActivityService {
       IssueJournalRepository issueJournalRepository,
       TimeEntryRepository timeEntryRepository,
       RepositoryCommitRepository repositoryCommitRepository,
+      WikiPageRevisionRepository wikiPageRevisionRepository,
       AuthorizationService authorizationService) {
     this(
         projectRepository,
@@ -108,12 +119,13 @@ public class ActivityService {
         issueJournalRepository,
         timeEntryRepository,
         repositoryCommitRepository,
+        wikiPageRevisionRepository,
         authorizationService,
         Clock.system(JST_ZONE));
   }
 
   /**
-   * テスト用に任意 {@link Clock} を注入可能なコンストラクタ。
+   * テスト用に任意 {@link Clock} を注入可能な後方互換コンストラクタ（Wiki リポジトリ未指定）。
    *
    * @param projectRepository プロジェクトリポジトリ
    * @param issueRepository チケットリポジトリ
@@ -131,11 +143,44 @@ public class ActivityService {
       RepositoryCommitRepository repositoryCommitRepository,
       AuthorizationService authorizationService,
       Clock clock) {
+    this(
+        projectRepository,
+        issueRepository,
+        issueJournalRepository,
+        timeEntryRepository,
+        repositoryCommitRepository,
+        null,
+        authorizationService,
+        clock);
+  }
+
+  /**
+   * 全依存と任意 {@link Clock} を受け取る内部・テスト用コンストラクタ。
+   *
+   * @param projectRepository プロジェクトリポジトリ
+   * @param issueRepository チケットリポジトリ
+   * @param issueJournalRepository 変更履歴リポジトリ
+   * @param timeEntryRepository 工数リポジトリ
+   * @param repositoryCommitRepository コミットリポジトリ
+   * @param wikiPageRevisionRepository Wiki 版履歴リポジトリ（任意）
+   * @param authorizationService 認可サービス
+   * @param clock 基準日算出用クロック
+   */
+  public ActivityService(
+      ProjectRepository projectRepository,
+      IssueRepository issueRepository,
+      IssueJournalRepository issueJournalRepository,
+      TimeEntryRepository timeEntryRepository,
+      RepositoryCommitRepository repositoryCommitRepository,
+      WikiPageRevisionRepository wikiPageRevisionRepository,
+      AuthorizationService authorizationService,
+      Clock clock) {
     this.projectRepository = projectRepository;
     this.issueRepository = issueRepository;
     this.issueJournalRepository = issueJournalRepository;
     this.timeEntryRepository = timeEntryRepository;
     this.repositoryCommitRepository = repositoryCommitRepository;
+    this.wikiPageRevisionRepository = wikiPageRevisionRepository;
     this.authorizationService = authorizationService;
     this.clock = clock;
   }
@@ -216,6 +261,13 @@ public class ActivityService {
           repositoryCommitRepository.findRecentByProjectIds(
               targetProjectIds, fromTime, toTime, perSourcePage)) {
         merged.add(toCommitItem(commit));
+      }
+    }
+    if (selectedTypes.contains(TYPE_WIKI_UPDATED) && wikiPageRevisionRepository != null) {
+      for (WikiPageRevision rev :
+          wikiPageRevisionRepository.findForActivity(
+              targetProjectIds, fromTime, toTime, perSourcePage)) {
+        merged.add(toWikiUpdatedItem(rev));
       }
     }
 
@@ -348,6 +400,28 @@ public class ActivityService {
         shortSha + " " + firstLine,
         truncateSummary(commit.getMessage()),
         commit.getAuthorName());
+  }
+
+  private ActivityItem toWikiUpdatedItem(WikiPageRevision rev) {
+    OffsetDateTime occurredAt = rev.getCreatedAt();
+    WikiPage page = rev.getWikiPage();
+    Project project = page.getProject();
+    String summary =
+        rev.getChangeComment() != null && !rev.getChangeComment().isBlank()
+            ? truncateSummary(rev.getChangeComment())
+            : truncateSummary(rev.getContent());
+    return new ActivityItem(
+        TYPE_WIKI_UPDATED,
+        "Wiki更新",
+        rev.getId(),
+        occurredAt,
+        toJstDate(occurredAt),
+        project.getId(),
+        project.getName(),
+        page.getId(),
+        page.getTitle() + " (v" + rev.getVersion() + ")",
+        summary,
+        rev.getAuthor().getDisplayName());
   }
 
   private LocalDate toJstDate(OffsetDateTime dt) {

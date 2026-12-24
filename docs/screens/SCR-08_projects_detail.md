@@ -40,6 +40,7 @@
 | 識別子 | なし | テキスト (`span.muted`) | - | `'識別子: ' + ${project.identifier}` | - | |
 | ステータス | なし | バッジ (`span.badge`) | - | `${project.status}` | - | `ACTIVE` / `ARCHIVED` / `CLOSED` 等 |
 | チケット一覧ボタン | なし | リンクボタン (`a.btn.btn-primary`) | - | `チケット一覧` | - | 遷移先: `/issues?projectId={id}` |
+| Wiki ボタン | なし | リンクボタン (`a.btn`) | - | `Wiki` | - | 遷移先: `/projects/{id}/wiki`（SCR-26） |
 | チケット起票ボタン | なし | リンクボタン (`a.btn`) | - | `チケット起票` | - | 遷移先: `/issues/new?projectId={id}` |
 | 編集ボタン | なし | リンクボタン (`a.btn`) | - | `編集` | - | 遷移先: `/projects/{id}/edit` |
 | 削除ボタン | なし | 送信ボタン (`button[type=submit].btn.btn-danger`) | - | `削除` | - | `POST /projects/{id}/delete`。クリック時に確認ダイアログ表示 |

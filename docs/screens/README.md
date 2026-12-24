@@ -29,6 +29,7 @@
 | SCR-09 | 工数管理 | `/time-entries` | `templates/time-entries/list.html` | 必須 | [SCR-09_time_entries_list.md](SCR-09_time_entries_list.md) |
 | SCR-18 | GitHub リポジトリ連携・コミット一覧 | `/projects/{id}/repository` | `templates/projects/repository.html` | 必須（設定変更は `PROJECT_MANAGE`） | [SCR-18_projects_repository.md](SCR-18_projects_repository.md) |
 | SCR-21 | ロードマップ | `/projects/{id}/roadmap` | `templates/projects/roadmap.html` | 必須（プロジェクト閲覧権限） | [SCR-21_projects_roadmap.md](SCR-21_projects_roadmap.md) |
+| SCR-26 | プロジェクト Wiki（一覧・詳細・編集・版履歴・差分） | `/projects/{id}/wiki/**` | `templates/wiki/*.html` | 必須（編集 `ISSUE_EDIT`／削除 `ISSUE_DELETE` or `PROJECT_MANAGE`） | [SCR-26_wiki.md](SCR-26_wiki.md) |
 
 ### 1.3 チケット基本・工程表・カレンダー・カンバン・活動系（7 画面）
 

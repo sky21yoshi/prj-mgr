@@ -70,6 +70,11 @@
                    th:checked="${selectedTypes.contains('COMMIT')}">
             コミット
           </label>
+          <label style="display:flex; align-items:center; gap:0.3rem; cursor:pointer;">
+            <input type="checkbox" name="types" value="WIKI_UPDATED"
+                   th:checked="${selectedTypes.contains('WIKI_UPDATED')}">
+            Wiki更新
+          </label>
         </div>
       </form>
     </section>
@@ -95,15 +100,18 @@
             <div class="activity-body">
               <div class="activity-title-line">
                 <span class="badge"
-                      th:classappend="${item.eventType == 'ISSUE_CREATED'} ? 'badge-act-created' : (${item.eventType == 'ISSUE_UPDATED'} ? 'badge-act-updated' : (${item.eventType == 'TIME_ENTRY'} ? 'badge-act-time' : 'badge-act-commit'))"
+                      th:classappend="${item.eventType == 'ISSUE_CREATED'} ? 'badge-act-created' : (${item.eventType == 'ISSUE_UPDATED'} ? 'badge-act-updated' : (${item.eventType == 'TIME_ENTRY'} ? 'badge-act-time' : (${item.eventType == 'WIKI_UPDATED'} ? 'badge-act-created' : 'badge-act-commit')))"
                       th:text="${item.eventTypeLabel}">チケット起票</span>
                 <span class="muted" th:text="'[' + ${item.projectName} + ']'">[Project]</span>
 
-                <!-- 遷移先リンク：チケット関連は /issues/{id}、チケット未紐付け工数は /time-entries、コミットは /projects/{id}/repository -->
+                <!-- 遷移先リンク：チケット関連は /issues/{id}、Wiki更新は /projects/{pid}/wiki/{wid}、チケット未紐付け工数は /time-entries、コミットは /projects/{id}/repository -->
                 <a th:if="${item.eventType == 'COMMIT'}"
                    th:href="@{/projects/{id}/repository(id=${item.projectId})}"
                    th:text="${item.title}" style="font-weight:600;">Commit</a>
-                <a th:if="${item.eventType != 'COMMIT' && item.targetId != null}"
+                <a th:if="${item.eventType == 'WIKI_UPDATED' && item.targetId != null}"
+                   th:href="@{/projects/{pid}/wiki/{wid}(pid=${item.projectId}, wid=${item.targetId})}"
+                   th:text="${item.title}" style="font-weight:600;">Wiki</a>
+                <a th:if="${item.eventType != 'COMMIT' && item.eventType != 'WIKI_UPDATED' && item.targetId != null}"
                    th:href="@{/issues/{id}(id=${item.targetId})}"
                    th:text="${item.title}" style="font-weight:600;">Issue</a>
                 <a th:if="${item.eventType == 'TIME_ENTRY' && item.targetId == null}"

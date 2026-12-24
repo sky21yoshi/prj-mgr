@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Wiki - ' + ${project.name})}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+      <div class="page-header">
+        <div>
+          <span class="muted"><a th:href="@{/projects/{id}(id=${project.id})}" th:text="${project.name}">Project</a> /</span>
+          <h1>Wiki</h1>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <a th:if="${canCreate}"
+             th:href="@{/projects/{id}/wiki/new(id=${project.id})}" class="btn btn-primary">新規ページ作成</a>
+          <a th:href="@{/projects/{id}(id=${project.id})}" class="btn">プロジェクトへ戻る</a>
+        </div>
+      </div>
+
+      <form th:action="@{/projects/{id}/wiki(id=${project.id})}" method="get"
+            style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; margin-top:0.75rem;">
+        <input type="text" name="q" class="form-control" style="max-width:320px;"
+               placeholder="タイトル・本文で検索" th:value="${q}">
+        <button type="submit" class="btn btn-primary btn-sm">検索</button>
+        <a th:if="${q != null && !q.isBlank()}" th:href="@{/projects/{id}/wiki(id=${project.id})}"
+           class="btn btn-sm">クリア</a>
+      </form>
+    </section>
+
+    <section class="card">
+      <p class="muted" th:if="${pages == null || pages.isEmpty()}"
+         th:text="${q != null && !q.isBlank()} ? '検索条件に一致するページはありません。' : 'Wiki ページはまだありません。「新規ページ作成」からドキュメントを作成できます。'">
+        ページはありません。
+      </p>
+
+      <table th:if="${pages != null && !pages.isEmpty()}">
+        <thead>
+          <tr>
+            <th>タイトル</th>
+            <th>版</th>
+            <th>最終更新者</th>
+            <th>更新日時</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="p : ${pages}">
+            <td th:style="'padding-left:' + (0.75 + ${p.depth} * 1.25) + 'rem;'">
+              <span class="muted" th:if="${p.depth > 0}">└ </span>
+              <a th:href="@{/projects/{pid}/wiki/{wid}(pid=${project.id}, wid=${p.id})}"
+                 th:text="${p.title}" style="font-weight:600;">ページタイトル</a>
+            </td>
+            <td><span class="badge" th:text="'v' + ${p.version}">v1</span></td>
+            <td th:text="${p.updatedByName}">更新者</td>
+            <td class="muted" th:text="${p.updatedAt}">2026-12-24</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

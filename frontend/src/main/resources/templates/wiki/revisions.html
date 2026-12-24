@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('版履歴 - ' + ${page.title})}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+      <div class="page-header">
+        <div>
+          <span class="muted">
+            <a th:href="@{/projects/{id}/wiki(id=${page.projectId})}">Wiki</a> /
+            <a th:href="@{/projects/{pid}/wiki/{wid}(pid=${page.projectId}, wid=${page.id})}"
+               th:text="${page.title}">ページタイトル</a> /
+          </span>
+          <h1>版履歴</h1>
+        </div>
+        <a th:href="@{/projects/{pid}/wiki/{wid}(pid=${page.projectId}, wid=${page.id})}"
+           class="btn">最新版へ戻る</a>
+      </div>
+    </section>
+
+    <section class="card" th:if="${selectedRevision != null}">
+      <div class="page-header">
+        <div>
+          <h2>
+            <span class="badge" th:text="'v' + ${selectedRevision.version}">v1</span>
+            <span th:text="${selectedRevision.title}">タイトル</span>
+          </h2>
+          <span class="muted" style="font-size:0.9rem;"
+                th:text="'更新者: ' + ${selectedRevision.authorName} + ' / ' + ${selectedRevision.createdAt}">更新情報</span>
+          <p class="muted" th:if="${selectedRevision.changeComment != null && !selectedRevision.changeComment.isBlank()}"
+             th:text="'コメント: ' + ${selectedRevision.changeComment}" style="margin:0.25rem 0 0;"></p>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <form th:if="${page.canEdit && selectedRevision.version != page.version}"
+                th:action="@{/projects/{pid}/wiki/{wid}/revisions/{ver}/restore(pid=${page.projectId}, wid=${page.id}, ver=${selectedRevision.version})}"
+                method="post" style="margin:0;">
+            <button type="submit" class="btn btn-primary btn-sm"
+                    onclick="return confirm('この版の内容で新しい版を作成し復元しますか？')">この版へ復元</button>
+          </form>
+          <a th:href="@{/projects/{pid}/wiki/{wid}(pid=${page.projectId}, wid=${page.id})}"
+             class="btn btn-sm">最新版を表示</a>
+        </div>
+      </div>
+      <hr style="margin:0.75rem 0; border:none; border-top:1px solid var(--border);">
+      <div class="markdown-body"
+           th:if="${renderedRevisionContent != null && !renderedRevisionContent.isEmpty()}"
+           th:utext="${renderedRevisionContent}"></div>
+      <p class="muted" th:if="${renderedRevisionContent == null || renderedRevisionContent.isEmpty()}">
+        この版の本文は空です。
+      </p>
+    </section>
+
+    <section class="card" th:if="${revisions != null && revisions.size() >= 2}">
+      <h2>版間の差分比較</h2>
+      <form th:action="@{/projects/{pid}/wiki/{wid}/diff(pid=${page.projectId}, wid=${page.id})}"
+            method="get" style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="fromVer">比較元</label>
+          <select id="fromVer" name="fromVersion" class="form-control">
+            <option th:each="r : ${revisions}" th:value="${r.version}"
+                    th:text="'v' + ${r.version} + ' (' + ${r.authorName} + ')'">v1</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="toVer">比較先</label>
+          <select id="toVer" name="toVersion" class="form-control">
+            <option th:each="r : ${revisions}" th:value="${r.version}"
+                    th:selected="${r.version == page.version}"
+                    th:text="'v' + ${r.version} + ' (' + ${r.authorName} + ')'">v2</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">差分を比較</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>履歴一覧</h2>
+      <p class="muted" th:if="${revisions == null || revisions.isEmpty()}">履歴はありません。</p>
+      <table th:if="${revisions != null && !revisions.isEmpty()}">
+        <thead>
+          <tr>
+            <th>版</th>
+            <th>タイトル</th>
+            <th>変更コメント</th>
+            <th>更新者</th>
+            <th>更新日時</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="r : ${revisions}">
+            <td><span class="badge" th:text="'v' + ${r.version}">v1</span></td>
+            <td th:text="${r.title}">タイトル</td>
+            <td class="muted" th:text="${r.changeComment != null && !r.changeComment.isBlank()} ? ${r.changeComment} : '-'">-</td>
+            <td th:text="${r.authorName}">更新者</td>
+            <td class="muted" th:text="${r.createdAt}">日時</td>
+            <td style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+              <a th:href="@{/projects/{pid}/wiki/{wid}/revisions/{ver}(pid=${page.projectId}, wid=${page.id}, ver=${r.version})}"
+                 class="btn btn-sm">閲覧</a>
+              <form th:if="${page.canEdit && r.version != page.version}"
+                    th:action="@{/projects/{pid}/wiki/{wid}/revisions/{ver}/restore(pid=${page.projectId}, wid=${page.id}, ver=${r.version})}"
+                    method="post" style="margin:0;">
+                <button type="submit" class="btn btn-sm"
+                        onclick="return confirm('この版の内容で新しい版を作成し復元しますか？')">復元</button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

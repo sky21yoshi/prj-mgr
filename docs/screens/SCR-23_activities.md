@@ -12,7 +12,7 @@
 | テンプレートパス | `frontend/src/main/resources/templates/activities/index.html`（共通部品: `fragments/layout.html`） |
 | 対応 Controller | `org.parfait.prjmgr.frontend.controller.ActivityController` (`index`) |
 | 認証・権限要件 | ログイン必須。全体表示時は閲覧権限のあるプロジェクトのみ集計し、非公開プロジェクトの直接指定は `403` で拒否する。 |
-| 概要 | 閲覧可能プロジェクト内で発生した 4 種別（チケット起票・更新/コメント・工数記録・リポジトリコミット）のイベントを JST 日付ごとにグルーピングして時系列表示する画面。 |
+| 概要 | 閲覧可能プロジェクト内で発生した 5 種別（チケット起票・更新/コメント・工数記録・リポジトリコミット・Wiki更新）のイベントを JST 日付ごとにグルーピングして時系列表示する画面。 |
 
 ---
 
@@ -20,12 +20,12 @@
 
 1. **ヘッダー＆絞り込みカード**:
    - 画面タイトル「活動（アクティビティ）」、表示対象期間（JST）、「« 前の30日」「次の30日 »」リンク。
-   - 絞り込みフォーム：プロジェクト選択、開始日・終了日、イベント種別チェックボックス 4 種（全解除時は全 4 種別対象）、「適用」「リセット」。
+   - 絞り込みフォーム：プロジェクト選択、開始日・終了日、イベント種別チェックボックス 5 種（全解除時は全 5 種別対象）、「適用」「リセット」。
 2. **上限超過通知バナー**:
    - `activity.truncated == true` 時に最新 100 件のみ表示中である旨を案内。
 3. **日付別タイムラインカード**:
    - JST 日付見出しごとにイベント行（時刻・種別バッジ・プロジェクト名・対象リンク・実行者名・要約抜粋）を降順表示。
-   - 遷移先：チケット起票／更新・コメント／チケット紐付き工数は `/issues/{targetId}`、チケット未紐付け工数は `/time-entries?projectId={projectId}`、コミットは `/projects/{projectId}/repository`。
+   - 遷移先：チケット起票／更新・コメント／チケット紐付き工数は `/issues/{targetId}`、Wiki更新は `/projects/{projectId}/wiki/{targetId}`、チケット未紐付け工数は `/time-entries?projectId={projectId}`、コミットは `/projects/{projectId}/repository`。
 
 ---
 
