@@ -1,5 +1,6 @@
 package org.parfait.prjmgr.frontend.dto;
 
+import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -27,7 +28,10 @@ public final class ApiDtos {
       String language,
       boolean admin,
       boolean active,
-      OffsetDateTime createdAt) {}
+      OffsetDateTime createdAt)
+      implements Serializable {
+    private static final long serialVersionUID = 1L;
+  }
 
   /** グループ所属メンバー情報 DTO。 */
   public record GroupMemberDto(Long userId, String username, String displayName, boolean active) {}

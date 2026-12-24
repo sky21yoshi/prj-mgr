@@ -820,8 +820,9 @@ public class IssueController {
   private ResponseEntity<byte[]> relayAttachmentResponse(ResponseEntity<byte[]> upstream) {
     ResponseEntity.BodyBuilder builder =
         ResponseEntity.status(upstream.getStatusCode()).header("X-Content-Type-Options", "nosniff");
-    if (upstream.getHeaders().getContentType() != null) {
-      builder.contentType(upstream.getHeaders().getContentType());
+    MediaType contentType = upstream.getHeaders().getContentType();
+    if (contentType != null) {
+      builder.contentType(contentType);
     }
     String disposition =
         upstream.getHeaders().getFirst(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION);

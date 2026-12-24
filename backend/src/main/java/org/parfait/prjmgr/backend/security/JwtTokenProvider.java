@@ -2,7 +2,9 @@ package org.parfait.prjmgr.backend.security;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -112,7 +114,7 @@ public class JwtTokenProvider {
       }
       Object sub = claims.get("sub");
       return sub != null ? sub.toString() : null;
-    } catch (Exception ex) {
+    } catch (GeneralSecurityException | IOException | IllegalArgumentException ex) {
       // デコード失敗や JSON パースエラー時も詳細は返さず無効トークンとして扱う
       return null;
     }

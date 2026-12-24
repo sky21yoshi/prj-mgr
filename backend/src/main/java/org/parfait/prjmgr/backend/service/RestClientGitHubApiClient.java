@@ -92,10 +92,8 @@ public class RestClientGitHubApiClient implements GitHubApiClient {
   }
 
   private boolean isRateLimitExceeded(HttpClientErrorException ex) {
-    String remaining =
-        ex.getResponseHeaders() != null
-            ? ex.getResponseHeaders().getFirst("X-RateLimit-Remaining")
-            : null;
+    HttpHeaders headers = ex.getResponseHeaders();
+    String remaining = headers != null ? headers.getFirst("X-RateLimit-Remaining") : null;
     return "0".equals(remaining);
   }
 }

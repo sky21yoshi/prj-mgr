@@ -1,5 +1,6 @@
 package org.parfait.prjmgr.frontend.client;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.util.List;
@@ -1160,8 +1161,9 @@ public class BackendApiClient {
           }
         };
     HttpHeaders fileHeaders = new HttpHeaders();
-    if (file.getContentType() != null && !file.getContentType().isBlank()) {
-      fileHeaders.setContentType(MediaType.parseMediaType(file.getContentType()));
+    String contentType = file.getContentType();
+    if (contentType != null && !contentType.isBlank()) {
+      fileHeaders.setContentType(MediaType.parseMediaType(contentType));
     }
     MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
     body.add("file", new HttpEntity<>(resource, fileHeaders));
@@ -2500,7 +2502,7 @@ public class BackendApiClient {
           message = errorResponse.message();
         }
       }
-    } catch (Exception ignored) {
+    } catch (JsonProcessingException | IllegalArgumentException ignored) {
       // JSON パースに失敗した場合はデフォルトメッセージを使用
     }
     return new BackendApiException(ex.getStatusCode().value(), message, details);

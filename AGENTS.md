@@ -22,6 +22,7 @@
 - **パッケージマネージャ**: Maven
 - **テストフレームワーク**: JUnit
 - **Linter / Formatter**: Checkstyle / Spotless
+- **静的解析（努力目標）**: SpotBugs（`failOnError=false`、必須ゲートとはせず警告削減の目安として利用）
 
 ---
 
@@ -59,6 +60,8 @@ prj-mgr/
 | ビルド | `mvn compile` | |
 | テスト実行 | `mvn clean test` | |
 | Lint / フォーマット | `mvn spotless:check` / `mvn spotless:apply` | |
+| Checkstyle | `mvn checkstyle:check` | |
+| 静的解析（努力目標） | `mvn spotbugs:check` | 必須ではない（`failOnError=false`）。検出メッセージ削減の目安として利用 |
 
 ---
 
@@ -70,6 +73,7 @@ prj-mgr/
 - **コード品質**:
   - 既存のヘルパー関数・共通モジュール・設計パターンを優先的に再利用してください。
   - 変更範囲は必要最小限にとどめ、無関係な既存コードやコメントをむやみに変更しないでください。
+  - SpotBugs（`mvn spotbugs:check`）による静的解析は努力目標（必須としない）とし、変更時に安全に解消できる警告は可能な範囲で削減してください。
 - **スタイル**:
   - Google Java Style Guide に準拠する。
   - インデントはスペース2つを使用し、タブは使用しない。
@@ -105,7 +109,8 @@ prj-mgr/
   - `test`: テストの追加・修正
   - `chore`: ビルドプロセスやツール、依存ライブラリなどの変更
 - **PR / レビュー基準**:
-  - 変更後は必ずテスト・Lint を実行し、パスした状態で報告・コミットしてください。
+  - 変更後は必ずテスト・Lint（Checkstyle / Spotless）を実行し、パスした状態で報告・コミットしてください。
+  - SpotBugs（`mvn spotbugs:check`）の警告解消は努力目標とし、マージの必須条件には含めません。
 
 ---
 

@@ -21,6 +21,7 @@
     <java.version>21</java.version>
     <spotless.version>2.44.0</spotless.version>
     <checkstyle.plugin.version>3.6.0</checkstyle.plugin.version>
+    <spotbugs.plugin.version>4.8.6.6</spotbugs.plugin.version>
     <jacoco.version>0.8.12</jacoco.version>
   </properties>
 
@@ -133,6 +134,18 @@
           <configLocation>checkstyle.xml</configLocation>
           <consoleOutput>true</consoleOutput>
           <failsOnError>true</failsOnError>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>com.github.spotbugs</groupId>
+        <artifactId>spotbugs-maven-plugin</artifactId>
+        <version>${spotbugs.plugin.version}</version>
+        <configuration>
+          <effort>Default</effort>
+          <threshold>Medium</threshold>
+          <excludeFilterFile>spotbugs-exclude.xml</excludeFilterFile>
+          <failOnError>false</failOnError>
+          <xmlOutput>true</xmlOutput>
         </configuration>
       </plugin>
       <plugin>
