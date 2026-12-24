@@ -10,9 +10,12 @@
     <section class="card">
       <div class="page-header">
         <h1>工数管理</h1>
-        <div th:if="${summary != null}">
-          <span class="badge" th:text="'件数: ' + ${summary.entryCount} + ' 件'">0 件</span>
-          <span class="badge badge-up" th:text="'合計: ' + ${summary.totalHours} + ' 時間'">0 時間</span>
+        <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+          <a th:href="@{/time-entries/report}" class="btn btn-primary btn-sm">工数レポート</a>
+          <th:block th:if="${summary != null}">
+            <span class="badge" th:text="'件数: ' + ${summary.entryCount} + ' 件'">0 件</span>
+            <span class="badge badge-up" th:text="'合計: ' + ${summary.totalHours} + ' 時間'">0 時間</span>
+          </th:block>
         </div>
       </div>
 

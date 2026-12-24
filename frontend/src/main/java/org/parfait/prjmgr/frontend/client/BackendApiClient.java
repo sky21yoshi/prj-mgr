@@ -51,8 +51,10 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.RegisterRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.RepositoryCommitDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.RepositoryConnectionTestDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.RoadmapResponseDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeBudgetReportDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeEntryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeEntryRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeReportSummaryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeSummaryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UpdateProfileRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
@@ -2364,6 +2366,99 @@ public class BackendApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(byte[].class));
+  }
+
+  /**
+   * 多軸工数集計および期間推移レポートを取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID（任意）
+   * @param userId 作業者ユーザー ID（任意）
+   * @param activityName 作業分類（任意）
+   * @param from 開始日（任意）
+   * @param to 終了日（任意）
+   * @param groupBy 集計軸（PROJECT / USER / ACTIVITY / TRACKER）
+   * @param granularity 期間粒度（MONTHLY / WEEKLY / DAILY）
+   * @return 多軸集計レポートレスポンス
+   */
+  public TimeReportSummaryDto getTimeReportSummary(
+      String token,
+      Long projectId,
+      Long userId,
+      String activityName,
+      LocalDate from,
+      LocalDate to,
+      String groupBy,
+      String granularity) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri(
+                    uriBuilder -> {
+                      var builder = uriBuilder.path("/api/time-entries/report/summary");
+                      if (projectId != null) {
+                        builder.queryParam("projectId", projectId);
+                      }
+                      if (userId != null) {
+                        builder.queryParam("userId", userId);
+                      }
+                      if (activityName != null && !activityName.isBlank()) {
+                        builder.queryParam("activityName", activityName);
+                      }
+                      if (from != null) {
+                        builder.queryParam("from", from);
+                      }
+                      if (to != null) {
+                        builder.queryParam("to", to);
+                      }
+                      if (groupBy != null && !groupBy.isBlank()) {
+                        builder.queryParam("groupBy", groupBy);
+                      }
+                      if (granularity != null && !granularity.isBlank()) {
+                        builder.queryParam("granularity", granularity);
+                      }
+                      return builder.build();
+                    })
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(TimeReportSummaryDto.class));
+  }
+
+  /**
+   * 予定工数と累計実績工数の予実比較レポートを取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID（任意）
+   * @param versionId バージョン ID（任意）
+   * @param overrunOnly 超過チケットのみ抽出フラグ
+   * @param includeClosed クローズ済みチケットを含むか
+   * @return 予実比較レポートレスポンス
+   */
+  public TimeBudgetReportDto getTimeBudgetReport(
+      String token, Long projectId, Long versionId, boolean overrunOnly, boolean includeClosed) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri(
+                    uriBuilder -> {
+                      var builder =
+                          uriBuilder
+                              .path("/api/time-entries/report/budget")
+                              .queryParam("overrunOnly", overrunOnly)
+                              .queryParam("includeClosed", includeClosed);
+                      if (projectId != null) {
+                        builder.queryParam("projectId", projectId);
+                      }
+                      if (versionId != null) {
+                        builder.queryParam("versionId", versionId);
+                      }
+                      return builder.build();
+                    })
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(TimeBudgetReportDto.class));
   }
 
   /** 戻り値のある API 呼び出しを実行し、HTTP エラーを {@link BackendApiException} へ変換します。 */

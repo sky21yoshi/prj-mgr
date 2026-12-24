@@ -1,5 +1,6 @@
 package org.parfait.prjmgr.backend.repository;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -47,4 +48,38 @@ public interface TimeEntryRepository
       @Param("from") OffsetDateTime from,
       @Param("to") OffsetDateTime to,
       Pageable pageable);
+
+  /**
+   * 多軸集計・期間推移レポート向けに指定プロジェクト群・作業日期間内の工数記録を一括取得します。
+   *
+   * @param projectIds 対象プロジェクト ID 群
+   * @param from 集計開始日（以上）
+   * @param to 集計終了日（以下）
+   * @return 工数記録一覧
+   */
+  @Query(
+      "SELECT t FROM TimeEntry t"
+          + " JOIN FETCH t.project"
+          + " JOIN FETCH t.user"
+          + " LEFT JOIN FETCH t.issue i"
+          + " LEFT JOIN FETCH i.tracker"
+          + " WHERE t.project.id IN :projectIds"
+          + " AND t.spentOn >= :from AND t.spentOn <= :to")
+  List<TimeEntry> findForSummaryReport(
+      @Param("projectIds") Collection<Long> projectIds,
+      @Param("from") LocalDate from,
+      @Param("to") LocalDate to);
+
+  /**
+   * 予実比較レポート向けに指定プロジェクト群の累計工数記録を一括取得します。
+   *
+   * @param projectIds 対象プロジェクト ID 群
+   * @return 工数記録一覧
+   */
+  @Query(
+      "SELECT t FROM TimeEntry t"
+          + " JOIN FETCH t.project"
+          + " LEFT JOIN FETCH t.issue"
+          + " WHERE t.project.id IN :projectIds")
+  List<TimeEntry> findForBudgetReport(@Param("projectIds") Collection<Long> projectIds);
 }

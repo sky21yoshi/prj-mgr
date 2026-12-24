@@ -1158,4 +1158,61 @@ public final class ApiDtos {
       String fromTitle,
       String toTitle,
       List<WikiDiffLineDto> lines) {}
+
+  /** 工数レポートの集計軸別内訳行 DTO。 */
+  public record TimeReportBreakdownRowDto(
+      String key, String label, BigDecimal hours, long entryCount, BigDecimal ratioPercent) {}
+
+  /** 工数レポートの期間推移行 DTO。 */
+  public record TimeReportPeriodRowDto(
+      String periodKey, String periodLabel, BigDecimal hours, long entryCount) {}
+
+  /** 多軸工数集計・期間推移レスポンス DTO。 */
+  public record TimeReportSummaryDto(
+      LocalDate fromDate,
+      LocalDate toDate,
+      String groupBy,
+      String granularity,
+      BigDecimal totalHours,
+      long totalEntries,
+      List<TimeReportBreakdownRowDto> breakdowns,
+      List<TimeReportPeriodRowDto> periods) {}
+
+  /** プロジェクト単位の予実比較行 DTO。 */
+  public record TimeBudgetProjectRowDto(
+      Long projectId,
+      String projectName,
+      BigDecimal estimatedHours,
+      BigDecimal actualHours,
+      BigDecimal unassignedIssueActualHours,
+      BigDecimal varianceHours,
+      BigDecimal consumptionRate,
+      boolean overrun) {}
+
+  /** チケット単位の予実比較行 DTO。 */
+  public record TimeBudgetIssueRowDto(
+      Long issueId,
+      Long projectId,
+      String projectName,
+      String trackerName,
+      String statusName,
+      String versionName,
+      String subject,
+      BigDecimal estimatedHours,
+      BigDecimal actualHours,
+      BigDecimal varianceHours,
+      BigDecimal consumptionRate,
+      boolean overrun,
+      boolean hasChildren) {}
+
+  /** 予実比較レポートレスポンス DTO。 */
+  public record TimeBudgetReportDto(
+      BigDecimal totalEstimatedHours,
+      BigDecimal totalActualHours,
+      BigDecimal unassignedIssueActualHours,
+      BigDecimal totalVarianceHours,
+      BigDecimal totalConsumptionRate,
+      int overrunIssueCount,
+      List<TimeBudgetProjectRowDto> projects,
+      List<TimeBudgetIssueRowDto> issues) {}
 }

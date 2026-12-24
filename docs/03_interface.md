@@ -570,6 +570,15 @@ Authorization: Bearer <accessToken>
 
 ---
 
+## 21. 工数集計・予実レポート API（`/api/time-entries/report/**`）
+
+| HTTP | エンドポイント | 権限 | 概要 |
+| :---: | :--- | :---: | :--- |
+| `GET` | `/api/time-entries/report/summary` | 認証済み（PJ 指定時は閲覧権限必須） | 多軸工数集計（`PROJECT` / `USER` / `ACTIVITY` / `TRACKER`）および期間推移（`MONTHLY` / `WEEKLY` / `DAILY`）を取得。未指定時は JST 当月月初〜月末、期間逆転時は自動補正 |
+| `GET` | `/api/time-entries/report/budget` | 認証済み（PJ 指定時は閲覧権限必須） | 予定工数と累計実績工数（全期間）の予実比較（プロジェクト別・チケット別・超過フラグ・親子予定工数二重計上防止）を取得（`projectId`, `versionId`, `overrunOnly`, `includeClosed` 対応） |
+
+---
+
 ### カレンダー API（`/api/calendar`）
 
 | メソッド | パス | 必要権限 | 概要 |

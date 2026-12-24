@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('工数集計・予実レポート')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+      <div class="page-header">
+        <div>
+          <h1>工数集計・予実レポート</h1>
+          <span class="muted">多軸の実績集計・期間推移および予定工数との予実比較を確認できます。</span>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <a th:href="@{/time-entries}" class="btn">工数管理へ戻る</a>
+          <a th:href="@{/time-entries/report(reset=1)}" class="btn">リセット</a>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:0.5rem; margin-top:0.75rem; border-bottom:1px solid var(--border); padding-bottom:0.5rem;">
+        <a th:href="@{/time-entries/report(tab='summary', projectId=${selectedProjectId}, userId=${selectedUserId}, activityName=${selectedActivityName}, from=${fromDate}, to=${toDate}, groupBy=${selectedGroupBy}, granularity=${selectedGranularity})}"
+           class="btn btn-sm"
+           th:classappend="${activeTab == 'summary'} ? ' btn-primary' : ''">多軸集計・期間推移</a>
+        <a th:href="@{/time-entries/report(tab='budget', projectId=${selectedProjectId}, versionId=${selectedVersionId}, overrunOnly=${overrunOnly}, includeClosed=${includeClosed})}"
+           class="btn btn-sm"
+           th:classappend="${activeTab == 'budget'} ? ' btn-primary' : ''">予実比較（予定 vs 累計実績）</a>
+      </div>
+    </section>
+
+    <!-- タブ1: 多軸集計・期間推移 -->
+    <th:block th:if="${activeTab == 'summary'}">
+      <section class="card">
+        <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.75rem; align-items:center;">
+          <span class="muted" style="font-size:0.85rem;">クイック期間:</span>
+          <a th:href="@{/time-entries/report(tab='summary', projectId=${selectedProjectId}, userId=${selectedUserId}, activityName=${selectedActivityName}, from=${thisMonthFrom}, to=${thisMonthTo}, groupBy=${selectedGroupBy}, granularity=${selectedGranularity})}"
+             class="btn btn-sm">今月</a>
+          <a th:href="@{/time-entries/report(tab='summary', projectId=${selectedProjectId}, userId=${selectedUserId}, activityName=${selectedActivityName}, from=${lastMonthFrom}, to=${lastMonthTo}, groupBy=${selectedGroupBy}, granularity=${selectedGranularity})}"
+             class="btn btn-sm">先月</a>
+          <a th:href="@{/time-entries/report(tab='summary', projectId=${selectedProjectId}, userId=${selectedUserId}, activityName=${selectedActivityName}, from=${last30From}, to=${last30To}, groupBy=${selectedGroupBy}, granularity=${selectedGranularity})}"
+             class="btn btn-sm">直近30日</a>
+          <a th:href="@{/time-entries/report(tab='summary', projectId=${selectedProjectId}, userId=${selectedUserId}, activityName=${selectedActivityName}, from=${thisYearFrom}, to=${thisYearTo}, groupBy=${selectedGroupBy}, granularity=${selectedGranularity})}"
+             class="btn btn-sm">今年</a>
+          <a th:href="@{/time-entries/report/export-summary(projectId=${selectedProjectId}, userId=${selectedUserId}, activityName=${selectedActivityName}, from=${fromDate}, to=${toDate}, groupBy=${selectedGroupBy}, granularity=${selectedGranularity})}"
+             class="btn btn-sm" style="margin-left:auto;">集計CSV出力</a>
+        </div>
+
+        <form th:action="@{/time-entries/report}" method="get"
+              style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end;">
+          <input type="hidden" name="tab" value="summary">
+          <div class="form-group" style="margin-bottom:0; min-width:170px;">
+            <label for="s-project">プロジェクト</label>
+            <select id="s-project" name="projectId" class="form-control">
+              <option value="">すべて</option>
+              <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
+                      th:selected="${selectedProjectId != null && selectedProjectId.equals(p.id)}"></option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0; min-width:150px;">
+            <label for="s-user">作業者</label>
+            <select id="s-user" name="userId" class="form-control">
+              <option value="">すべて</option>
+              <option th:each="u : ${users}" th:value="${u.id}" th:text="${u.displayName}"
+                      th:selected="${selectedUserId != null && selectedUserId.equals(u.id)}"></option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0; min-width:130px;">
+            <label for="s-act">作業分類</label>
+            <select id="s-act" name="activityName" class="form-control">
+              <option value="">すべて</option>
+              <option th:each="a : ${activities}" th:value="${a}" th:text="${a}"
+                      th:selected="${a.equals(selectedActivityName)}"></option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="s-from">開始日</label>
+            <input id="s-from" name="from" type="date" class="form-control" th:value="${fromDate}">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="s-to">終了日</label>
+            <input id="s-to" name="to" type="date" class="form-control" th:value="${toDate}">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="s-group">集計軸</label>
+            <select id="s-group" name="groupBy" class="form-control">
+              <option value="PROJECT" th:selected="${selectedGroupBy == 'PROJECT'}">プロジェクト別</option>
+              <option value="USER" th:selected="${selectedGroupBy == 'USER'}">ユーザー別</option>
+              <option value="ACTIVITY" th:selected="${selectedGroupBy == 'ACTIVITY'}">作業分類別</option>
+              <option value="TRACKER" th:selected="${selectedGroupBy == 'TRACKER'}">トラッカー別</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="s-gran">期間粒度</label>
+            <select id="s-gran" name="granularity" class="form-control">
+              <option value="MONTHLY" th:selected="${selectedGranularity == 'MONTHLY'}">月次</option>
+              <option value="WEEKLY" th:selected="${selectedGranularity == 'WEEKLY'}">週次</option>
+              <option value="DAILY" th:selected="${selectedGranularity == 'DAILY'}">日次</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">適用</button>
+        </form>
+      </section>
+
+      <section class="card" th:if="${summary != null}">
+        <div style="display:flex; gap:1rem; flex-wrap:wrap; margin-bottom:1rem;">
+          <span class="badge" th:text="'期間: ' + ${summary.fromDate} + ' 〜 ' + ${summary.toDate}">期間</span>
+          <span class="badge" th:text="'総実績工数: ' + ${summary.totalHours} + ' 時間'">0.00 時間</span>
+          <span class="badge" th:text="'記録件数: ' + ${summary.totalEntries} + ' 件'">0 件</span>
+        </div>
+
+        <h2>集計軸別内訳</h2>
+        <p class="muted" th:if="${summary.breakdowns == null || summary.breakdowns.isEmpty()}">
+          指定条件に一致する工数記録はありません。
+        </p>
+        <table th:if="${summary.breakdowns != null && !summary.breakdowns.isEmpty()}">
+          <thead>
+            <tr>
+              <th>項目</th>
+              <th style="text-align:right;">工数 (時間)</th>
+              <th style="text-align:right;">件数</th>
+              <th style="text-align:right;">構成比</th>
+              <th style="width:30%;">グラフ</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="row : ${summary.breakdowns}">
+              <td th:text="${row.label}">項目</td>
+              <td style="text-align:right;" th:text="${row.hours}">0.00</td>
+              <td style="text-align:right;" th:text="${row.entryCount}">0</td>
+              <td style="text-align:right;" th:text="${row.ratioPercent} + '%'">0.0%</td>
+              <td>
+                <div class="progress-bar">
+                  <div class="progress-fill" th:style="'width:' + ${row.ratioPercent} + '%;'"></div>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card" th:if="${summary != null}">
+        <h2>期間推移</h2>
+        <p class="muted" th:if="${summary.periods == null || summary.periods.isEmpty()}">
+          期間推移データはありません。
+        </p>
+        <table th:if="${summary.periods != null && !summary.periods.isEmpty()}">
+          <thead>
+            <tr>
+              <th>期間</th>
+              <th style="text-align:right;">工数 (時間)</th>
+              <th style="text-align:right;">件数</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="p : ${summary.periods}">
+              <td th:text="${p.periodLabel}">2026-12</td>
+              <td style="text-align:right;" th:text="${p.hours}">0.00</td>
+              <td style="text-align:right;" th:text="${p.entryCount}">0</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </th:block>
+
+    <!-- タブ2: 予実比較 -->
+    <th:block th:if="${activeTab == 'budget'}">
+      <section class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+          <span class="muted" style="font-size:0.88rem;">
+            ※ 予実比較はチケット単位の<strong>累計実績工数（全期間）</strong>と予定工数を比較して算出します（親子チケットの予定工数は二重計上を除外）。
+          </span>
+          <a th:href="@{/time-entries/report/export-budget(projectId=${selectedProjectId}, versionId=${selectedVersionId}, overrunOnly=${overrunOnly}, includeClosed=${includeClosed})}"
+             class="btn btn-sm">予実CSV出力</a>
+        </div>
+
+        <form th:action="@{/time-entries/report}" method="get"
+              style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end;">
+          <input type="hidden" name="tab" value="budget">
+          <div class="form-group" style="margin-bottom:0; min-width:180px;">
+            <label for="b-project">プロジェクト</label>
+            <select id="b-project" name="projectId" class="form-control">
+              <option value="">すべて</option>
+              <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
+                      th:selected="${selectedProjectId != null && selectedProjectId.equals(p.id)}"></option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0; min-width:160px;"
+               th:if="${versions != null && !versions.isEmpty()}">
+            <label for="b-version">対象バージョン</label>
+            <select id="b-version" name="versionId" class="form-control">
+              <option value="">すべて</option>
+              <option th:each="v : ${versions}" th:value="${v.id}" th:text="${v.name}"
+                      th:selected="${selectedVersionId != null && selectedVersionId.equals(v.id)}"></option>
+            </select>
+          </div>
+          <label style="display:flex; align-items:center; gap:0.35rem; cursor:pointer; padding-bottom:0.35rem;">
+            <input type="checkbox" name="overrunOnly" value="true" th:checked="${overrunOnly}">
+            超過チケットのみ表示
+          </label>
+          <label style="display:flex; align-items:center; gap:0.35rem; cursor:pointer; padding-bottom:0.35rem;">
+            <input type="hidden" name="includeClosed" value="false">
+            <input type="checkbox" name="includeClosed" value="true" th:checked="${includeClosed}">
+            クローズ済みを含む
+          </label>
+          <button type="submit" class="btn btn-primary btn-sm">適用</button>
+        </form>
+      </section>
+
+      <section class="card" th:if="${budget != null}">
+        <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-bottom:1rem;">
+          <span class="badge" th:text="'予定合計: ' + ${budget.totalEstimatedHours} + 'h'">0.00h</span>
+          <span class="badge" th:text="'実績合計: ' + ${budget.totalActualHours} + 'h'">0.00h</span>
+          <span class="badge" th:if="${budget.unassignedIssueActualHours.signum() > 0}"
+                th:text="'（内 チケット未紐付け: ' + ${budget.unassignedIssueActualHours} + 'h）'">0.00h</span>
+          <span class="badge" th:text="'差異: ' + ${budget.totalVarianceHours} + 'h'">0.00h</span>
+          <span class="badge"
+                th:text="'全体消化率: ' + (${budget.totalConsumptionRate != null} ? ${budget.totalConsumptionRate} + '%' : '-')">-</span>
+          <span class="badge"
+                th:style="${budget.overrunIssueCount > 0} ? 'background:#fee2e2; color:#991b1b;' : ''"
+                th:text="'超過チケット: ' + ${budget.overrunIssueCount} + ' 件'">0 件</span>
+        </div>
+
+        <h2>プロジェクト別予実サマリー</h2>
+        <p class="muted" th:if="${budget.projects == null || budget.projects.isEmpty()}">
+          集計対象のプロジェクトデータはありません。
+        </p>
+        <table th:if="${budget.projects != null && !budget.projects.isEmpty()}">
+          <thead>
+            <tr>
+              <th>プロジェクト</th>
+              <th style="text-align:right;">予定 (h)</th>
+              <th style="text-align:right;">実績 (h)</th>
+              <th style="text-align:right;">差異 (h)</th>
+              <th style="text-align:right;">消化率</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="p : ${budget.projects}"
+                th:style="${p.overrun} ? 'background-color:#fef2f2;' : ''">
+              <td>
+                <a th:href="@{/projects/{id}(id=${p.projectId})}" th:text="${p.projectName}">Project</a>
+              </td>
+              <td style="text-align:right;" th:text="${p.estimatedHours}">0.00</td>
+              <td style="text-align:right;" th:text="${p.actualHours}">0.00</td>
+              <td style="text-align:right;"
+                  th:style="${p.overrun} ? 'text-align:right; color:#b91c1c; font-weight:700;' : 'text-align:right;'"
+                  th:text="${p.varianceHours}">0.00</td>
+              <td style="text-align:right;"
+                  th:text="${p.consumptionRate != null} ? ${p.consumptionRate} + '%' : '-'">-</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card" th:if="${budget != null}">
+        <h2>チケット別予実明細</h2>
+        <p class="muted" th:if="${budget.issues == null || budget.issues.isEmpty()}">
+          条件に一致するチケットはありません。
+        </p>
+        <table th:if="${budget.issues != null && !budget.issues.isEmpty()}">
+          <thead>
+            <tr>
+              <th>チケット</th>
+              <th>プロジェクト</th>
+              <th>ステータス</th>
+              <th style="text-align:right;">予定 (h)</th>
+              <th style="text-align:right;">実績 (h)</th>
+              <th style="text-align:right;">差異 (h)</th>
+              <th style="text-align:right;">消化率</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="row : ${budget.issues}"
+                th:style="${row.overrun} ? 'background-color:#fef2f2;' : ''">
+              <td>
+                <a th:href="@{/issues/{id}(id=${row.issueId})}"
+                   th:text="'#' + ${row.issueId} + ' ' + ${row.subject}">#1 題名</a>
+                <span class="badge" th:if="${row.hasChildren}" style="margin-left:0.25rem;">親</span>
+                <span class="badge" th:if="${row.overrun}"
+                      style="margin-left:0.25rem; background:#fee2e2; color:#991b1b;">超過</span>
+              </td>
+              <td th:text="${row.projectName}">PJ</td>
+              <td th:text="${row.statusName}">新規</td>
+              <td style="text-align:right;"
+                  th:text="${row.estimatedHours != null} ? ${row.estimatedHours} : '-'">-</td>
+              <td style="text-align:right;" th:text="${row.actualHours}">0.00</td>
+              <td th:style="${row.overrun} ? 'text-align:right; color:#b91c1c; font-weight:700;' : 'text-align:right;'"
+                  th:text="${row.varianceHours != null} ? ${row.varianceHours} : '-'">-</td>
+              <td style="text-align:right;"
+                  th:text="${row.consumptionRate != null} ? ${row.consumptionRate} + '%' : '-'">-</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </th:block>
+  </main>
+</body>
+</html>

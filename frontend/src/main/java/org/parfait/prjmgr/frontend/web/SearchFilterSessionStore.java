@@ -27,6 +27,7 @@ public class SearchFilterSessionStore {
   public static final String SCREEN_KANBAN = "kanban";
   public static final String SCREEN_ACTIVITIES = "activities";
   public static final String SCREEN_TIME_ENTRIES = "time-entries";
+  public static final String SCREEN_TIME_REPORT = "time-report";
   public static final String SCREEN_ISSUE_TEMPLATES = "issue-templates";
   public static final String SCREEN_ADMIN_HOLIDAYS = "admin-holidays";
   public static final String SCREEN_ROADMAP_PREFIX = "roadmap:";
