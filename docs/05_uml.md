@@ -397,8 +397,8 @@ flowchart TB
 
   subgraph FrontendContainer["frontend コンテナ (Spring Boot + Thymeleaf)"]
     FE_Sec["FrontendSecurityConfig\nSessionAuthHelper"]
-    FE_Views["Thymeleaf Templates\n(index / projects / issues / gantt / calendar / kanban /\nactivities / issue-templates / time-entries / profile / admin)"]
-    FE_Ctrl["Frontend Controllers\n(Home / Auth / Profile / Project / Issue / Gantt / Calendar / Kanban /\nActivity / Roadmap / IssueTemplate / TimeEntry / Admin* / MarkdownPreview)"]
+    FE_Views["Thymeleaf Templates\n(index / projects / issues / gantt / calendar / kanban /\nactivities / news / wiki / issue-templates / time-entries / profile / admin)"]
+    FE_Ctrl["Frontend Controllers\n(Home / Auth / Profile / Project / Issue / Gantt / Calendar / Kanban /\nActivity / News / Wiki / Roadmap / IssueTemplate / TimeEntry / Admin* / MarkdownPreview)"]
     FE_Svc["Frontend Services\n(MarkdownRenderer: commonmark + jsoup)"]
     FE_Client["BackendApiClient\n(RestClient + LoggingInterceptor)"]
 
@@ -410,8 +410,8 @@ flowchart TB
 
   subgraph BackendContainer["backend コンテナ (Spring Boot REST API)"]
     BE_Sec["SecurityConfig\nJwtAuthenticationFilter\nJwtTokenProvider"]
-    BE_Ctrl["REST Controllers\n(Auth / Health / Master / User / Project / Issue /\nGantt / Calendar / Kanban / Activity / Roadmap / Holiday / IssueTemplate / TimeEntry)"]
-    BE_Svc["Business Services\n(Auth / Authorization / Master / User / Project / Issue /\nGantt / Calendar / Kanban / Activity / Roadmap / Holiday / IssueTemplate / TimeEntry)"]
+    BE_Ctrl["REST Controllers\n(Auth / Health / Master / User / Project / Issue /\nGantt / Calendar / Kanban / Activity / News / Wiki / Roadmap / Holiday / IssueTemplate / TimeEntry)"]
+    BE_Svc["Business Services\n(Auth / Authorization / Master / User / Project / Issue /\nGantt / Calendar / Kanban / Activity / News / Wiki / Roadmap / Holiday / IssueTemplate / TimeEntry)"]
     BE_Repo["JPA Repositories\n(Spring Data JPA)"]
 
     BE_Sec --> BE_Ctrl
@@ -420,7 +420,7 @@ flowchart TB
   end
 
   subgraph DBContainer["db コンテナ (PostgreSQL 18)"]
-    PG[("prjmgr DB\n18 テーブル")]
+    PG[("prjmgr DB\n22 テーブル (news / news_comments 含む)")]
   end
 
   Browser -- "HTTP / HTML" --> FE_Ctrl

@@ -33,3 +33,4 @@
 
 - `GET /api/projects`（`BackendApiClient.listProjects` — 絞り込みプロジェクト選択肢）
 - `GET /api/activities?projectId=...&types=...&from=...&to=...`（`BackendApiClient.getActivities`）
+- 対応イベント種別: `ISSUE_CREATED`, `ISSUE_UPDATED`, `TIME_ENTRY`, `COMMIT`, `WIKI_UPDATED`, `NEWS_CREATED`（「お知らせ」、遷移先 `/news/{sourceId}`、システム全体のお知らせは `[システム全体]` として横断活動に表示）

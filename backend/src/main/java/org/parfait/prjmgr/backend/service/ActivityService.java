@@ -15,6 +15,7 @@ import org.parfait.prjmgr.backend.dto.ActivityItem;
 import org.parfait.prjmgr.backend.dto.ActivityResponse;
 import org.parfait.prjmgr.backend.entity.Issue;
 import org.parfait.prjmgr.backend.entity.IssueJournal;
+import org.parfait.prjmgr.backend.entity.News;
 import org.parfait.prjmgr.backend.entity.Project;
 import org.parfait.prjmgr.backend.entity.RepositoryCommit;
 import org.parfait.prjmgr.backend.entity.TimeEntry;
@@ -23,6 +24,7 @@ import org.parfait.prjmgr.backend.entity.WikiPageRevision;
 import org.parfait.prjmgr.backend.exception.ResourceNotFoundException;
 import org.parfait.prjmgr.backend.repository.IssueJournalRepository;
 import org.parfait.prjmgr.backend.repository.IssueRepository;
+import org.parfait.prjmgr.backend.repository.NewsRepository;
 import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.RepositoryCommitRepository;
 import org.parfait.prjmgr.backend.repository.TimeEntryRepository;
@@ -52,10 +54,18 @@ public class ActivityService {
   /** Wiki ページ更新イベント種別。 */
   public static final String TYPE_WIKI_UPDATED = "WIKI_UPDATED";
 
+  /** ニュース（お知らせ）投稿イベント種別。 */
+  public static final String TYPE_NEWS_CREATED = "NEWS_CREATED";
+
   /** 全イベント種別の一覧（固定順）。 */
   public static final List<String> ALL_TYPES =
       List.of(
-          TYPE_ISSUE_CREATED, TYPE_ISSUE_UPDATED, TYPE_TIME_ENTRY, TYPE_COMMIT, TYPE_WIKI_UPDATED);
+          TYPE_ISSUE_CREATED,
+          TYPE_ISSUE_UPDATED,
+          TYPE_TIME_ENTRY,
+          TYPE_COMMIT,
+          TYPE_WIKI_UPDATED,
+          TYPE_NEWS_CREATED);
 
   /** 既定の集計日数（JST 当日含む 30 日間）。 */
   public static final int DEFAULT_RANGE_DAYS = 30;
@@ -77,7 +87,8 @@ public class ActivityService {
           TYPE_ISSUE_UPDATED, 1,
           TYPE_TIME_ENTRY, 2,
           TYPE_COMMIT, 3,
-          TYPE_WIKI_UPDATED, 4);
+          TYPE_WIKI_UPDATED, 4,
+          TYPE_NEWS_CREATED, 5);
 
   private static final Comparator<ActivityItem> ACTIVITY_COMPARATOR =
       Comparator.comparing(ActivityItem::occurredAt, Comparator.reverseOrder())
@@ -90,6 +101,7 @@ public class ActivityService {
   private final TimeEntryRepository timeEntryRepository;
   private final RepositoryCommitRepository repositoryCommitRepository;
   private final WikiPageRevisionRepository wikiPageRevisionRepository;
+  private final NewsRepository newsRepository;
   private final AuthorizationService authorizationService;
   private final Clock clock;
 
@@ -102,6 +114,7 @@ public class ActivityService {
    * @param timeEntryRepository 工数リポジトリ
    * @param repositoryCommitRepository コミットリポジトリ
    * @param wikiPageRevisionRepository Wiki 版履歴リポジトリ
+   * @param newsRepository ニュースリポジトリ
    * @param authorizationService 認可サービス
    */
   @Autowired
@@ -112,6 +125,7 @@ public class ActivityService {
       TimeEntryRepository timeEntryRepository,
       RepositoryCommitRepository repositoryCommitRepository,
       WikiPageRevisionRepository wikiPageRevisionRepository,
+      NewsRepository newsRepository,
       AuthorizationService authorizationService) {
     this(
         projectRepository,
@@ -120,6 +134,7 @@ public class ActivityService {
         timeEntryRepository,
         repositoryCommitRepository,
         wikiPageRevisionRepository,
+        newsRepository,
         authorizationService,
         Clock.system(JST_ZONE));
   }
@@ -155,7 +170,7 @@ public class ActivityService {
   }
 
   /**
-   * 全依存と任意 {@link Clock} を受け取る内部・テスト用コンストラクタ。
+   * テスト用に任意 {@link Clock} を注入可能な後方互換コンストラクタ（News リポジトリ未指定）。
    *
    * @param projectRepository プロジェクトリポジトリ
    * @param issueRepository チケットリポジトリ
@@ -175,12 +190,48 @@ public class ActivityService {
       WikiPageRevisionRepository wikiPageRevisionRepository,
       AuthorizationService authorizationService,
       Clock clock) {
+    this(
+        projectRepository,
+        issueRepository,
+        issueJournalRepository,
+        timeEntryRepository,
+        repositoryCommitRepository,
+        wikiPageRevisionRepository,
+        null,
+        authorizationService,
+        clock);
+  }
+
+  /**
+   * 全依存と任意 {@link Clock} を受け取る内部・テスト用コンストラクタ。
+   *
+   * @param projectRepository プロジェクトリポジトリ
+   * @param issueRepository チケットリポジトリ
+   * @param issueJournalRepository 変更履歴リポジトリ
+   * @param timeEntryRepository 工数リポジトリ
+   * @param repositoryCommitRepository コミットリポジトリ
+   * @param wikiPageRevisionRepository Wiki 版履歴リポジトリ（任意）
+   * @param newsRepository ニュースリポジトリ（任意）
+   * @param authorizationService 認可サービス
+   * @param clock 基準日算出用クロック
+   */
+  public ActivityService(
+      ProjectRepository projectRepository,
+      IssueRepository issueRepository,
+      IssueJournalRepository issueJournalRepository,
+      TimeEntryRepository timeEntryRepository,
+      RepositoryCommitRepository repositoryCommitRepository,
+      WikiPageRevisionRepository wikiPageRevisionRepository,
+      NewsRepository newsRepository,
+      AuthorizationService authorizationService,
+      Clock clock) {
     this.projectRepository = projectRepository;
     this.issueRepository = issueRepository;
     this.issueJournalRepository = issueJournalRepository;
     this.timeEntryRepository = timeEntryRepository;
     this.repositoryCommitRepository = repositoryCommitRepository;
     this.wikiPageRevisionRepository = wikiPageRevisionRepository;
+    this.newsRepository = newsRepository;
     this.authorizationService = authorizationService;
     this.clock = clock;
   }
@@ -217,7 +268,9 @@ public class ActivityService {
     List<String> selectedTypes = normalizeTypes(requestedTypes);
     Set<Long> targetProjectIds = resolveAccessibleProjectIds(userId, projectId);
 
-    if (targetProjectIds.isEmpty()) {
+    boolean includeGlobalNews =
+        projectId == null && selectedTypes.contains(TYPE_NEWS_CREATED) && newsRepository != null;
+    if (targetProjectIds.isEmpty() && !includeGlobalNews) {
       return new ActivityResponse(
           today,
           effectiveFrom,
@@ -235,39 +288,58 @@ public class ActivityService {
 
     List<ActivityItem> merged = new ArrayList<>();
 
-    if (selectedTypes.contains(TYPE_ISSUE_CREATED)) {
-      for (Issue issue :
-          issueRepository.findRecentCreatedByProjectIds(
-              targetProjectIds, fromTime, toTime, perSourcePage)) {
-        merged.add(toIssueCreatedItem(issue));
+    if (!targetProjectIds.isEmpty()) {
+      if (selectedTypes.contains(TYPE_ISSUE_CREATED)) {
+        for (Issue issue :
+            issueRepository.findRecentCreatedByProjectIds(
+                targetProjectIds, fromTime, toTime, perSourcePage)) {
+          merged.add(toIssueCreatedItem(issue));
+        }
+      }
+      if (selectedTypes.contains(TYPE_ISSUE_UPDATED)) {
+        for (IssueJournal journal :
+            issueJournalRepository.findRecentByProjectIds(
+                targetProjectIds, fromTime, toTime, perSourcePage)) {
+          merged.add(toIssueUpdatedItem(journal));
+        }
+      }
+      if (selectedTypes.contains(TYPE_TIME_ENTRY)) {
+        for (TimeEntry entry :
+            timeEntryRepository.findRecentByProjectIds(
+                targetProjectIds, fromTime, toTime, perSourcePage)) {
+          merged.add(toTimeEntryItem(entry));
+        }
+      }
+      if (selectedTypes.contains(TYPE_COMMIT)) {
+        for (RepositoryCommit commit :
+            repositoryCommitRepository.findRecentByProjectIds(
+                targetProjectIds, fromTime, toTime, perSourcePage)) {
+          merged.add(toCommitItem(commit));
+        }
+      }
+      if (selectedTypes.contains(TYPE_WIKI_UPDATED) && wikiPageRevisionRepository != null) {
+        for (WikiPageRevision rev :
+            wikiPageRevisionRepository.findForActivity(
+                targetProjectIds, fromTime, toTime, perSourcePage)) {
+          merged.add(toWikiUpdatedItem(rev));
+        }
       }
     }
-    if (selectedTypes.contains(TYPE_ISSUE_UPDATED)) {
-      for (IssueJournal journal :
-          issueJournalRepository.findRecentByProjectIds(
-              targetProjectIds, fromTime, toTime, perSourcePage)) {
-        merged.add(toIssueUpdatedItem(journal));
+    if (selectedTypes.contains(TYPE_NEWS_CREATED) && newsRepository != null) {
+      List<News> newsItems;
+      if (projectId != null) {
+        newsItems =
+            newsRepository.findProjectNewsForActivity(
+                targetProjectIds, fromTime, toTime, perSourcePage);
+      } else if (targetProjectIds.isEmpty()) {
+        newsItems = newsRepository.findGlobalNewsForActivity(fromTime, toTime, perSourcePage);
+      } else {
+        newsItems =
+            newsRepository.findAccessibleAndGlobalNewsForActivity(
+                targetProjectIds, fromTime, toTime, perSourcePage);
       }
-    }
-    if (selectedTypes.contains(TYPE_TIME_ENTRY)) {
-      for (TimeEntry entry :
-          timeEntryRepository.findRecentByProjectIds(
-              targetProjectIds, fromTime, toTime, perSourcePage)) {
-        merged.add(toTimeEntryItem(entry));
-      }
-    }
-    if (selectedTypes.contains(TYPE_COMMIT)) {
-      for (RepositoryCommit commit :
-          repositoryCommitRepository.findRecentByProjectIds(
-              targetProjectIds, fromTime, toTime, perSourcePage)) {
-        merged.add(toCommitItem(commit));
-      }
-    }
-    if (selectedTypes.contains(TYPE_WIKI_UPDATED) && wikiPageRevisionRepository != null) {
-      for (WikiPageRevision rev :
-          wikiPageRevisionRepository.findForActivity(
-              targetProjectIds, fromTime, toTime, perSourcePage)) {
-        merged.add(toWikiUpdatedItem(rev));
+      for (News news : newsItems) {
+        merged.add(toNewsCreatedItem(news));
       }
     }
 
@@ -422,6 +494,27 @@ public class ActivityService {
         page.getTitle() + " (v" + rev.getVersion() + ")",
         summary,
         rev.getAuthor().getDisplayName());
+  }
+
+  private ActivityItem toNewsCreatedItem(News news) {
+    OffsetDateTime occurredAt = news.getCreatedAt();
+    Project project = news.getProject();
+    String summary =
+        news.getSummary() != null && !news.getSummary().isBlank()
+            ? truncateSummary(news.getSummary())
+            : truncateSummary(news.getContent());
+    return new ActivityItem(
+        TYPE_NEWS_CREATED,
+        "お知らせ",
+        news.getId(),
+        occurredAt,
+        toJstDate(occurredAt),
+        project != null ? project.getId() : null,
+        project != null ? project.getName() : "システム全体",
+        null,
+        news.getTitle(),
+        summary,
+        news.getAuthor().getDisplayName());
   }
 
   private LocalDate toJstDate(OffsetDateTime dt) {

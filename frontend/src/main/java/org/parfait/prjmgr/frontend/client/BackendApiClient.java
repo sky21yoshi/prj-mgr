@@ -39,6 +39,12 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.KanbanResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.LoginRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MyPageResponseDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.NewsCommentDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.NewsCommentRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.NewsDetailDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.NewsPermissionDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.NewsRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.NewsSummaryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PasswordResetResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
@@ -2461,6 +2467,209 @@ public class BackendApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(TimeBudgetReportDto.class));
+  }
+
+  /**
+   * 閲覧可能なニュース一覧（横断・スコープ別・プロジェクト別・マイページ共用）を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param scope スコープ（{@code ALL} / {@code GLOBAL} / {@code PROJECT}、任意）
+   * @param projectId プロジェクト ID（任意）
+   * @param keyword 検索キーワード（任意）
+   * @param page ページ番号（0 始まり）
+   * @param size ページサイズ
+   * @return ニュース概要ページ
+   */
+  public PageDto<NewsSummaryDto> listNews(
+      String token, String scope, Long projectId, String keyword, int page, int size) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri(
+                    uriBuilder -> {
+                      var builder =
+                          uriBuilder
+                              .path("/api/news")
+                              .queryParam("page", page)
+                              .queryParam("size", size);
+                      if (scope != null && !scope.isBlank()) {
+                        builder.queryParam("scope", scope);
+                      }
+                      if (projectId != null) {
+                        builder.queryParam("projectId", projectId);
+                      }
+                      if (keyword != null && !keyword.isBlank()) {
+                        builder.queryParam("q", keyword);
+                      }
+                      return builder.build();
+                    })
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(new ParameterizedTypeReference<PageDto<NewsSummaryDto>>() {}));
+  }
+
+  /**
+   * 実行ユーザーのニュース作成権限を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId 特定プロジェクト ID（任意）
+   * @return ニュース作成権限 DTO
+   */
+  public NewsPermissionDto getNewsPermissions(String token, Long projectId) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri(
+                    uriBuilder -> {
+                      var builder = uriBuilder.path("/api/news/permissions");
+                      if (projectId != null) {
+                        builder.queryParam("projectId", projectId);
+                      }
+                      return builder.build();
+                    })
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(NewsPermissionDto.class));
+  }
+
+  /**
+   * ニュース詳細（コメント一覧含む）を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param newsId ニュース ID
+   * @return ニュース詳細 DTO
+   */
+  public NewsDetailDto getNews(String token, Long newsId) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri("/api/news/{id}", newsId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .body(NewsDetailDto.class));
+  }
+
+  /**
+   * 新しいニュースを作成します。
+   *
+   * @param token JWT アクセストークン
+   * @param request 作成リクエスト
+   * @return 作成されたニュース詳細 DTO
+   */
+  public NewsDetailDto createNews(String token, NewsRequest request) {
+    return execute(
+        () ->
+            restClient
+                .post()
+                .uri("/api/news")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(NewsDetailDto.class));
+  }
+
+  /**
+   * 既存ニュースを更新します。
+   *
+   * @param token JWT アクセストークン
+   * @param newsId ニュース ID
+   * @param request 更新リクエスト
+   * @return 更新後のニュース詳細 DTO
+   */
+  public NewsDetailDto updateNews(String token, Long newsId, NewsRequest request) {
+    return execute(
+        () ->
+            restClient
+                .put()
+                .uri("/api/news/{id}", newsId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(NewsDetailDto.class));
+  }
+
+  /**
+   * ニュースを削除します。
+   *
+   * @param token JWT アクセストークン
+   * @param newsId ニュース ID
+   */
+  public void deleteNews(String token, Long newsId) {
+    executeVoid(
+        () ->
+            restClient
+                .delete()
+                .uri("/api/news/{id}", newsId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .toBodilessEntity());
+  }
+
+  /**
+   * ニュースへコメントを投稿します。
+   *
+   * @param token JWT アクセストークン
+   * @param newsId ニュース ID
+   * @param request コメント作成リクエスト
+   * @return 作成されたコメント DTO
+   */
+  public NewsCommentDto addNewsComment(String token, Long newsId, NewsCommentRequest request) {
+    return execute(
+        () ->
+            restClient
+                .post()
+                .uri("/api/news/{id}/comments", newsId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(NewsCommentDto.class));
+  }
+
+  /**
+   * ニュースコメントを編集します。
+   *
+   * @param token JWT アクセストークン
+   * @param newsId ニュース ID
+   * @param commentId コメント ID
+   * @param request コメント更新リクエスト
+   * @return 更新後のコメント DTO
+   */
+  public NewsCommentDto updateNewsComment(
+      String token, Long newsId, Long commentId, NewsCommentRequest request) {
+    return execute(
+        () ->
+            restClient
+                .put()
+                .uri("/api/news/{id}/comments/{commentId}", newsId, commentId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(NewsCommentDto.class));
+  }
+
+  /**
+   * ニュースコメントを削除します。
+   *
+   * @param token JWT アクセストークン
+   * @param newsId ニュース ID
+   * @param commentId コメント ID
+   */
+  public void deleteNewsComment(String token, Long newsId, Long commentId) {
+    executeVoid(
+        () ->
+            restClient
+                .delete()
+                .uri("/api/news/{id}/comments/{commentId}", newsId, commentId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .toBodilessEntity());
   }
 
   /** 戻り値のある API 呼び出しを実行し、HTTP エラーを {@link BackendApiException} へ変換します。 */

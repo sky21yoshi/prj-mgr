@@ -21,6 +21,7 @@
           <a th:href="@{/calendar(projectId=${project.id})}" class="btn">カレンダー</a>
           <a th:href="@{/kanban(projectId=${project.id})}" class="btn">カンバン</a>
           <a th:href="@{/activities(projectId=${project.id})}" class="btn">活動</a>
+          <a th:href="@{/projects/{id}/news(id=${project.id})}" class="btn">お知らせ</a>
           <a th:href="@{/projects/{id}/wiki(id=${project.id})}" class="btn">Wiki</a>
           <a th:href="@{/issues/new(projectId=${project.id})}" class="btn">チケット起票</a>
           <a th:href="@{/projects/{id}/repository(id=${project.id})}" class="btn">リポジトリ</a>

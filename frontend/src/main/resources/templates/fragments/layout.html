@@ -18,6 +18,7 @@
       <a th:if="${currentUser != null}" th:href="@{/calendar}">カレンダー</a>
       <a th:if="${currentUser != null}" th:href="@{/kanban}">カンバン</a>
       <a th:if="${currentUser != null}" th:href="@{/activities}">活動</a>
+      <a th:if="${currentUser != null}" th:href="@{/news}">お知らせ</a>
       <a th:if="${currentUser != null}" th:href="@{/issue-templates}">テンプレート</a>
       <a th:if="${currentUser != null}" th:href="@{/time-entries}">工数管理</a>
       <a th:if="${currentUser != null && currentUser.admin}" th:href="@{/admin/users}">ユーザー管理</a>

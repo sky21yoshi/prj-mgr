@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${news.title})}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+      <div class="page-header">
+        <div>
+          <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.4rem;">
+            <span class="badge badge-due-soon" th:if="${news.pinned}">ピン留め</span>
+            <span class="badge badge-act-created" th:if="${news.global}">全体</span>
+            <a class="badge" th:if="${!news.global}"
+               th:href="@{/projects/{id}/news(id=${news.projectId})}"
+               th:text="${news.projectName}" style="text-decoration:none;">Project</a>
+          </div>
+          <h1 th:text="${news.title}" style="margin:0;">タイトル</h1>
+          <div class="muted" style="font-size:0.88rem; margin-top:0.4rem; display:flex; gap:1rem; flex-wrap:wrap;">
+            <span th:text="'投稿者: ' + ${news.authorDisplayName}">投稿者</span>
+            <span th:text="'投稿日時: ' + ${#temporals.format(news.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-24 10:00</span>
+            <span th:if="${news.updatedAt != null && !news.updatedAt.equals(news.createdAt)}"
+                  th:text="'更新日時: ' + ${#temporals.format(news.updatedAt, 'yyyy-MM-dd HH:mm')}">2026-12-24 11:00</span>
+          </div>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <a th:href="${news.global} ? @{/news} : @{/projects/{id}/news(id=${news.projectId})}"
+             class="btn">一覧へ戻る</a>
+          <a th:if="${news.canEdit}" th:href="@{/news/{id}/edit(id=${news.id})}" class="btn">編集</a>
+          <form th:if="${news.canDelete}" th:action="@{/news/{id}/delete(id=${news.id})}" method="post" style="margin:0;">
+            <input type="hidden" name="projectId" th:if="${!news.global}" th:value="${news.projectId}">
+            <button type="submit" class="btn btn-danger"
+                    onclick="return confirm('このお知らせと紐づくコメントを削除しますか？')">削除</button>
+          </form>
+        </div>
+      </div>
+
+      <p th:if="${news.summary != null && !news.summary.isBlank()}"
+         th:text="${news.summary}"
+         style="background:var(--bg-subtle, #f8fafc); border-left:3px solid var(--primary, #2563eb); padding:0.6rem 0.9rem; margin:0.75rem 0;"></p>
+
+      <div class="markdown-body"
+           th:if="${renderedContent != null && !renderedContent.isBlank()}"
+           th:utext="${renderedContent}"
+           style="margin-top:1rem;"></div>
+      <p class="muted" th:if="${renderedContent == null || renderedContent.isBlank()}">
+        本文はありません。
+      </p>
+    </section>
+
+    <!-- コメント一覧・投稿 -->
+    <section class="card" id="comments">
+      <div class="page-header" style="margin-bottom:0.75rem;">
+        <h2>コメント</h2>
+        <span class="badge" th:text="${news.commentCount} + ' 件'">0 件</span>
+      </div>
+
+      <p class="muted" th:if="${news.comments == null || news.comments.isEmpty()}">
+        コメントはまだありません。
+      </p>
+
+      <div th:if="${news.comments != null && !news.comments.isEmpty()}"
+           style="display:flex; flex-direction:column; gap:0.75rem; margin-bottom:1.25rem;">
+        <article th:each="c : ${news.comments}"
+                 th:id="'comment-' + ${c.id}"
+                 style="border:1px solid var(--border); border-radius:6px; padding:0.85rem 1rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.5rem;">
+            <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; font-size:0.88rem;">
+              <strong th:text="${c.userDisplayName}">ユーザー</strong>
+              <span class="muted" th:text="${#temporals.format(c.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-24 10:30</span>
+              <span class="badge" th:if="${c.edited}"
+                    th:title="${c.updatedAt != null} ? ('最終編集: ' + ${#temporals.format(c.updatedAt, 'yyyy-MM-dd HH:mm')}) : '編集済み'">編集済み</span>
+            </div>
+            <div style="display:flex; gap:0.4rem;">
+              <button type="button" class="btn btn-sm" th:if="${c.canEdit}"
+                      th:attr="data-comment-id=${c.id}"
+                      onclick="toggleCommentEdit(this.getAttribute('data-comment-id'))">編集</button>
+              <form th:if="${c.canDelete}"
+                    th:action="@{/news/{nid}/comments/{cid}/delete(nid=${news.id}, cid=${c.id})}"
+                    method="post" style="margin:0;">
+                <button type="submit" class="btn btn-sm btn-danger"
+                        onclick="return confirm('このコメントを削除しますか？')">削除</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="markdown-body"
+               th:id="'comment-view-' + ${c.id}"
+               th:utext="${commentHtmlMap[c.id]}"></div>
+
+          <form th:if="${c.canEdit}"
+                th:id="'comment-edit-' + ${c.id}"
+                th:action="@{/news/{nid}/comments/{cid}/edit(nid=${news.id}, cid=${c.id})}"
+                method="post"
+                style="display:none; margin-top:0.5rem;">
+            <div class="form-group">
+              <textarea name="content" rows="4" class="form-control" required th:text="${c.content}"></textarea>
+            </div>
+            <div style="display:flex; gap:0.4rem;">
+              <button type="submit" class="btn btn-sm btn-primary">更新</button>
+              <button type="button" class="btn btn-sm"
+                      th:attr="data-comment-id=${c.id}"
+                      onclick="toggleCommentEdit(this.getAttribute('data-comment-id'))">キャンセル</button>
+            </div>
+          </form>
+        </article>
+      </div>
+
+      <!-- 新規コメント投稿フォーム -->
+      <form th:if="${news.canComment}"
+            th:action="@{/news/{id}/comments(id=${news.id})}"
+            method="post">
+        <div class="form-group">
+          <label for="comment-content">コメントを追加（Markdown 対応）</label>
+          <textarea id="comment-content" name="content" rows="4" class="form-control"
+                    placeholder="コメントを入力してください..." required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">コメントを投稿</button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    function toggleCommentEdit(commentId) {
+      var viewEl = document.getElementById('comment-view-' + commentId);
+      var editEl = document.getElementById('comment-edit-' + commentId);
+      if (!viewEl || !editEl) return;
+      var editing = editEl.style.display !== 'none';
+      editEl.style.display = editing ? 'none' : 'block';
+      viewEl.style.display = editing ? 'block' : 'none';
+    }
+  </script>
+</body>
+</html>

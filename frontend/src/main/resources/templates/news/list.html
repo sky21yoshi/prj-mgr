@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${project != null} ? (${project.name} + ' - お知らせ') : 'お知らせ')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+      <div class="page-header">
+        <div>
+          <h1 th:text="${project != null} ? (${project.name} + ' のお知らせ') : 'お知らせ（ニュース）'">お知らせ</h1>
+          <p class="muted" style="margin:0.25rem 0 0 0;" th:if="${project == null}">
+            システム全体のお知らせおよび閲覧可能なプロジェクトのお知らせを確認できます。
+          </p>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <a th:if="${project != null}" th:href="@{/projects/{id}(id=${project.id})}" class="btn">プロジェクトへ戻る</a>
+          <a th:if="${project != null}" th:href="@{/news}" class="btn">全体のお知らせ一覧</a>
+          <a th:if="${project == null && canCreate}" th:href="@{/news/new}" class="btn btn-primary">新規投稿</a>
+          <a th:if="${project != null && canCreate}"
+             th:href="@{/projects/{id}/news/new(id=${project.id})}"
+             class="btn btn-primary">新規投稿</a>
+        </div>
+      </div>
+
+      <!-- 検索フォーム -->
+      <form th:action="${project != null} ? @{/projects/{id}/news(id=${project.id})} : @{/news}"
+            method="get"
+            style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end; margin-top:0.75rem;">
+        <div class="form-group" style="margin-bottom:0; min-width:160px;" th:if="${project == null}">
+          <label for="scope">対象スコープ</label>
+          <select id="scope" name="scope" class="form-control">
+            <option value="ALL" th:selected="${selectedScope == 'ALL'}">すべて</option>
+            <option value="GLOBAL" th:selected="${selectedScope == 'GLOBAL'}">システム全体のみ</option>
+            <option value="PROJECT" th:selected="${selectedScope == 'PROJECT'}">プロジェクトのみ</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0; min-width:200px;" th:if="${project == null}">
+          <label for="projectId">プロジェクト</label>
+          <select id="projectId" name="projectId" class="form-control">
+            <option value="">指定なし</option>
+            <option th:each="p : ${projects}"
+                    th:value="${p.id}"
+                    th:text="${p.name}"
+                    th:selected="${selectedProjectId != null && selectedProjectId.equals(p.id)}">Project</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0; flex:1; min-width:220px;">
+          <label for="q">キーワード</label>
+          <input id="q" name="q" type="text" class="form-control"
+                 placeholder="タイトル・要約・本文で検索" th:value="${q}">
+        </div>
+        <div style="display:flex; gap:0.4rem;">
+          <button type="submit" class="btn btn-primary btn-sm">検索</button>
+          <a th:href="${project != null} ? @{/projects/{id}/news(id=${project.id}, reset=1)} : @{/news(reset=1)}"
+             class="btn btn-sm">クリア</a>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="page-header" style="margin-bottom:0.5rem;">
+        <h2>お知らせ一覧</h2>
+        <span class="badge"
+              th:if="${newsPage != null}"
+              th:text="${newsPage.totalElements} + ' 件'">0 件</span>
+      </div>
+
+      <p class="muted" th:if="${newsPage == null || newsPage.content == null || newsPage.content.isEmpty()}">
+        該当するお知らせはありません。
+      </p>
+
+      <div th:if="${newsPage != null && newsPage.content != null && !newsPage.content.isEmpty()}"
+           style="display:flex; flex-direction:column; gap:0.75rem;">
+        <article th:each="n : ${newsPage.content}"
+                 style="border:1px solid var(--border); border-radius:6px; padding:0.9rem 1rem;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem; flex-wrap:wrap;">
+            <div>
+              <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.35rem;">
+                <span class="badge badge-due-soon" th:if="${n.pinned}">ピン留め</span>
+                <span class="badge badge-act-created" th:if="${n.global}">全体</span>
+                <a class="badge" th:if="${!n.global}"
+                   th:href="@{/projects/{id}/news(id=${n.projectId})}"
+                   th:text="${n.projectName}" style="text-decoration:none;">Project</a>
+                <a th:href="@{/news/{id}(id=${n.id})}"
+                   th:text="${n.title}"
+                   style="font-size:1.05rem; font-weight:700;">タイトル</a>
+              </div>
+              <p th:if="${n.summary != null && !n.summary.isBlank()}"
+                 th:text="${n.summary}"
+                 style="margin:0.25rem 0 0.4rem 0; color:var(--text-muted, #555);"></p>
+              <div class="muted" style="font-size:0.85rem; display:flex; gap:0.85rem; flex-wrap:wrap;">
+                <span th:text="'投稿者: ' + ${n.authorDisplayName}">投稿者</span>
+                <span th:text="'投稿日時: ' + ${#temporals.format(n.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-24 10:00</span>
+                <span th:text="'コメント: ' + ${n.commentCount} + ' 件'">コメント: 0 件</span>
+              </div>
+            </div>
+            <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+              <a th:href="@{/news/{id}(id=${n.id})}" class="btn btn-sm">詳細</a>
+              <a th:if="${n.canEdit}" th:href="@{/news/{id}/edit(id=${n.id})}" class="btn btn-sm">編集</a>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- ページング -->
+      <div th:if="${newsPage != null && newsPage.totalPages > 1}"
+           style="display:flex; justify-content:space-between; align-items:center; margin-top:1rem;">
+        <span class="muted"
+              th:text="(${newsPage.number + 1}) + ' / ' + ${newsPage.totalPages} + ' ページ'">1 / 2 ページ</span>
+        <div style="display:flex; gap:0.5rem;">
+          <a th:if="${!newsPage.first}"
+             th:href="${project != null}
+               ? @{/projects/{id}/news(id=${project.id}, q=${q}, page=${newsPage.number - 1})}
+               : @{/news(scope=${selectedScope}, projectId=${selectedProjectId}, q=${q}, page=${newsPage.number - 1})}"
+             class="btn btn-sm">« 前へ</a>
+          <a th:if="${!newsPage.last}"
+             th:href="${project != null}
+               ? @{/projects/{id}/news(id=${project.id}, q=${q}, page=${newsPage.number + 1})}
+               : @{/news(scope=${selectedScope}, projectId=${selectedProjectId}, q=${q}, page=${newsPage.number + 1})}"
+             class="btn btn-sm">次へ »</a>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

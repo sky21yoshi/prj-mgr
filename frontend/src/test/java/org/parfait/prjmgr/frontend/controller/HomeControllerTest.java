@@ -20,6 +20,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.ActivityResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HealthStatusDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MyPageIssueItemDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MyPageResponseDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.NewsSummaryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
@@ -128,12 +129,36 @@ class HomeControllerTest {
                 10,
                 false,
                 List.of(actItem)));
+    NewsSummaryDto latestNewsItem =
+        new NewsSummaryDto(
+            50L,
+            null,
+            null,
+            null,
+            true,
+            "年末年始メンテナンスのお知らせ",
+            "12/31 深夜にメンテナンスを実施します。",
+            true,
+            1L,
+            "admin",
+            "管理者",
+            0L,
+            OffsetDateTime.now(),
+            OffsetDateTime.now(),
+            false,
+            false);
+    when(apiClient.listNews("jwt-token", null, null, null, 0, 5))
+        .thenReturn(new PageDto<>(List.of(latestNewsItem), 0, 5, 1L, 1));
 
     mockMvc
         .perform(get("/").session(authenticatedSession()))
         .andExpect(status().isOk())
         .andExpect(view().name("index"))
-        .andExpect(model().attributeExists("myPage", "recentActivities"))
+        .andExpect(model().attributeExists("myPage", "recentActivities", "latestNews"))
+        .andExpect(content().string(containsString("最新のお知らせ")))
+        .andExpect(content().string(containsString("年末年始メンテナンスのお知らせ")))
+        .andExpect(content().string(containsString("ピン留め")))
+        .andExpect(content().string(containsString("全体")))
         .andExpect(content().string(containsString("期限間近・期限超過チケット")))
         .andExpect(content().string(containsString("遅延チケット")))
         .andExpect(content().string(containsString("グループ: 開発チーム")))
@@ -142,6 +167,37 @@ class HomeControllerTest {
         .andExpect(content().string(containsString("ウォッチ対象")))
         .andExpect(content().string(containsString("最近の活動")))
         .andExpect(content().string(containsString("#99 最近の活動テスト")));
+  }
+
+  @Test
+  void indexShowsEmptyMessageWhenNoLatestNews() throws Exception {
+    when(apiClient.getHealthStatus()).thenReturn(new HealthStatusDto("UP", true));
+    when(apiClient.listProjects("jwt-token")).thenReturn(List.of());
+    when(apiClient.searchIssues("jwt-token", null, null, null, null, null, 0, 5))
+        .thenReturn(new PageDto<>(List.of(), 0, 5, 0L, 0));
+    when(apiClient.getMyPage("jwt-token"))
+        .thenReturn(
+            new MyPageResponseDto(
+                LocalDate.of(2026, 12, 24), 7, 10, 0, 0, 0, 0, List.of(), List.of(), List.of()));
+    when(apiClient.getActivities("jwt-token", null, null, null, null, 10))
+        .thenReturn(
+            new ActivityResponseDto(
+                LocalDate.of(2026, 12, 24),
+                LocalDate.of(2026, 11, 25),
+                LocalDate.of(2026, 12, 24),
+                null,
+                List.of(),
+                10,
+                false,
+                List.of()));
+    when(apiClient.listNews("jwt-token", null, null, null, 0, 5))
+        .thenReturn(new PageDto<>(List.of(), 0, 5, 0L, 0));
+
+    mockMvc
+        .perform(get("/").session(authenticatedSession()))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("最新のお知らせ")))
+        .andExpect(content().string(containsString("お知らせはありません。")));
   }
 
   @Test

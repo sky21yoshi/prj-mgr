@@ -88,3 +88,4 @@
 
 - **管理者によるパスワード初期化**: システム管理者向けのユーザー一覧画面から対象ユーザーのパスワードを初期化する機能が実装済み（`frontend/.../controller/AdminUserController.java`, `backend/.../controller/UserController.java`）。
 - **ユーザー自身のプロフィール・パスワード・下位ロール変更**: ヘッダーのユーザー名リンク（`/profile`）から基本情報編集、パスワード変更、システム権限の自己降格、および参加プロジェクトの同等以下ロール追加を行う機能が実装済み（`frontend/.../controller/ProfileController.java`, `backend/.../controller/UserController.java`）。
+- **ニュース（お知らせ）＋マイページ連携**: プロジェクトニュースおよびシステム管理者専用のシステム全体のお知らせ（`project_id IS NULL`）の投稿・一覧（ピン留め優先・キーワード/スコープ検索・検索条件保持）・詳細（Markdown サニタイズ描画・コメント投稿/編集/削除）・活動タイムライン（`NEWS_CREATED`）連携およびマイページ上部サマリー直下への最新 5 件自動表示を実装済み（`DDL/11_create_news_tables.sql`, `backend/.../service/NewsService.java`, `backend/.../controller/NewsController.java`, `frontend/.../controller/NewsController.java`, `frontend/.../controller/HomeController.java`）。

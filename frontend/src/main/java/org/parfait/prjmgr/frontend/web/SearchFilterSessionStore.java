@@ -30,7 +30,19 @@ public class SearchFilterSessionStore {
   public static final String SCREEN_TIME_REPORT = "time-report";
   public static final String SCREEN_ISSUE_TEMPLATES = "issue-templates";
   public static final String SCREEN_ADMIN_HOLIDAYS = "admin-holidays";
+  public static final String SCREEN_NEWS = "news";
+  public static final String SCREEN_PROJECT_NEWS_PREFIX = "project-news:";
   public static final String SCREEN_ROADMAP_PREFIX = "roadmap:";
+
+  /**
+   * プロジェクトニュース一覧画面用のプロジェクト単位画面キーを生成します。
+   *
+   * @param projectId プロジェクト ID
+   * @return 画面キー
+   */
+  public static String projectNewsScreenKey(Long projectId) {
+    return SCREEN_PROJECT_NEWS_PREFIX + projectId;
+  }
 
   /**
    * ロードマップ画面用のプロジェクト単位画面キーを生成します。

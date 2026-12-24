@@ -1219,4 +1219,70 @@ public final class ApiDtos {
       int overrunIssueCount,
       List<TimeBudgetProjectRowDto> projects,
       List<TimeBudgetIssueRowDto> issues) {}
+
+  /** ニュース作成・更新リクエスト DTO。 */
+  public record NewsRequest(
+      Long projectId, String title, String summary, String content, Boolean pinned) {}
+
+  /** ニュース一覧・マイページ表示用 DTO。 */
+  public record NewsSummaryDto(
+      Long id,
+      Long projectId,
+      String projectIdentifier,
+      String projectName,
+      boolean global,
+      String title,
+      String summary,
+      boolean pinned,
+      Long authorId,
+      String authorUsername,
+      String authorDisplayName,
+      long commentCount,
+      OffsetDateTime createdAt,
+      OffsetDateTime updatedAt,
+      boolean canEdit,
+      boolean canDelete) {}
+
+  /** ニュースコメント作成・更新リクエスト DTO。 */
+  public record NewsCommentRequest(String content) {}
+
+  /** ニュースコメント DTO。 */
+  public record NewsCommentDto(
+      Long id,
+      Long newsId,
+      Long userId,
+      String username,
+      String userDisplayName,
+      String content,
+      OffsetDateTime createdAt,
+      OffsetDateTime updatedAt,
+      boolean edited,
+      boolean canEdit,
+      boolean canDelete) {}
+
+  /** ニュース詳細 DTO（コメント一覧含む）。 */
+  public record NewsDetailDto(
+      Long id,
+      Long projectId,
+      String projectIdentifier,
+      String projectName,
+      boolean global,
+      String title,
+      String summary,
+      String content,
+      boolean pinned,
+      Long authorId,
+      String authorUsername,
+      String authorDisplayName,
+      long commentCount,
+      OffsetDateTime createdAt,
+      OffsetDateTime updatedAt,
+      boolean canEdit,
+      boolean canDelete,
+      boolean canComment,
+      List<NewsCommentDto> comments) {}
+
+  /** ニュース作成権限確認 DTO。 */
+  public record NewsPermissionDto(
+      boolean canCreateGlobal, boolean canCreateInProject, List<Long> creatableProjectIds) {}
 }

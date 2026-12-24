@@ -141,7 +141,7 @@
 
 - **Endpoint**: `PUT /api/news/{id}`
 - **Request Body (`NewsRequest`)**:
-  - `title`, `summary`, `content`, `pinned` を更新（対象スコープ `projectId` は原則維持。指定された場合も所属変更は禁止または権限検証）。
+  - `title`, `summary`, `content`, `pinned` を更新する。所属プロジェクト（`projectId`）は更新不可とし、既存ニュースの所属プロジェクト（またはシステム全体）を維持する。
 - **Authorization**:
   - システム全体のお知らせ: システム管理者のみ
   - プロジェクトニュース: 対象プロジェクトの `ISSUE_EDIT` またはシステム管理者

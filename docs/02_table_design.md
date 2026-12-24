@@ -441,3 +441,35 @@ erDiagram
 | `created_at` | `TIMESTAMPTZ` | NO | `CURRENT_TIMESTAMP` | - | 記録日時 |
 
 - インデックス: `idx_wiki_page_revisions_page_id (wiki_page_id)`, `idx_wiki_page_revisions_created_at (created_at)`
+
+---
+
+### 3.9 ニュース（お知らせ）・コメント（`DDL/11_create_news_tables.sql`）
+
+#### `news`（ニュース記事）
+
+| カラム名 | データ型 | NULL | デフォルト | 制約・キー | 説明 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| `id` | `BIGINT` | NO | IDENTITY | PK (`GENERATED ALWAYS`) | ニュース ID |
+| `project_id` | `BIGINT` | YES | `NULL` | FK → `projects(id)` (`ON DELETE CASCADE`) | 所属プロジェクト ID（`NULL` 時はシステム全体のお知らせ） |
+| `title` | `VARCHAR(200)` | NO | - | - | タイトル（必須・最大 200 文字） |
+| `summary` | `VARCHAR(500)` | YES | `NULL` | - | 要約（任意・最大 500 文字） |
+| `content` | `TEXT` | YES | `NULL` | - | 本文（マークダウン形式・任意） |
+| `pinned` | `BOOLEAN` | NO | `FALSE` | - | ピン留めフラグ |
+| `author_id` | `BIGINT` | NO | - | FK → `users(id)` | 投稿者ユーザー ID |
+| `created_at` / `updated_at` | `TIMESTAMPTZ` | NO | `CURRENT_TIMESTAMP` | - | 作成・最終更新日時 |
+
+- インデックス: `idx_news_project_id (project_id)`, `idx_news_pinned_created_at (pinned DESC, created_at DESC, id DESC)`, `idx_news_created_at (created_at DESC)`
+
+#### `news_comments`（ニュースコメント）
+
+| カラム名 | データ型 | NULL | デフォルト | 制約・キー | 説明 |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| `id` | `BIGINT` | NO | IDENTITY | PK (`GENERATED ALWAYS`) | コメント ID |
+| `news_id` | `BIGINT` | NO | - | FK → `news(id)` (`ON DELETE CASCADE`) | 対象ニュース ID |
+| `user_id` | `BIGINT` | NO | - | FK → `users(id)` | 投稿者ユーザー ID |
+| `content` | `TEXT` | NO | - | - | コメント本文（マークダウン形式・必須） |
+| `created_at` | `TIMESTAMPTZ` | NO | `CURRENT_TIMESTAMP` | - | 投稿日時 |
+| `updated_at` | `TIMESTAMPTZ` | YES | `NULL` | - | 編集日時（未編集時は `NULL`） |
+
+- インデックス: `idx_news_comments_news_id_created_at (news_id, created_at ASC, id ASC)`

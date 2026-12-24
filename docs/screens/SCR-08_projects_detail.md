@@ -79,6 +79,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | 初期表示 | `SCR-06` 等からの遷移 | `GET /projects/{id}` | 1. JWT 検証。<br>2. マスタ・プロジェクト詳細・バージョン一覧・メンバー一覧・ユーザー一覧の 5 API を順次呼び出し。<br>3. `currentUser`, `project`, `versions`, `members`, `users`, `roles` を Model に設定し表示。 | 自画面 (`projects/detail.html`) |
 | チケット一覧表示 | 「チケット一覧」ボタン | `GET /issues?projectId={id}` | 当該プロジェクトで絞り込んだチケット一覧へ遷移。 | チケット一覧 (`/issues?projectId={id}`) |
+| お知らせ一覧表示 | 「お知らせ」ボタン | `GET /projects/{id}/news` | 当該プロジェクトのお知らせ一覧（SCR-28）へ遷移。 | `SCR-28` (`/projects/{id}/news`) |
 | チケット起票 | 「チケット起票」ボタン | `GET /issues/new?projectId={id}` | 当該プロジェクトを初期選択したチケット起票画面へ遷移。 | チケット起票 (`/issues/new?projectId={id}`) |
 | プロジェクト編集 | 「編集」ボタン | `GET /projects/{id}/edit` | プロジェクト編集フォームへ遷移。 | `SCR-07` (`/projects/{id}/edit`) |
 | プロジェクト削除 | 「削除」ボタン（概要カード） | `POST /projects/{id}/delete` | 1. インライン JS: `onclick="return confirm('このプロジェクトを削除しますか？')"` を実行。キャンセル時は送信中止。<br>2. 承認時: `apiClient.deleteProject(token, id)` を呼び出し。<br>3. `successMessage="プロジェクトを削除しました。"` を設定し一覧へリダイレクト。 | 成功: `SCR-06` (`/projects`) |

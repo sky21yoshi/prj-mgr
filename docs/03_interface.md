@@ -600,3 +600,21 @@ Authorization: Bearer <accessToken>
 
 - **`GET /api/kanban` クエリパラメータ**: `projectId`, `trackerId`, `priorityId`, `assigneeId`, `assigneeGroupId`, `unassigned`, `versionId`, `keyword`, `includeClosed`（既定 `true`）, `limit`（既定・最大 500）。
 - **`PATCH /api/kanban/issues/{issueId}/status` リクエスト／レスポンス**: `{"statusId": 2}` → `KanbanMoveResponse`（`issueId`, `statusId`, `statusName`, `closed`, `doneRatio`, `overdue`, `changed`, `parentRefreshRequired`）。同一ステータス指定時は `changed=false` で履歴記録なし。
+
+---
+
+## ニュース（お知らせ）・コメント API（Bearer JWT 必須）
+
+| メソッド | パス | 概要 | 権限 |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/news` | 閲覧可能なニュース一覧（`scope=ALL\|GLOBAL\|PROJECT`, `projectId`, `q`, `page`, `size`、ピン留め優先・作成日時降順）。マイページ連携時は `size=5` で取得 | 認証ユーザー（非公開 PJ は閲覧権限必須） |
+| `GET` | `/api/news/permissions` | ニュース作成権限確認（`projectId` 任意、`canCreateGlobal` / `canCreateInProject` / `creatableProjectIds`） | 認証ユーザー |
+| `GET` | `/api/news/{id}` | ニュース詳細（コメント一覧・`canEdit`/`canDelete`/`canComment` 含む） | 閲覧権限（全体は全認証ユーザー） |
+| `POST` | `/api/news` | ニュース新規作成（`projectId=null` はシステム全体のお知らせ） | 全体: 管理者のみ / PJ: `ISSUE_EDIT` または管理者 |
+| `PUT` | `/api/news/{id}` | ニュース更新（`title`, `summary`, `content`, `pinned`、所属プロジェクト変更不可） | 全体: 管理者のみ / PJ: `ISSUE_EDIT` または管理者 |
+| `DELETE` | `/api/news/{id}` | ニュースおよび紐づくコメントを削除 | 全体: 管理者のみ / PJ: `ISSUE_DELETE` / `PROJECT_MANAGE` / 管理者 |
+| `POST` | `/api/news/{id}/comments` | ニュースコメント投稿 | 対象ニュースの閲覧権限 |
+| `PUT` | `/api/news/{id}/comments/{commentId}` | ニュースコメント編集（`edited=true`, `updatedAt` 更新） | 投稿者本人またはシステム管理者 |
+| `DELETE` | `/api/news/{id}/comments/{commentId}` | ニュースコメント削除 | 投稿者本人・管理者・PJ の `ISSUE_DELETE`/`PROJECT_MANAGE` |
+
+- **活動タイムライン拡張 (`GET /api/activities`)**: `types` に `NEWS_CREATED` を追加（プロジェクトニュースは対象 PJ・横断活動へ、システム全体のお知らせは横断活動へ `projectName="システム全体"` として反映）。

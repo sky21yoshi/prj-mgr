@@ -31,6 +31,7 @@
 | SCR-21 | ロードマップ | `/projects/{id}/roadmap` | `templates/projects/roadmap.html` | 必須（プロジェクト閲覧権限） | [SCR-21_projects_roadmap.md](SCR-21_projects_roadmap.md) |
 | SCR-26 | プロジェクト Wiki（一覧・詳細・編集・版履歴・差分） | `/projects/{id}/wiki/**` | `templates/wiki/*.html` | 必須（編集 `ISSUE_EDIT`／削除 `ISSUE_DELETE` or `PROJECT_MANAGE`） | [SCR-26_wiki.md](SCR-26_wiki.md) |
 | SCR-27 | 工数集計・予実レポート | `/time-entries/report` | `templates/time-entries/report.html` | 必須（閲覧可能プロジェクト限定） | [SCR-27_time_report.md](SCR-27_time_report.md) |
+| SCR-28 | ニュース（お知らせ） | `/news/**`, `/projects/{id}/news/**` | `templates/news/*.html` | 必須（全体は管理者限定、PJ は `ISSUE_EDIT` / `ISSUE_DELETE` / `PROJECT_MANAGE`） | [SCR-28_news.md](SCR-28_news.md) |
 
 ### 1.3 チケット基本・工程表・カレンダー・カンバン・活動系（7 画面）
 
@@ -90,6 +91,7 @@
 | `ガントチャート` | `currentUser != null` | `GET /gantt`（SCR-19） |
 | `カレンダー` | `currentUser != null` | `GET /calendar`（SCR-24） |
 | `カンバン` | `currentUser != null` | `GET /kanban`（SCR-25） |
+| `お知らせ` | `currentUser != null` | `GET /news`（SCR-28） |
 | `テンプレート` | `currentUser != null` | `GET /issue-templates`（SCR-16） |
 | `工数管理` | `currentUser != null` | `GET /time-entries`（SCR-09） |
 | `ユーザー管理` | `currentUser != null && currentUser.admin` | `GET /admin/users`（SCR-05） |

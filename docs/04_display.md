@@ -32,6 +32,7 @@
 | 20 | 活動（アクティビティ） | `/activities` | [activities/index.html](../frontend/src/main/resources/templates/activities/index.html) | 必須 | チケット起票・更新/コメント・工数記録・コミットの JST 日付別タイムライン表示・絞り込み・期間移動 |
 | 21 | カレンダー | `/calendar` | [calendar/index.html](../frontend/src/main/resources/templates/calendar/index.html) | 必須 | チケットの開始予定日・期日（日付マーカー方式）・バージョンマイルストーン・祝日を日曜始まりの月／週カレンダーで俯瞰・絞り込み・密集日モーダル表示 |
 | 22 | カンバンボード | `/kanban` | [kanban/index.html](../frontend/src/main/resources/templates/kanban/index.html) | 必須 | ステータス別縦列でのチケットカード一覧（期日昇順→優先度順→更新日時降順）・D&D／代替セレクトによるステータス即時更新・絞り込み・クローズ列切替 |
+| 23 | ニュース（お知らせ） | `/news/**`, `/projects/{id}/news/**` | [news/list.html](../frontend/src/main/resources/templates/news/list.html), [detail.html](../frontend/src/main/resources/templates/news/detail.html), [form.html](../frontend/src/main/resources/templates/news/form.html) | 必須 | プロジェクトニュースおよびシステム全体のお知らせの投稿・一覧（ピン留め優先・検索条件保持）・詳細（Markdown 描画・コメント編集/削除）・マイページ上部サマリー直下への最新 5 件連携 |
 
 ---
 
