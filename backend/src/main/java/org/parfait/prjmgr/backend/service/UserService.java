@@ -360,6 +360,9 @@ public class UserService {
       throw new AccessDeniedException("システム管理者権限への昇格は許可されていません");
     }
     if (Boolean.FALSE.equals(request.admin()) && user.isAdmin()) {
+      if (userRepository.countByAdminTrueAndActiveTrue() <= 1) {
+        throw new IllegalArgumentException("有効なシステム管理者が 1 名しか存在しないため、管理者権限を解除できません");
+      }
       user.setAdmin(false);
     }
 

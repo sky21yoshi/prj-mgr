@@ -306,16 +306,20 @@ public class WikiController {
   public ResponseEntity<byte[]> export(
       @PathVariable Long projectId, @PathVariable Long pageId, HttpSession session) {
     String token = sessionAuthHelper.requireToken(session);
-    WikiPageDto page = apiClient.getWikiPage(token, projectId, pageId);
-    byte[] bytes = apiClient.exportWikiPage(token, projectId, pageId);
-    String safeName = page.title().replaceAll("[\\\\/:*?\"<>|\\r\\n]", "_").trim();
-    String fileName = (safeName.isEmpty() ? "wiki-page" : safeName) + ".md";
-    ContentDisposition disposition =
-        ContentDisposition.attachment().filename(fileName, StandardCharsets.UTF_8).build();
+    // バックエンドの Content-Disposition ヘッダーを中継し、getWikiPage の重複呼び出しを解消する
+    ResponseEntity<byte[]> upstream = apiClient.exportWikiPageWithHeaders(token, projectId, pageId);
+    String disposition = upstream.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION);
+    if (disposition == null || disposition.isBlank()) {
+      disposition =
+          ContentDisposition.attachment()
+              .filename("wiki-page.md", StandardCharsets.UTF_8)
+              .build()
+              .toString();
+    }
     return ResponseEntity.ok()
         .contentType(MARKDOWN_UTF8)
-        .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-        .body(bytes);
+        .header(HttpHeaders.CONTENT_DISPOSITION, disposition)
+        .body(upstream.getBody());
   }
 
   private Map<String, Long> buildTitleToIdMap(List<WikiPageListItemDto> pages) {

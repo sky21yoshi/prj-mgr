@@ -124,19 +124,23 @@ public class TimeReportController {
     TimeReportSummaryDto summary = null;
     TimeBudgetReportDto budget = null;
     try {
-      summary =
-          apiClient.getTimeReportSummary(
-              token,
-              projectId,
-              userId,
-              activityName,
-              from,
-              to,
-              effectiveGroupBy,
-              effectiveGranularity);
-      budget =
-          apiClient.getTimeBudgetReport(
-              token, projectId, versionId, effectiveOverrunOnly, effectiveIncludeClosed);
+      // 非アクティブなタブの重い集計 API 呼び出しを回避し、表示中タブのみ取得する
+      if ("budget".equals(activeTab)) {
+        budget =
+            apiClient.getTimeBudgetReport(
+                token, projectId, versionId, effectiveOverrunOnly, effectiveIncludeClosed);
+      } else {
+        summary =
+            apiClient.getTimeReportSummary(
+                token,
+                projectId,
+                userId,
+                activityName,
+                from,
+                to,
+                effectiveGroupBy,
+                effectiveGranularity);
+      }
       if (hasExplicitParams) {
         Map<String, List<String>> toSave = new LinkedHashMap<>();
         SearchFilterSessionStore.putSingle(toSave, "tab", activeTab);

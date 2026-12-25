@@ -18,4 +18,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
   /** 指定されたメールアドレスのユーザーが存在するか判定します。 */
   boolean existsByEmail(String email);
+
+  /** 有効なシステム管理者の件数を返します。 */
+  long countByAdminTrueAndActiveTrue();
 }

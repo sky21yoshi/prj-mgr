@@ -8,6 +8,7 @@ import org.parfait.prjmgr.backend.dto.TimeSummaryResponse;
 import org.parfait.prjmgr.backend.security.UserPrincipal;
 import org.parfait.prjmgr.backend.service.TimeEntryService;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
@@ -55,9 +56,16 @@ public class TimeEntryController {
       @RequestParam(required = false) LocalDate to,
       @PageableDefault(size = 20) Pageable pageable,
       @AuthenticationPrincipal UserPrincipal principal) {
+    Pageable safePageable =
+        pageable == null || pageable.isUnpaged()
+            ? PageRequest.of(0, 20)
+            : PageRequest.of(
+                Math.max(0, pageable.getPageNumber()),
+                Math.min(Math.max(1, pageable.getPageSize()), 500),
+                pageable.getSort());
     return ResponseEntity.ok(
         timeEntryService.searchTimeEntries(
-            projectId, issueId, userId, from, to, principal.getId(), pageable));
+            projectId, issueId, userId, from, to, principal.getId(), safePageable));
   }
 
   /**

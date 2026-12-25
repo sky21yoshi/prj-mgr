@@ -70,4 +70,40 @@ public interface IssueRepository
       @Param("from") OffsetDateTime from,
       @Param("to") OffsetDateTime to,
       Pageable pageable);
+
+  /**
+   * 予実比較レポート向けに、対象プロジェクト群のチケットを関連エンティティごと一括取得します（N+1 回避）。
+   *
+   * @param projectIds 対象プロジェクト ID 群
+   * @return 関連エンティティ読み込み済みのチケット一覧
+   */
+  @Query(
+      "SELECT i FROM Issue i"
+          + " JOIN FETCH i.project"
+          + " JOIN FETCH i.tracker"
+          + " JOIN FETCH i.status"
+          + " LEFT JOIN FETCH i.version"
+          + " LEFT JOIN FETCH i.parent"
+          + " WHERE i.project.id IN :projectIds")
+  List<Issue> findByProjectIdsForBudgetReport(@Param("projectIds") Collection<Long> projectIds);
+
+  /**
+   * 一括編集画面向けに、指定チケット ID 群を関連エンティティごと一括取得します。
+   *
+   * @param ids 取得対象のチケット ID 群
+   * @return チケット一覧
+   */
+  @Query(
+      "SELECT i FROM Issue i"
+          + " JOIN FETCH i.project"
+          + " JOIN FETCH i.tracker"
+          + " JOIN FETCH i.status"
+          + " JOIN FETCH i.priority"
+          + " JOIN FETCH i.author"
+          + " LEFT JOIN FETCH i.assignee"
+          + " LEFT JOIN FETCH i.assigneeGroup"
+          + " LEFT JOIN FETCH i.version"
+          + " LEFT JOIN FETCH i.parent"
+          + " WHERE i.id IN :ids")
+  List<Issue> findAllByIdInWithDetails(@Param("ids") Collection<Long> ids);
 }

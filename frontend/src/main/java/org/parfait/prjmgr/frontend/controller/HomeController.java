@@ -13,6 +13,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
+import org.parfait.prjmgr.frontend.web.UnauthorizedSessionException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -74,9 +75,12 @@ public class HomeController {
         model.addAttribute("myPage", myPage);
         model.addAttribute("recentActivities", recentActivities);
         model.addAttribute("latestNews", latestNews);
+      } catch (UnauthorizedSessionException ex) {
+        // トークン期限切れ等で 401 が返った場合はセッションを破棄し、トップページを未ログイン表示へフォールバックする
+        sessionAuthHelper.clear(session);
+        model.addAttribute("currentUser", null);
       } catch (BackendApiException ex) {
         if (ex.getStatusCode() == 401) {
-          // トークン期限切れ等で 401 が返った場合はセッションを破棄し、トップページを未ログイン表示へフォールバックする
           sessionAuthHelper.clear(session);
           model.addAttribute("currentUser", null);
         } else {

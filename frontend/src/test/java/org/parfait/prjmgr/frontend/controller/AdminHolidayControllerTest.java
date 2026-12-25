@@ -3,6 +3,7 @@ package org.parfait.prjmgr.frontend.controller;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -67,7 +68,6 @@ class AdminHolidayControllerTest {
             "COMPANY",
             OffsetDateTime.now(),
             OffsetDateTime.now());
-    when(apiClient.listHolidays("jwt-token", 2026)).thenReturn(List.of(holiday));
     when(apiClient.listHolidays("jwt-token", null)).thenReturn(List.of(holiday));
     when(apiClient.createHoliday(eq("jwt-token"), any(HolidayRequest.class))).thenReturn(holiday);
     when(apiClient.updateHoliday(eq("jwt-token"), eq(1L), any(HolidayRequest.class)))
@@ -78,6 +78,8 @@ class AdminHolidayControllerTest {
         .andExpect(status().isOk())
         .andExpect(view().name("admin/holidays"))
         .andExpect(content().string(containsString("年末休業")));
+
+    verify(apiClient, never()).listHolidays("jwt-token", 2026);
 
     mockMvc
         .perform(

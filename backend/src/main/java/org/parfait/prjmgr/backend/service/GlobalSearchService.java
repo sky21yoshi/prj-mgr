@@ -321,6 +321,10 @@ public class GlobalSearchService {
   private Specification<Issue> buildIssueSpec(
       Set<Long> projectIds, List<String> patterns, boolean titleOnly) {
     return (root, query, cb) -> {
+      if (isDataQuery(query)) {
+        root.fetch("project", JoinType.LEFT);
+        root.fetch("author", JoinType.LEFT);
+      }
       List<Predicate> preds = new ArrayList<>();
       preds.add(root.get("project").get("id").in(projectIds));
       for (String pattern : patterns) {
@@ -340,6 +344,11 @@ public class GlobalSearchService {
   private Specification<WikiPage> buildWikiSpec(
       Set<Long> projectIds, List<String> patterns, boolean titleOnly) {
     return (root, query, cb) -> {
+      if (isDataQuery(query)) {
+        root.fetch("project", JoinType.LEFT);
+        root.fetch("author", JoinType.LEFT);
+        root.fetch("updatedBy", JoinType.LEFT);
+      }
       List<Predicate> preds = new ArrayList<>();
       preds.add(root.get("project").get("id").in(projectIds));
       for (String pattern : patterns) {
@@ -359,6 +368,10 @@ public class GlobalSearchService {
   private Specification<IssueJournal> buildCommentSpec(
       Set<Long> projectIds, List<String> patterns) {
     return (root, query, cb) -> {
+      if (isDataQuery(query)) {
+        root.fetch("issue", JoinType.INNER).fetch("project", JoinType.INNER);
+        root.fetch("user", JoinType.LEFT);
+      }
       List<Predicate> preds = new ArrayList<>();
       preds.add(root.get("issue").get("project").get("id").in(projectIds));
       preds.add(cb.isNotNull(root.get("notes")));
@@ -373,6 +386,9 @@ public class GlobalSearchService {
   private Specification<RepositoryCommit> buildCommitSpec(
       Set<Long> projectIds, List<String> patterns) {
     return (root, query, cb) -> {
+      if (isDataQuery(query)) {
+        root.fetch("repository", JoinType.INNER).fetch("project", JoinType.INNER);
+      }
       List<Predicate> preds = new ArrayList<>();
       preds.add(root.get("repository").get("project").get("id").in(projectIds));
       for (String pattern : patterns) {
@@ -388,6 +404,10 @@ public class GlobalSearchService {
   private Specification<News> buildNewsSpec(
       Set<Long> projectIds, boolean includeGlobal, List<String> patterns, boolean titleOnly) {
     return (root, query, cb) -> {
+      if (isDataQuery(query)) {
+        root.fetch("project", JoinType.LEFT);
+        root.fetch("author", JoinType.LEFT);
+      }
       List<Predicate> preds = new ArrayList<>();
       var projectJoin = root.join("project", JoinType.LEFT);
       if (includeGlobal) {
@@ -418,6 +438,10 @@ public class GlobalSearchService {
   private Specification<NewsComment> buildNewsCommentSpec(
       Set<Long> projectIds, boolean includeGlobal, List<String> patterns) {
     return (root, query, cb) -> {
+      if (isDataQuery(query)) {
+        root.fetch("news", JoinType.INNER).fetch("project", JoinType.LEFT);
+        root.fetch("user", JoinType.LEFT);
+      }
       List<Predicate> preds = new ArrayList<>();
       var newsJoin = root.join("news", JoinType.INNER);
       var projectJoin = newsJoin.join("project", JoinType.LEFT);
@@ -436,6 +460,14 @@ public class GlobalSearchService {
       }
       return cb.and(preds.toArray(new Predicate[0]));
     };
+  }
+
+  private boolean isDataQuery(jakarta.persistence.criteria.CriteriaQuery<?> query) {
+    if (query == null) {
+      return false;
+    }
+    Class<?> resultType = query.getResultType();
+    return resultType != Long.class && resultType != long.class;
   }
 
   private GlobalSearchItemResponse toIssueItem(Issue issue, List<String> terms) {

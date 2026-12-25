@@ -84,6 +84,10 @@ public class Issue {
   @Column(name = "done_ratio", nullable = false)
   private short doneRatio = 0;
 
+  @jakarta.persistence.Version
+  @Column(name = "version", nullable = false)
+  private int lockVersion = 0;
+
   @Column(name = "created_at", nullable = false, updatable = false)
   private OffsetDateTime createdAt;
 

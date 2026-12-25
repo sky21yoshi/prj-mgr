@@ -3,6 +3,7 @@ package org.parfait.prjmgr.frontend.controller;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -93,8 +94,9 @@ class IssueBulkEditCsvControllerTest {
         .andExpect(redirectedUrl("/issues"))
         .andExpect(flash().attributeExists("errorMessage"));
 
-    when(apiClient.getIssue("jwt-token", 10L)).thenReturn(sampleIssue(10L, 1L, "PJ1", "題名10"));
-    when(apiClient.getIssue("jwt-token", 20L)).thenReturn(sampleIssue(20L, 2L, "PJ2", "題名20"));
+    when(apiClient.getIssuesByIds("jwt-token", List.of(10L, 20L)))
+        .thenReturn(
+            List.of(sampleIssue(10L, 1L, "PJ1", "題名10"), sampleIssue(20L, 2L, "PJ2", "題名20")));
 
     mockMvc
         .perform(get("/issues/bulk-edit").session(session).param("issueIds", "10", "20"))
@@ -102,6 +104,9 @@ class IssueBulkEditCsvControllerTest {
         .andExpect(view().name("issues/bulk-edit"))
         .andExpect(model().attribute("singleProject", false))
         .andExpect(content().string(containsString("複数プロジェクトのチケットが選択されているため")));
+
+    verify(apiClient).getIssuesByIds("jwt-token", List.of(10L, 20L));
+    verify(apiClient, never()).getIssue(eq("jwt-token"), any());
   }
 
   @Test

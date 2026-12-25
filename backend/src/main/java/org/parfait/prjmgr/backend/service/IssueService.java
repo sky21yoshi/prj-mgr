@@ -992,7 +992,12 @@ public class IssueService {
     issue.setTracker(tracker);
     issue.setStatus(status);
     issue.setPriority(priority);
-    issue.setParent(request.parentId() != null ? getIssueEntity(request.parentId()) : null);
+    Issue parent = request.parentId() != null ? getIssueEntity(request.parentId()) : null;
+    Long existingParentId = issue.getParent() != null ? issue.getParent().getId() : null;
+    if (!Objects.equals(existingParentId, request.parentId())) {
+      validateNoIssueCycle(issue.getId(), parent);
+    }
+    issue.setParent(parent);
     Version version = request.versionId() != null ? getVersionEntity(request.versionId()) : null;
     if (version != null && !version.getProject().getId().equals(project.getId())) {
       throw new IllegalArgumentException("指定されたバージョンは対象プロジェクトに属していません");
@@ -1088,9 +1093,71 @@ public class IssueService {
    * @param id グループID
    * @return グループエンティティ
    */
+  /**
+   * 一括編集画面向けに複数チケット ID を 1 クエリで一括取得します（閲覧権限のあるチケットのみ返却）。
+   *
+   * @param ids 取得対象のチケット ID リスト（最大 500 件）
+   * @param viewerUserId 閲覧実行ユーザーの ID
+   * @return 要求順に並べた閲覧可能チケット一覧
+   */
+  @Transactional(readOnly = true)
+  public List<IssueResponse> getIssuesByIds(List<Long> ids, Long viewerUserId) {
+    if (ids == null || ids.isEmpty()) {
+      return List.of();
+    }
+    List<Long> uniqueIds = ids.stream().filter(Objects::nonNull).distinct().limit(500).toList();
+    if (uniqueIds.isEmpty()) {
+      return List.of();
+    }
+    boolean isAdmin = authorizationService.isSystemAdmin(viewerUserId);
+    Set<Long> memberProjectIds =
+        isAdmin ? Set.of() : new HashSet<>(authorizationService.findMemberProjectIds(viewerUserId));
+
+    List<Issue> loaded = issueRepository.findAllByIdInWithDetails(uniqueIds);
+    Map<Long, Issue> accessibleById = new HashMap<>();
+    for (Issue issue : loaded) {
+      Project p = issue.getProject();
+      if (isAdmin || p.isPublicProject() || memberProjectIds.contains(p.getId())) {
+        accessibleById.put(issue.getId(), issue);
+      }
+    }
+    List<IssueResponse> result = new ArrayList<>(accessibleById.size());
+    for (Long id : uniqueIds) {
+      Issue issue = accessibleById.get(id);
+      if (issue != null) {
+        result.add(IssueResponse.from(issue));
+      }
+    }
+    return result;
+  }
+
   private UserGroup getUserGroupEntity(Long id) {
     return userGroupRepository
         .findById(id)
         .orElseThrow(() -> new ResourceNotFoundException("グループが見つかりません: " + id));
+  }
+
+  /**
+   * 親チケット設定により自己参照または 2 段以上の循環参照が発生しないことを検証します。
+   *
+   * @param issueId 対象チケット ID（新規作成時は {@code null}）
+   * @param candidateParent 親候補チケット（未指定時は {@code null}）
+   */
+  private void validateNoIssueCycle(Long issueId, Issue candidateParent) {
+    if (issueId == null || candidateParent == null) {
+      return;
+    }
+    Set<Long> visited = new HashSet<>();
+    Issue cursor = candidateParent;
+    while (cursor != null) {
+      Long cursorId = cursor.getId();
+      if (issueId.equals(cursorId)) {
+        throw new IllegalArgumentException("親チケットに循環参照（自身または子孫チケット）は設定できません");
+      }
+      if (!visited.add(cursorId)) {
+        break;
+      }
+      cursor = cursor.getParent();
+    }
   }
 }

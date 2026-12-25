@@ -855,6 +855,15 @@ public class IssueController {
               "id", issue.id(),
               "subject", issue.subject(),
               "projectName", issue.projectName()));
+    } catch (org.parfait.prjmgr.frontend.web.UnauthorizedSessionException ex) {
+      sessionAuthHelper.clear(session);
+      try {
+        session.invalidate();
+      } catch (IllegalStateException ignored) {
+        // すでに無効化済み
+      }
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+          .body(Map.of("message", "セッションが切れました。再度ログインしてください。"));
     } catch (BackendApiException ex) {
       return ResponseEntity.status(ex.getStatusCode()).body(Map.of("message", ex.getMessage()));
     }
@@ -1609,11 +1618,9 @@ public class IssueController {
    */
   private void populateBulkEditModel(
       String token, HttpSession session, Model model, List<Long> issueIds) {
-    List<IssueDto> selectedIssues = new ArrayList<>();
+    List<IssueDto> selectedIssues = apiClient.getIssuesByIds(token, issueIds);
     Set<Long> projectIds = new HashSet<>();
-    for (Long id : issueIds) {
-      IssueDto issue = apiClient.getIssue(token, id);
-      selectedIssues.add(issue);
+    for (IssueDto issue : selectedIssues) {
       projectIds.add(issue.projectId());
     }
     boolean singleProject = projectIds.size() == 1;

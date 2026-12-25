@@ -1,6 +1,9 @@
 package org.parfait.prjmgr.backend.service;
 
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.parfait.prjmgr.backend.entity.Project;
 import org.parfait.prjmgr.backend.entity.ProjectMember;
 import org.parfait.prjmgr.backend.entity.User;
@@ -107,6 +110,27 @@ public class AuthorizationService {
                 member.getRoles().stream()
                     .anyMatch(role -> role.getPermissions().contains(permission)))
         .orElse(false);
+  }
+
+  /**
+   * 指定ユーザーがいずれかの指定権限を保持しているプロジェクト ID 集合を 1 クエリで一括取得します（N+1 回避）。
+   *
+   * @param userId 判定対象のユーザー ID
+   * @param permissions いずれかを満たすべき権限コード集合
+   * @return 該当プロジェクト ID 集合
+   */
+  @Transactional(readOnly = true)
+  public Set<Long> findProjectIdsWithAnyPermission(Long userId, Collection<String> permissions) {
+    Set<Long> result = new HashSet<>();
+    for (ProjectMember member : projectMemberRepository.findByUserId(userId)) {
+      boolean matched =
+          member.getRoles().stream()
+              .anyMatch(role -> role.getPermissions().stream().anyMatch(permissions::contains));
+      if (matched) {
+        result.add(member.getProject().getId());
+      }
+    }
+    return result;
   }
 
   /**

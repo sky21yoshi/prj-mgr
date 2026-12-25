@@ -40,6 +40,9 @@ public class HolidayService {
   public List<HolidayResponse> listHolidays(Integer year, LocalDate from, LocalDate to) {
     List<Holiday> holidays;
     if (year != null) {
+      if (year < 1900 || year > 2100) {
+        throw new IllegalArgumentException("対象年は 1900〜2100 の範囲で指定してください");
+      }
       LocalDate start = LocalDate.of(year, 1, 1);
       LocalDate end = LocalDate.of(year, 12, 31);
       holidays = holidayRepository.findByHolidayDateBetweenOrderByHolidayDateAscIdAsc(start, end);

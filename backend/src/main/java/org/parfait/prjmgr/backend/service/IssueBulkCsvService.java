@@ -805,6 +805,8 @@ public class IssueBulkCsvService {
             parent = issueRepository.findById(parentId).orElse(null);
             if (parent == null) {
               errors.add(prefix + " [親チケットID]: 指定された親チケットが見つかりません (ID=" + parentId + ")");
+            } else if (existingIssue != null && hasIssueCycle(existingIssue.getId(), parent)) {
+              errors.add(prefix + " [親チケットID]: 循環参照となる親チケットは設定できません");
             } else {
               Long existingParentId =
                   (isUpdate && existingIssue != null && existingIssue.getParent() != null)
@@ -1262,5 +1264,21 @@ public class IssueBulkCsvService {
     } catch (AccessDeniedException ex) {
       return false;
     }
+  }
+
+  private boolean hasIssueCycle(Long issueId, Issue candidateParent) {
+    Set<Long> visited = new HashSet<>();
+    Issue cursor = candidateParent;
+    while (cursor != null) {
+      Long cursorId = cursor.getId();
+      if (issueId.equals(cursorId)) {
+        return true;
+      }
+      if (!visited.add(cursorId)) {
+        break;
+      }
+      cursor = cursor.getParent();
+    }
+    return false;
   }
 }

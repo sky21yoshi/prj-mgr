@@ -94,26 +94,30 @@ public class WikiService {
     Project project = getProjectEntity(projectId);
     authorizationService.requireProjectView(project, userId);
 
+    if (query == null || query.isBlank()) {
+      List<WikiPageListItemResponse> lightItems =
+          wikiPageRepository.findListItemsByProjectId(projectId);
+      if (lightItems.isEmpty()) {
+        return List.of();
+      }
+      return buildHierarchyListFromItems(lightItems);
+    }
+
     List<WikiPage> allPages = wikiPageRepository.findByProjectIdOrderByTitleAsc(projectId);
     if (allPages.isEmpty()) {
       return List.of();
     }
 
-    if (query != null && !query.isBlank()) {
-      String keyword = query.trim().toLowerCase(Locale.ROOT);
-      List<WikiPageListItemResponse> matched = new ArrayList<>();
-      for (WikiPage page : allPages) {
-        String title = page.getTitle() != null ? page.getTitle().toLowerCase(Locale.ROOT) : "";
-        String content =
-            page.getContent() != null ? page.getContent().toLowerCase(Locale.ROOT) : "";
-        if (title.contains(keyword) || content.contains(keyword)) {
-          matched.add(WikiPageListItemResponse.from(page, 0));
-        }
+    String keyword = query.trim().toLowerCase(Locale.ROOT);
+    List<WikiPageListItemResponse> matched = new ArrayList<>();
+    for (WikiPage page : allPages) {
+      String title = page.getTitle() != null ? page.getTitle().toLowerCase(Locale.ROOT) : "";
+      String content = page.getContent() != null ? page.getContent().toLowerCase(Locale.ROOT) : "";
+      if (title.contains(keyword) || content.contains(keyword)) {
+        matched.add(WikiPageListItemResponse.from(page, 0));
       }
-      return matched;
     }
-
-    return buildHierarchyList(allPages);
+    return matched;
   }
 
   /**
@@ -227,9 +231,9 @@ public class WikiService {
     page.setTitle(title);
     page.setContent(content);
     page.setParent(newParent);
-    page.setVersion(page.getVersion() + 1);
     page.setUpdatedBy(editor);
-    WikiPage saved = wikiPageRepository.save(page);
+    // @Version により flush 時に楽観ロック検証および版番号インクリメントが行われる
+    WikiPage saved = wikiPageRepository.saveAndFlush(page);
 
     saveRevision(saved, comment, editor);
     log.info(
@@ -349,9 +353,9 @@ public class WikiService {
     User operator = getUserEntity(userId);
     page.setTitle(restoredTitle);
     page.setContent(target.getContent());
-    page.setVersion(page.getVersion() + 1);
     page.setUpdatedBy(operator);
-    WikiPage saved = wikiPageRepository.save(page);
+    // @Version により flush 時に楽観ロック検証および版番号インクリメントが行われる
+    WikiPage saved = wikiPageRepository.saveAndFlush(page);
 
     saveRevision(saved, "版 v" + version + " へ復元", operator);
     log.info(
@@ -426,6 +430,61 @@ public class WikiService {
     out.add(WikiPageListItemResponse.from(current, depth));
     for (WikiPage child : childrenByParent.getOrDefault(current.getId(), List.of())) {
       appendTree(child, depth + 1, childrenByParent, visited, out);
+    }
+  }
+
+  private List<WikiPageListItemResponse> buildHierarchyListFromItems(
+      List<WikiPageListItemResponse> allItems) {
+    Map<Long, WikiPageListItemResponse> byId = new HashMap<>();
+    for (WikiPageListItemResponse item : allItems) {
+      byId.put(item.id(), item);
+    }
+    List<WikiPageListItemResponse> roots = new ArrayList<>();
+    Map<Long, List<WikiPageListItemResponse>> childrenByParent = new HashMap<>();
+    for (WikiPageListItemResponse item : allItems) {
+      Long parentId = item.parentId();
+      if (parentId == null || !byId.containsKey(parentId)) {
+        roots.add(item);
+      } else {
+        childrenByParent.computeIfAbsent(parentId, k -> new ArrayList<>()).add(item);
+      }
+    }
+
+    List<WikiPageListItemResponse> ordered = new ArrayList<>(allItems.size());
+    Set<Long> visited = new HashSet<>();
+    for (WikiPageListItemResponse root : roots) {
+      appendTreeItem(root, 0, childrenByParent, visited, ordered);
+    }
+    for (WikiPageListItemResponse item : allItems) {
+      if (!visited.contains(item.id())) {
+        appendTreeItem(item, 0, childrenByParent, visited, ordered);
+      }
+    }
+    return ordered;
+  }
+
+  private void appendTreeItem(
+      WikiPageListItemResponse current,
+      int depth,
+      Map<Long, List<WikiPageListItemResponse>> childrenByParent,
+      Set<Long> visited,
+      List<WikiPageListItemResponse> out) {
+    if (!visited.add(current.id())) {
+      return;
+    }
+    out.add(
+        new WikiPageListItemResponse(
+            current.id(),
+            current.projectId(),
+            current.parentId(),
+            current.title(),
+            current.version(),
+            current.updatedById(),
+            current.updatedByName(),
+            current.updatedAt(),
+            depth));
+    for (WikiPageListItemResponse child : childrenByParent.getOrDefault(current.id(), List.of())) {
+      appendTreeItem(child, depth + 1, childrenByParent, visited, out);
     }
   }
 

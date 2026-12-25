@@ -2,6 +2,7 @@ package org.parfait.prjmgr.backend.repository;
 
 import java.util.List;
 import java.util.Optional;
+import org.parfait.prjmgr.backend.dto.WikiPageListItemResponse;
 import org.parfait.prjmgr.backend.entity.WikiPage;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -15,6 +16,22 @@ public interface WikiPageRepository
 
   /** 指定プロジェクト内の全 Wiki ページをタイトル昇順で取得します。 */
   List<WikiPage> findByProjectIdOrderByTitleAsc(Long projectId);
+
+  /**
+   * 一覧画面向けに本文（{@code content}）を除外し更新者情報を結合した軽量 DTO 一覧を取得します（N+1・巨大本文ロード回避）。
+   *
+   * @param projectId プロジェクト ID
+   * @return タイトル昇順の軽量一覧 DTO（{@code depth} は初期値 0）
+   */
+  @Query(
+      "SELECT new org.parfait.prjmgr.backend.dto.WikiPageListItemResponse("
+          + "w.id, w.project.id, p.id, w.title, w.version, u.id, u.displayName, w.updatedAt, 0)"
+          + " FROM WikiPage w"
+          + " LEFT JOIN w.parent p"
+          + " JOIN w.updatedBy u"
+          + " WHERE w.project.id = :projectId"
+          + " ORDER BY w.title ASC")
+  List<WikiPageListItemResponse> findListItemsByProjectId(@Param("projectId") Long projectId);
 
   /** 指定 ID およびプロジェクト ID に一致する Wiki ページを取得します。 */
   Optional<WikiPage> findByIdAndProjectId(Long id, Long projectId);

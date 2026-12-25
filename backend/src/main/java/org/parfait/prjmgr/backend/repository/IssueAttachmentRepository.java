@@ -5,6 +5,7 @@ import java.util.Optional;
 import org.parfait.prjmgr.backend.dto.IssueAttachmentResponse;
 import org.parfait.prjmgr.backend.entity.IssueAttachment;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -32,6 +33,8 @@ public interface IssueAttachmentRepository extends JpaRepository<IssueAttachment
   /** 指定添付ファイル ID およびチケット ID に一致するレコードを取得します。 */
   Optional<IssueAttachment> findByIdAndIssueId(Long id, Long issueId);
 
-  /** 指定チケット ID に紐づく添付ファイルをすべて削除します。 */
-  void deleteByIssueId(Long issueId);
+  /** 指定チケット ID に紐づく添付ファイルを単一バルク DELETE で削除します（バイナリ列のヒープロード回避）。 */
+  @Modifying(flushAutomatically = true)
+  @Query("DELETE FROM IssueAttachment a WHERE a.issue.id = :issueId")
+  void deleteByIssueId(@Param("issueId") Long issueId);
 }

@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.parfait.prjmgr.backend.entity.WikiPageRevision;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -19,8 +20,10 @@ public interface WikiPageRevisionRepository extends JpaRepository<WikiPageRevisi
   /** 指定 Wiki ページの特定版リビジョンを取得します。 */
   Optional<WikiPageRevision> findByWikiPageIdAndVersion(Long wikiPageId, int version);
 
-  /** 指定 Wiki ページの全リビジョンを削除します。 */
-  void deleteByWikiPageId(Long wikiPageId);
+  /** 指定 Wiki ページの全リビジョンを単一バルク DELETE で削除します。 */
+  @Modifying(flushAutomatically = true)
+  @Query("DELETE FROM WikiPageRevision r WHERE r.wikiPage.id = :wikiPageId")
+  void deleteByWikiPageId(@Param("wikiPageId") Long wikiPageId);
 
   /** 活動タイムライン向けに指定プロジェクト群・期間内の Wiki リビジョンを取得します。 */
   @Query(

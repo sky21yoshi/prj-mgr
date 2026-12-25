@@ -12,6 +12,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 import java.time.OffsetDateTime;
 
 /** プロジェクト Wiki ページエンティティ。 */
@@ -39,6 +40,7 @@ public class WikiPage {
   @Column(nullable = false, columnDefinition = "TEXT")
   private String content = "";
 
+  @Version
   @Column(nullable = false)
   private int version = 1;
 

@@ -19,6 +19,7 @@ import org.parfait.prjmgr.backend.security.UserPrincipal;
 import org.parfait.prjmgr.backend.service.IssueBulkCsvService;
 import org.parfait.prjmgr.backend.service.IssueService;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
@@ -82,6 +83,7 @@ public class IssueController {
       @RequestParam(required = false) Boolean hierarchical,
       @PageableDefault(size = 20) Pageable pageable,
       @AuthenticationPrincipal UserPrincipal principal) {
+    Pageable safePageable = clampPageable(pageable, 500);
     return ResponseEntity.ok(
         issueService.searchIssues(
             projectId,
@@ -97,7 +99,29 @@ public class IssueController {
             keyword,
             hierarchical,
             principal.getId(),
-            pageable));
+            safePageable));
+  }
+
+  /**
+   * 複数チケット ID を一括取得します（一括編集画面向け、最大 500 件）。
+   *
+   * @param ids 取得対象のチケット ID リスト
+   * @param principal 認証済みユーザー情報
+   * @return 閲覧権限のあるチケット一覧
+   */
+  @PostMapping("/batch-get")
+  public ResponseEntity<List<IssueResponse>> batchGetIssues(
+      @RequestBody List<Long> ids, @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.ok(issueService.getIssuesByIds(ids, principal.getId()));
+  }
+
+  private Pageable clampPageable(Pageable pageable, int maxSize) {
+    if (pageable == null || pageable.isUnpaged()) {
+      return PageRequest.of(0, 20);
+    }
+    int safePage = Math.max(0, pageable.getPageNumber());
+    int safeSize = Math.min(Math.max(1, pageable.getPageSize()), maxSize);
+    return PageRequest.of(safePage, safeSize, pageable.getSort());
   }
 
   /**

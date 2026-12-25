@@ -81,8 +81,17 @@ public class AdminHolidayController {
     List<HolidayDto> holidays = List.of();
     List<HolidayDto> allHolidays = List.of();
     try {
-      holidays = apiClient.listHolidays(token, year);
-      allHolidays = year != null ? apiClient.listHolidays(token, null) : holidays;
+      // 祝日一覧を 1 回だけ取得し、年絞り込みはメモリ上で行って API 二重呼び出しを解消する
+      allHolidays = apiClient.listHolidays(token, null);
+      if (year != null) {
+        int targetYear = year;
+        holidays =
+            allHolidays.stream()
+                .filter(h -> h.holidayDate() != null && h.holidayDate().getYear() == targetYear)
+                .toList();
+      } else {
+        holidays = allHolidays;
+      }
       if (hasExplicitParams) {
         Map<String, List<String>> toSave = new LinkedHashMap<>();
         SearchFilterSessionStore.putSingle(toSave, "year", year);

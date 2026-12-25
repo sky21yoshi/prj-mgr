@@ -5,6 +5,7 @@ import java.util.List;
 import org.parfait.prjmgr.backend.entity.NewsComment;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -27,6 +28,8 @@ public interface NewsCommentRepository
   /** 指定ニュースのコメント件数を返します。 */
   long countByNewsId(Long newsId);
 
-  /** 指定ニュースに紐づくコメントを一括削除します（H2 / JPA 削除整合性保証用）。 */
-  void deleteByNewsId(Long newsId);
+  /** 指定ニュースに紐づくコメントを単一バルク DELETE で削除します。 */
+  @Modifying(flushAutomatically = true)
+  @Query("DELETE FROM NewsComment c WHERE c.news.id = :newsId")
+  void deleteByNewsId(@Param("newsId") Long newsId);
 }

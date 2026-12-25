@@ -38,6 +38,8 @@ import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -227,8 +229,11 @@ class WikiControllerTest {
         .andExpect(redirectedUrl("/projects/1/wiki"));
     verify(apiClient).deleteWikiPage("jwt", 1L, 10L);
 
-    when(apiClient.exportWikiPage("jwt", 1L, 10L))
-        .thenReturn("# 議事録\n\n本文".getBytes(StandardCharsets.UTF_8));
+    when(apiClient.exportWikiPageWithHeaders("jwt", 1L, 10L))
+        .thenReturn(
+            ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"wiki.md\"")
+                .body("# 議事録\n\n本文".getBytes(StandardCharsets.UTF_8)));
     mockMvc
         .perform(get("/projects/1/wiki/10/export").session(session()))
         .andExpect(status().isOk())

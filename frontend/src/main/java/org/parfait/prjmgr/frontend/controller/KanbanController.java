@@ -229,6 +229,15 @@ public class KanbanController {
       KanbanMoveResponseDto response =
           apiClient.moveKanbanIssueStatus(token, issueId, request.statusId());
       return ResponseEntity.ok(response);
+    } catch (org.parfait.prjmgr.frontend.web.UnauthorizedSessionException ex) {
+      sessionAuthHelper.clear(session);
+      try {
+        session.invalidate();
+      } catch (IllegalStateException ignored) {
+        // すでに無効化済み
+      }
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+          .body(Map.of("message", "セッションが切れました。再度ログインしてください。"));
     } catch (BackendApiException ex) {
       log.warn(
           "カンバンステータス移動に失敗しました: issueId={}, status={}, message={}",

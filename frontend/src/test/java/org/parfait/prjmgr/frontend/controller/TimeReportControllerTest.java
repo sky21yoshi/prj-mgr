@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -143,7 +144,12 @@ class TimeReportControllerTest {
         .andExpect(content().string(containsString("12.50")))
         .andExpect(content().string(containsString("開発")));
 
+    // summary タブ表示時は非アクティブな budget API を呼ばないこと（PERF-M1）
+    verify(apiClient, never())
+        .getTimeBudgetReport(eq("jwt"), any(), any(), anyBoolean(), anyBoolean());
+
     // 予実タブ表示とセッション保存（includeClosed は select で出力され hidden 重複がないこと）
+    clearInvocations(apiClient);
     mockMvc
         .perform(
             get("/time-entries/report")
@@ -161,6 +167,8 @@ class TimeReportControllerTest {
             content().string(not(containsString("<input type=\"hidden\" name=\"includeClosed\""))));
 
     verify(apiClient).getTimeBudgetReport("jwt", null, null, true, false);
+    verify(apiClient, never())
+        .getTimeReportSummary(eq("jwt"), any(), any(), any(), any(), any(), any(), any());
 
     // includeClosed=true を明示指定した際に API へ true が渡ること
     clearInvocations(apiClient);

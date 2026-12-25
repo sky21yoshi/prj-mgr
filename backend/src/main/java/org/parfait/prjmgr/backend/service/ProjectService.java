@@ -146,9 +146,13 @@ public class ProjectService {
         && projectRepository.existsByIdentifier(request.identifier())) {
       throw new ConflictException("プロジェクト識別子は既に使用されています: " + request.identifier());
     }
-    // 循環参照を防ぐため、自身を親プロジェクトに指定できないようにする
-    if (request.parentId() != null && request.parentId().equals(id)) {
-      throw new IllegalArgumentException("自分自身を親プロジェクトに設定できません");
+    // 循環参照（自己参照および 2 段以上の祖先循環）を防ぐ
+    if (request.parentId() != null) {
+      if (request.parentId().equals(id)) {
+        throw new IllegalArgumentException("自分自身を親プロジェクトに設定できません");
+      }
+      Project candidateParent = getProjectEntity(request.parentId());
+      validateNoProjectCycle(id, candidateParent);
     }
     applyProjectFields(project, request);
     ProjectResponse updated = ProjectResponse.from(projectRepository.save(project));
@@ -371,6 +375,27 @@ public class ProjectService {
     }
     if (request.publicProject() != null) {
       project.setPublicProject(request.publicProject());
+    }
+  }
+
+  /**
+   * 親プロジェクト設定により 2 段以上の循環参照が発生しないことを検証します。
+   *
+   * @param projectId 対象プロジェクト ID
+   * @param candidateParent 親候補プロジェクト
+   */
+  private void validateNoProjectCycle(Long projectId, Project candidateParent) {
+    Set<Long> visited = new HashSet<>();
+    Project cursor = candidateParent;
+    while (cursor != null) {
+      Long cursorId = cursor.getId();
+      if (projectId.equals(cursorId)) {
+        throw new IllegalArgumentException("親プロジェクトに循環参照（子孫プロジェクト）は設定できません");
+      }
+      if (!visited.add(cursorId)) {
+        break;
+      }
+      cursor = cursor.getParent();
     }
   }
 }

@@ -7,6 +7,7 @@ import org.parfait.prjmgr.backend.entity.IssueJournal;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -17,8 +18,10 @@ public interface IssueJournalRepository
   /** 指定チケット ID の変更履歴・コメントを作成日時昇順で取得します。 */
   List<IssueJournal> findByIssueIdOrderByCreatedAtAsc(Long issueId);
 
-  /** 指定チケット ID に紐づく変更履歴・コメントを一括削除します。 */
-  void deleteByIssueId(Long issueId);
+  /** 指定チケット ID に紐づく変更履歴・コメントを単一バルク DELETE で削除します。 */
+  @Modifying(flushAutomatically = true)
+  @Query("DELETE FROM IssueJournal j WHERE j.issue.id = :issueId")
+  void deleteByIssueId(@Param("issueId") Long issueId);
 
   /**
    * 指定プロジェクト群・期間内の変更履歴・コメントを作成日時降順で取得します。

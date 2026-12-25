@@ -195,10 +195,7 @@ public class TimeReportService {
     }
 
     Set<Long> projectIds = accessibleProjects.keySet();
-    List<Issue> projectIssues =
-        issueRepository.findAll().stream()
-            .filter(i -> projectIds.contains(i.getProject().getId()))
-            .toList();
+    List<Issue> projectIssues = issueRepository.findByProjectIdsForBudgetReport(projectIds);
 
     // 親子チケットの二重計上防止のため、子を持つ親チケット ID 集合を事前構築する
     Set<Long> parentIdsWithChildren = new HashSet<>();

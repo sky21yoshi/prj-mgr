@@ -78,6 +78,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiPageListItemDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiPageRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiPermissionsDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiRevisionDto;
+import org.parfait.prjmgr.frontend.web.UnauthorizedSessionException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.ByteArrayResource;
@@ -173,7 +174,7 @@ public class BackendApiClient {
    * @return 発行された JWT とユーザー情報を含む認証レスポンス
    */
   public AuthResponse login(LoginRequest request) {
-    return execute(
+    return executeAllowing401(
         () ->
             restClient
                 .post()
@@ -2423,6 +2424,46 @@ public class BackendApiClient {
   }
 
   /**
+   * Wiki ページのマークダウンファイル本体とレスポンスヘッダー（Content-Disposition 含む）を取得します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param pageId Wiki ページ ID
+   * @return バイナリレスポンス
+   */
+  public ResponseEntity<byte[]> exportWikiPageWithHeaders(
+      String token, Long projectId, Long pageId) {
+    return execute(
+        () ->
+            restClient
+                .get()
+                .uri("/api/projects/{projectId}/wiki/{pageId}/export", projectId, pageId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .toEntity(byte[].class));
+  }
+
+  /**
+   * 複数チケット ID を 1 回の API 呼び出しで一括取得します（一括編集画面向け）。
+   *
+   * @param token JWT アクセストークン
+   * @param ids 取得対象チケット ID 一覧
+   * @return チケット一覧
+   */
+  public List<IssueDto> getIssuesByIds(String token, List<Long> ids) {
+    return execute(
+        () ->
+            restClient
+                .post()
+                .uri("/api/issues/batch-get")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(ids)
+                .retrieve()
+                .body(new ParameterizedTypeReference<List<IssueDto>>() {}));
+  }
+
+  /**
    * 多軸工数集計および期間推移レポートを取得します。
    *
    * @param token JWT アクセストークン
@@ -2770,22 +2811,43 @@ public class BackendApiClient {
                 .body(GlobalSearchResponseDto.class));
   }
 
-  /** 戻り値のある API 呼び出しを実行し、HTTP エラーを {@link BackendApiException} へ変換します。 */
+  /**
+   * 戻り値のある API 呼び出しを実行し、401 は {@link UnauthorizedSessionException}、その他 HTTP エラーは {@link
+   * BackendApiException} へ変換します。
+   */
   private <T> T execute(ApiCall<T> call) {
+    return executeInternal(call, true);
+  }
+
+  /** ログイン認証など 401 を業務エラーメッセージとして画面表示したい API 呼び出しを実行します。 */
+  private <T> T executeAllowing401(ApiCall<T> call) {
+    return executeInternal(call, false);
+  }
+
+  private <T> T executeInternal(ApiCall<T> call, boolean convert401ToUnauthorized) {
     try {
       return call.run();
     } catch (RestClientResponseException ex) {
+      if (convert401ToUnauthorized && ex.getStatusCode().value() == 401) {
+        throw new UnauthorizedSessionException();
+      }
       throw toBackendApiException(ex);
     } catch (ResourceAccessException ex) {
       throw new BackendApiException(503, "バックエンドサーバーに接続できませんでした。しばらくしてから再度お試しください。");
     }
   }
 
-  /** 戻り値のない API 呼び出しを実行し、HTTP エラーを {@link BackendApiException} へ変換します。 */
+  /**
+   * 戻り値のない API 呼び出しを実行し、401 は {@link UnauthorizedSessionException}、その他 HTTP エラーは {@link
+   * BackendApiException} へ変換します。
+   */
   private void executeVoid(Runnable call) {
     try {
       call.run();
     } catch (RestClientResponseException ex) {
+      if (ex.getStatusCode().value() == 401) {
+        throw new UnauthorizedSessionException();
+      }
       throw toBackendApiException(ex);
     } catch (ResourceAccessException ex) {
       throw new BackendApiException(503, "バックエンドサーバーに接続できませんでした。しばらくしてから再度お試しください。");

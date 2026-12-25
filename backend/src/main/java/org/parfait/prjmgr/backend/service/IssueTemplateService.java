@@ -264,6 +264,9 @@ public class IssueTemplateService {
       if (resolvedSubject.isEmpty()) {
         throw new IllegalArgumentException("変数展開後の題名が空になる明細があります");
       }
+      if (resolvedSubject.length() > 255) {
+        throw new IllegalArgumentException("変数展開後の題名が255文字を超えています");
+      }
       String resolvedDescription = replaceVariables(item.getDescription(), request.variables());
       if (override != null) {
         int overrideAssigneeSpecs =

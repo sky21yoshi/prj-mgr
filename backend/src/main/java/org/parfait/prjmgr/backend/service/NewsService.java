@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.parfait.prjmgr.backend.dto.NewsCommentRequest;
 import org.parfait.prjmgr.backend.dto.NewsCommentResponse;
 import org.parfait.prjmgr.backend.dto.NewsDetailResponse;
@@ -151,12 +152,27 @@ public class NewsService {
     Page<News> newsPage = newsRepository.findAll(spec, pageable);
     List<News> items = newsPage.getContent();
     Map<Long, Long> commentCountMap = loadCommentCounts(items);
+    // 1 クエリで編集・削除可能プロジェクト ID を事前解決して行ごとの権限 N+1 を解消する
+    Set<Long> editableProjectIds =
+        isAdmin
+            ? Set.of()
+            : authorizationService.findProjectIdsWithAnyPermission(
+                userId, List.of(PERMISSION_NEWS_EDIT));
+    Set<Long> deletableProjectIds =
+        isAdmin
+            ? Set.of()
+            : authorizationService.findProjectIdsWithAnyPermission(
+                userId, List.of(PERMISSION_NEWS_DELETE, PERMISSION_PROJECT_MANAGE));
     List<NewsSummaryResponse> responses =
         items.stream()
             .map(
-                n ->
-                    toSummaryResponse(
-                        n, commentCountMap.getOrDefault(n.getId(), 0L), userId, isAdmin))
+                n -> {
+                  Long pid = n.getProject() != null ? n.getProject().getId() : null;
+                  boolean canEdit = isAdmin || (pid != null && editableProjectIds.contains(pid));
+                  boolean canDelete = isAdmin || (pid != null && deletableProjectIds.contains(pid));
+                  return toSummaryResponse(
+                      n, commentCountMap.getOrDefault(n.getId(), 0L), canEdit, canDelete);
+                })
             .toList();
     return new PageImpl<>(responses, pageable, newsPage.getTotalElements());
   }
@@ -187,9 +203,9 @@ public class NewsService {
       creatableProjectIds = projectRepository.findAll().stream().map(Project::getId).toList();
     } else {
       creatableProjectIds =
-          authorizationService.findMemberProjectIds(userId).stream()
-              .filter(pid -> canEditProjectNews(pid, userId))
-              .toList();
+          new ArrayList<>(
+              authorizationService.findProjectIdsWithAnyPermission(
+                  userId, List.of(PERMISSION_NEWS_EDIT)));
     }
     return new NewsPermissionResponse(isAdmin, !creatableProjectIds.isEmpty(), creatableProjectIds);
   }
@@ -492,7 +508,7 @@ public class NewsService {
   }
 
   private NewsSummaryResponse toSummaryResponse(
-      News news, long commentCount, Long userId, boolean isAdmin) {
+      News news, long commentCount, boolean canEdit, boolean canDelete) {
     Project project = news.getProject();
     User author = news.getAuthor();
     return new NewsSummaryResponse(
@@ -510,8 +526,8 @@ public class NewsService {
         commentCount,
         news.getCreatedAt(),
         news.getUpdatedAt(),
-        canEditNews(news, userId, isAdmin),
-        canDeleteNews(news, userId, isAdmin));
+        canEdit,
+        canDelete);
   }
 
   private NewsDetailResponse toDetailResponse(News news, Long userId, boolean isAdmin) {
