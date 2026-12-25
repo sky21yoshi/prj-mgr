@@ -101,7 +101,7 @@
                   <form th:action="@{/admin/holidays/{id}/delete(id=${h.id})}" method="post" style="margin:0;">
                     <input type="hidden" name="year" th:if="${selectedYear != null}" th:value="${selectedYear}">
                     <button type="submit" class="btn btn-sm btn-danger"
-                            onclick="return confirm('この祝日・休日を削除しますか？')">削除</button>
+                            data-confirm="この祝日・休日を削除しますか？">削除</button>
                   </form>
                 </div>
               </td>

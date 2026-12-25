@@ -42,7 +42,6 @@ import org.parfait.prjmgr.backend.repository.UserRepository;
 import org.parfait.prjmgr.backend.repository.VersionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -1246,7 +1245,7 @@ public class IssueBulkCsvService {
    * @return 末尾ゼロを正規化した文字列または null
    */
   protected String formatDecimal(BigDecimal value) {
-    return value != null ? value.stripTrailingZeros().toPlainString() : null;
+    return IssueJournalRecorder.formatDecimal(value);
   }
 
   /**
@@ -1258,12 +1257,7 @@ public class IssueBulkCsvService {
    * @return 権限がある場合 true
    */
   protected boolean hasProjectPermission(Long projectId, Long userId, String permission) {
-    try {
-      authorizationService.requireProjectPermission(projectId, userId, permission);
-      return true;
-    } catch (AccessDeniedException ex) {
-      return false;
-    }
+    return authorizationService.hasProjectPermission(projectId, userId, permission);
   }
 
   private boolean hasIssueCycle(Long issueId, Issue candidateParent) {

@@ -28,7 +28,7 @@ public class ActivityController {
    * 閲覧権限のあるプロジェクトの活動タイムラインを取得します。
    *
    * @param projectId 絞り込み対象プロジェクト ID（任意）
-   * @param types イベント種別（複数指定可、未指定・空時は全 4 種別）
+   * @param types イベント種別（複数指定可、未指定・空時は全種別）
    * @param from 集計開始日（JST、任意）
    * @param to 集計終了日（JST、任意）
    * @param limit 最大取得件数（既定 100、最大 200）

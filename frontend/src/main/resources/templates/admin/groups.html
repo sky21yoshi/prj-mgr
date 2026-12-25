@@ -43,7 +43,7 @@
         </div>
         <form th:action="@{/admin/groups/{id}/delete(id=${g.id})}" method="post" style="margin:0;">
           <button type="submit" class="btn btn-sm btn-danger"
-                  onclick="return confirm('このグループを削除しますか？チケットに割り当てられていた担当グループは解除されます。')">
+                  data-confirm="このグループを削除しますか？チケットに割り当てられていた担当グループは解除されます。">
             削除
           </button>
         </form>
@@ -99,7 +99,7 @@
               <form th:action="@{/admin/groups/{gid}/members/{uid}/delete(gid=${g.id}, uid=${m.userId})}"
                     method="post" style="margin:0;">
                 <button type="submit" class="btn btn-sm btn-danger"
-                        onclick="return confirm('このメンバーをグループから除外しますか？')">除外</button>
+                        data-confirm="このメンバーをグループから除外しますか？">除外</button>
               </form>
             </td>
           </tr>

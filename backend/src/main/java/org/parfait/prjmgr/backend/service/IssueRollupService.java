@@ -27,10 +27,10 @@ public class IssueRollupService {
 
   private static final Logger log = LoggerFactory.getLogger(IssueRollupService.class);
 
-  private static final String STATUS_NEW = "新規";
-  private static final String STATUS_IN_PROGRESS = "進行中";
-  private static final String STATUS_COMPLETED = "完了";
-  private static final String STATUS_REJECTED = "却下";
+  private static final String STATUS_NEW = IssueStatusNames.NEW;
+  private static final String STATUS_IN_PROGRESS = IssueStatusNames.IN_PROGRESS;
+  private static final String STATUS_COMPLETED = IssueStatusNames.COMPLETED;
+  private static final String STATUS_REJECTED = IssueStatusNames.REJECTED;
   private static final String AUTO_ROLLUP_NOTE = "子チケットの更新に伴い自動反映しました。";
 
   private final IssueRepository issueRepository;

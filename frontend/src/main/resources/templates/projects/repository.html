@@ -38,7 +38,7 @@
             </form>
             <form th:action="@{/projects/{id}/repository/delete(id=${project.id})}" method="post" style="margin:0;">
               <button type="submit" class="btn btn-danger btn-sm"
-                      onclick="return confirm('GitHub リポジトリ連携を解除しますか？（取り込み済みコミット履歴は削除されますが、チケット本体は保持されます）')">連携解除</button>
+                      data-confirm="GitHub リポジトリ連携を解除しますか？（取り込み済みコミット履歴は削除されますが、チケット本体は保持されます）">連携解除</button>
             </form>
           </div>
         </div>

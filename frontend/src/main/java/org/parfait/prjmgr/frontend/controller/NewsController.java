@@ -76,22 +76,9 @@ public class NewsController {
       return "redirect:/news";
     }
 
-    if (SearchFilterSessionStore.hasAnyParam(request, GLOBAL_LIST_FILTER_PARAMS)) {
-      Map<String, List<String>> toSave = new LinkedHashMap<>();
-      if (scope != null && !scope.isBlank()) {
-        toSave.put("scope", List.of(scope));
-      }
-      if (projectId != null) {
-        toSave.put("projectId", List.of(String.valueOf(projectId)));
-      }
-      if (q != null && !q.isBlank()) {
-        toSave.put("q", List.of(q.trim()));
-      }
-      if (page != null && page > 0) {
-        toSave.put("page", List.of(String.valueOf(page)));
-      }
-      SearchFilterSessionStore.save(session, SearchFilterSessionStore.SCREEN_NEWS, toSave);
-    } else {
+    boolean hasExplicitParams =
+        SearchFilterSessionStore.hasAnyParam(request, GLOBAL_LIST_FILTER_PARAMS);
+    if (!hasExplicitParams) {
       Map<String, List<String>> saved =
           SearchFilterSessionStore.load(session, SearchFilterSessionStore.SCREEN_NEWS);
       if (!saved.isEmpty()) {
@@ -110,6 +97,24 @@ public class NewsController {
         apiClient.listNews(token, effectiveScope, projectId, trimmedQ, effectivePage, PAGE_SIZE);
     List<ProjectDto> projects = apiClient.listProjects(token);
     NewsPermissionDto permissions = apiClient.getNewsPermissions(token, null);
+
+    // API 呼び出し成功後にのみ検索条件をセッションへ保存する（ARCH-M4）
+    if (hasExplicitParams) {
+      Map<String, List<String>> toSave = new LinkedHashMap<>();
+      if (scope != null && !scope.isBlank()) {
+        toSave.put("scope", List.of(scope));
+      }
+      if (projectId != null) {
+        toSave.put("projectId", List.of(String.valueOf(projectId)));
+      }
+      if (trimmedQ != null) {
+        toSave.put("q", List.of(trimmedQ));
+      }
+      if (effectivePage > 0) {
+        toSave.put("page", List.of(String.valueOf(effectivePage)));
+      }
+      SearchFilterSessionStore.save(session, SearchFilterSessionStore.SCREEN_NEWS, toSave);
+    }
 
     model.addAttribute("project", null);
     model.addAttribute("projects", projects);

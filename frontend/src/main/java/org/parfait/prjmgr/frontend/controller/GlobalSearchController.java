@@ -75,25 +75,7 @@ public class GlobalSearchController {
 
     boolean hasExplicitParams = SearchFilterSessionStore.hasAnyParam(request, FILTER_PARAMS);
     boolean restoredFromSession = false;
-    if (hasExplicitParams) {
-      Map<String, List<String>> toSave = new LinkedHashMap<>();
-      if (q != null && !q.isBlank()) {
-        toSave.put("q", List.of(q.trim()));
-      }
-      if (types != null && !types.isEmpty()) {
-        toSave.put("types", types);
-      }
-      if (projectId != null) {
-        toSave.put("projectId", List.of(String.valueOf(projectId)));
-      }
-      if (Boolean.TRUE.equals(titleOnly)) {
-        toSave.put("titleOnly", List.of("true"));
-      }
-      if (page != null && page > 0) {
-        toSave.put("page", List.of(String.valueOf(page)));
-      }
-      SearchFilterSessionStore.save(session, SearchFilterSessionStore.SCREEN_SEARCH, toSave);
-    } else {
+    if (!hasExplicitParams) {
       Map<String, List<String>> saved =
           SearchFilterSessionStore.load(session, SearchFilterSessionStore.SCREEN_SEARCH);
       if (!saved.isEmpty()) {
@@ -116,6 +98,26 @@ public class GlobalSearchController {
       result =
           apiClient.globalSearch(
               token, effectiveQ, types, projectId, effectiveTitleOnly, effectivePage, PAGE_SIZE);
+      // API 呼び出し成功後にのみ検索条件をセッションへ保存する（ARCH-M4）
+      if (hasExplicitParams) {
+        Map<String, List<String>> toSave = new LinkedHashMap<>();
+        if (!effectiveQ.isEmpty()) {
+          toSave.put("q", List.of(effectiveQ));
+        }
+        if (types != null && !types.isEmpty()) {
+          toSave.put("types", types);
+        }
+        if (projectId != null) {
+          toSave.put("projectId", List.of(String.valueOf(projectId)));
+        }
+        if (effectiveTitleOnly) {
+          toSave.put("titleOnly", List.of("true"));
+        }
+        if (effectivePage > 0) {
+          toSave.put("page", List.of(String.valueOf(effectivePage)));
+        }
+        SearchFilterSessionStore.save(session, SearchFilterSessionStore.SCREEN_SEARCH, toSave);
+      }
     } catch (BackendApiException ex) {
       if (restoredFromSession) {
         SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_SEARCH);

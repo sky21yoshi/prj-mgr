@@ -115,9 +115,7 @@ class ActivityServiceTest {
     commit.setAuthorName("taro-dev");
     commit.setCommittedAt(OffsetDateTime.parse("2026-12-23T09:30:00+09:00"));
 
-    when(authorizationService.isSystemAdmin(10L)).thenReturn(false);
-    when(authorizationService.findMemberProjectIds(10L)).thenReturn(List.of());
-    when(projectRepository.findAll()).thenReturn(List.of(publicProject));
+    when(authorizationService.findAccessibleProjectIds(10L)).thenReturn(java.util.Set.of(1L));
     when(issueRepository.findRecentCreatedByProjectIds(
             anyCollection(), any(), any(), any(Pageable.class)))
         .thenReturn(List.of(issue));
@@ -173,8 +171,7 @@ class ActivityServiceTest {
       manyEntries.add(te);
     }
 
-    when(authorizationService.isSystemAdmin(10L)).thenReturn(true);
-    when(projectRepository.findAll()).thenReturn(List.of(publicProject));
+    when(authorizationService.findAccessibleProjectIds(10L)).thenReturn(java.util.Set.of(1L));
     when(issueRepository.findRecentCreatedByProjectIds(
             anyCollection(), any(), any(), any(Pageable.class)))
         .thenReturn(manyIssues);

@@ -1,6 +1,5 @@
 package org.parfait.prjmgr.frontend.client;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.http.HttpClient;
 import java.time.Duration;
@@ -15,7 +14,6 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.BulkIssueCreateResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.CalendarResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ChangePasswordRequest;
-import org.parfait.prjmgr.frontend.dto.ApiDtos.ErrorResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.GanttResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.GlobalSearchResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.GroupRequest;
@@ -78,7 +76,6 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiPageListItemDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiPageRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiPermissionsDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiRevisionDto;
-import org.parfait.prjmgr.frontend.web.UnauthorizedSessionException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.ByteArrayResource;
@@ -91,9 +88,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.multipart.MultipartFile;
 
 /** バックエンド REST API を呼び出すクライアント。 */
@@ -101,7 +96,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class BackendApiClient {
 
   private final RestClient restClient;
-  private final ObjectMapper objectMapper;
+  private final RestClientExecutor executor;
 
   /**
    * コンストラクタ。
@@ -123,7 +118,7 @@ public class BackendApiClient {
             .requestFactory(new BufferingClientHttpRequestFactory(requestFactory))
             .requestInterceptor(new RestClientLoggingInterceptor())
             .build();
-    this.objectMapper = objectMapper;
+    this.executor = new RestClientExecutor(objectMapper);
   }
 
   /**
@@ -2811,79 +2806,15 @@ public class BackendApiClient {
                 .body(GlobalSearchResponseDto.class));
   }
 
-  /**
-   * 戻り値のある API 呼び出しを実行し、401 は {@link UnauthorizedSessionException}、その他 HTTP エラーは {@link
-   * BackendApiException} へ変換します。
-   */
-  private <T> T execute(ApiCall<T> call) {
-    return executeInternal(call, true);
+  private <T> T execute(RestClientExecutor.ApiCall<T> call) {
+    return executor.execute(call);
   }
 
-  /** ログイン認証など 401 を業務エラーメッセージとして画面表示したい API 呼び出しを実行します。 */
-  private <T> T executeAllowing401(ApiCall<T> call) {
-    return executeInternal(call, false);
+  private <T> T executeAllowing401(RestClientExecutor.ApiCall<T> call) {
+    return executor.executeAllowing401(call);
   }
 
-  private <T> T executeInternal(ApiCall<T> call, boolean convert401ToUnauthorized) {
-    try {
-      return call.run();
-    } catch (RestClientResponseException ex) {
-      if (convert401ToUnauthorized && ex.getStatusCode().value() == 401) {
-        throw new UnauthorizedSessionException();
-      }
-      throw toBackendApiException(ex);
-    } catch (ResourceAccessException ex) {
-      throw new BackendApiException(503, "バックエンドサーバーに接続できませんでした。しばらくしてから再度お試しください。");
-    }
-  }
-
-  /**
-   * 戻り値のない API 呼び出しを実行し、401 は {@link UnauthorizedSessionException}、その他 HTTP エラーは {@link
-   * BackendApiException} へ変換します。
-   */
   private void executeVoid(Runnable call) {
-    try {
-      call.run();
-    } catch (RestClientResponseException ex) {
-      if (ex.getStatusCode().value() == 401) {
-        throw new UnauthorizedSessionException();
-      }
-      throw toBackendApiException(ex);
-    } catch (ResourceAccessException ex) {
-      throw new BackendApiException(503, "バックエンドサーバーに接続できませんでした。しばらくしてから再度お試しください。");
-    }
-  }
-
-  /**
-   * RestClient の HTTP エラーレスポンスを解析し、画面表示用の {@link BackendApiException} へ変換します。
-   *
-   * @param ex RestClient が送出した HTTP エラー例外
-   * @return 変換後の {@link BackendApiException}
-   */
-  private BackendApiException toBackendApiException(RestClientResponseException ex) {
-    String message = "バックエンド API でエラーが発生しました (" + ex.getStatusCode().value() + ")";
-    List<String> details = List.of();
-    try {
-      ErrorResponse errorResponse =
-          objectMapper.readValue(ex.getResponseBodyAsString(), ErrorResponse.class);
-      if (errorResponse != null && errorResponse.message() != null) {
-        if (errorResponse.details() != null && !errorResponse.details().isEmpty()) {
-          details = errorResponse.details();
-          message =
-              errorResponse.message() + " (" + String.join(", ", errorResponse.details()) + ")";
-        } else {
-          message = errorResponse.message();
-        }
-      }
-    } catch (JsonProcessingException | IllegalArgumentException ignored) {
-      // JSON パースに失敗した場合はデフォルトメッセージを使用
-    }
-    return new BackendApiException(ex.getStatusCode().value(), message, details);
-  }
-
-  /** 例外を変換しつつ実行する API 呼び出し用関数型インタフェース。 */
-  @FunctionalInterface
-  private interface ApiCall<T> {
-    T run();
+    executor.executeVoid(call);
   }
 }

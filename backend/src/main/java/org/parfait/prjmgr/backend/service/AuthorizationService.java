@@ -2,6 +2,7 @@ package org.parfait.prjmgr.backend.service;
 
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import org.parfait.prjmgr.backend.entity.Project;
@@ -9,7 +10,9 @@ import org.parfait.prjmgr.backend.entity.ProjectMember;
 import org.parfait.prjmgr.backend.entity.User;
 import org.parfait.prjmgr.backend.exception.ResourceNotFoundException;
 import org.parfait.prjmgr.backend.repository.ProjectMemberRepository;
+import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,11 +23,15 @@ public class AuthorizationService {
 
   private final UserRepository userRepository;
   private final ProjectMemberRepository projectMemberRepository;
+  private final ProjectRepository projectRepository;
 
   public AuthorizationService(
-      UserRepository userRepository, ProjectMemberRepository projectMemberRepository) {
+      UserRepository userRepository,
+      ProjectMemberRepository projectMemberRepository,
+      ProjectRepository projectRepository) {
     this.userRepository = userRepository;
     this.projectMemberRepository = projectMemberRepository;
+    this.projectRepository = projectRepository;
   }
 
   /**
@@ -131,6 +138,39 @@ public class AuthorizationService {
       }
     }
     return result;
+  }
+
+  /**
+   * 指定ユーザーが閲覧可能なプロジェクト一覧を DB 側で絞り込んで取得します（全件メモリロード回避）。
+   *
+   * @param userId 判定対象のユーザー ID
+   * @return 閲覧可能なプロジェクト一覧（ID 昇順）
+   */
+  @Transactional(readOnly = true)
+  public List<Project> findAccessibleProjects(Long userId) {
+    if (isSystemAdmin(userId)) {
+      return projectRepository.findAll(Sort.by(Sort.Direction.ASC, "id"));
+    }
+    List<Long> memberProjectIds = findMemberProjectIds(userId);
+    if (memberProjectIds.isEmpty()) {
+      return projectRepository.findByPublicProjectTrueOrderByIdAsc();
+    }
+    return projectRepository.findAccessibleProjects(memberProjectIds);
+  }
+
+  /**
+   * 指定ユーザーが閲覧可能なプロジェクト ID 集合を取得します。
+   *
+   * @param userId 判定対象のユーザー ID
+   * @return 閲覧可能なプロジェクト ID 集合（ID 昇順）
+   */
+  @Transactional(readOnly = true)
+  public Set<Long> findAccessibleProjectIds(Long userId) {
+    Set<Long> ids = new LinkedHashSet<>();
+    for (Project project : findAccessibleProjects(userId)) {
+      ids.add(project.getId());
+    }
+    return ids;
   }
 
   /**

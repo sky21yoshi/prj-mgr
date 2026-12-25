@@ -43,7 +43,7 @@
                 th:action="@{/projects/{pid}/wiki/{wid}/delete(pid=${page.projectId}, wid=${page.id})}"
                 method="post" style="margin:0;">
             <button type="submit" class="btn btn-danger"
-                    onclick="return confirm('この Wiki ページと版履歴を削除しますか？子ページはルート階層へ移行します。')">削除</button>
+                    data-confirm="この Wiki ページと版履歴を削除しますか？子ページはルート階層へ移行します。">削除</button>
           </form>
         </div>
       </div>

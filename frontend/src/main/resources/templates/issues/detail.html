@@ -26,7 +26,7 @@
           <a th:href="@{/issues(projectId=${issue.projectId})}" class="btn">一覧へ</a>
           <form th:action="@{/issues/{id}/delete(id=${issue.id})}" method="post" style="margin:0;">
             <button type="submit" class="btn btn-danger"
-                    onclick="return confirm('このチケットを削除しますか？')">削除</button>
+                    data-confirm="このチケットを削除しますか？">削除</button>
           </form>
         </div>
       </div>
@@ -173,7 +173,7 @@
             <form th:action="@{/issues/{id}/attachments/{attId}/delete(id=${issue.id}, attId=${att.id})}"
                   method="post" style="margin:0;">
               <button type="submit" class="btn btn-sm btn-danger"
-                      onclick="return confirm('この添付ファイルを削除しますか？')">削除</button>
+                      data-confirm="この添付ファイルを削除しますか？">削除</button>
             </form>
           </div>
         </li>
@@ -231,7 +231,7 @@
                     th:attr="data-journal-id=${j.id}">編集</button>
             <form th:action="@{/issues/{id}/journals/{journalId}/delete(id=${issue.id}, journalId=${j.id})}"
                   method="post" style="display:inline; margin:0;"
-                  onsubmit="return confirm('このコメントを削除しますか？');">
+                  data-confirm="このコメントを削除しますか？">
               <button type="submit" class="btn btn-sm btn-danger">削除</button>
             </form>
           </div>

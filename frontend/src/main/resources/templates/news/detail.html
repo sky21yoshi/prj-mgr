@@ -32,7 +32,7 @@
           <form th:if="${news.canDelete}" th:action="@{/news/{id}/delete(id=${news.id})}" method="post" style="margin:0;">
             <input type="hidden" name="projectId" th:if="${!news.global}" th:value="${news.projectId}">
             <button type="submit" class="btn btn-danger"
-                    onclick="return confirm('このお知らせと紐づくコメントを削除しますか？')">削除</button>
+                    data-confirm="このお知らせと紐づくコメントを削除しますか？">削除</button>
           </form>
         </div>
       </div>
@@ -81,7 +81,7 @@
                     th:action="@{/news/{nid}/comments/{cid}/delete(nid=${news.id}, cid=${c.id})}"
                     method="post" style="margin:0;">
                 <button type="submit" class="btn btn-sm btn-danger"
-                        onclick="return confirm('このコメントを削除しますか？')">削除</button>
+                        data-confirm="このコメントを削除しますか？">削除</button>
               </form>
             </div>
           </div>

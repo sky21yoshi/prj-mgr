@@ -43,7 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class GitHubWebhookService {
 
   private static final Logger log = LoggerFactory.getLogger(GitHubWebhookService.class);
-  private static final String STATUS_COMPLETED = "完了";
+  private static final String STATUS_COMPLETED = IssueStatusNames.COMPLETED;
 
   private final ProjectRepositoryRepository projectRepositoryRepository;
   private final RepositoryCommitRepository repositoryCommitRepository;

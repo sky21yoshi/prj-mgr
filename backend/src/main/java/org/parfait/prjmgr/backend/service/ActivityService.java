@@ -7,7 +7,6 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -368,21 +367,7 @@ public class ActivityService {
       authorizationService.requireProjectView(project, userId);
       return Set.of(project.getId());
     }
-    if (authorizationService.isSystemAdmin(userId)) {
-      Set<Long> allIds = new LinkedHashSet<>();
-      for (Project p : projectRepository.findAll()) {
-        allIds.add(p.getId());
-      }
-      return allIds;
-    }
-    Set<Long> memberIds = new LinkedHashSet<>(authorizationService.findMemberProjectIds(userId));
-    Set<Long> accessible = new LinkedHashSet<>();
-    for (Project p : projectRepository.findAll()) {
-      if (p.isPublicProject() || memberIds.contains(p.getId())) {
-        accessible.add(p.getId());
-      }
-    }
-    return accessible;
+    return authorizationService.findAccessibleProjectIds(userId);
   }
 
   private ActivityItem toIssueCreatedItem(Issue issue) {

@@ -7,6 +7,7 @@
   <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
   <title th:text="${title} + ' - prj-mgr'">prj-mgr</title>
   <link rel="stylesheet" th:href="@{/css/style.css}">
+  <script th:src="@{/js/confirm-action.js}" defer></script>
 </head>
 <body>
   <header class="topbar" th:fragment="header">

@@ -73,7 +73,7 @@
             <td>
               <form th:action="@{/time-entries/{id}/delete(id=${e.id})}" method="post" style="margin:0;">
                 <button type="submit" class="btn btn-danger btn-sm"
-                        onclick="return confirm('この工数記録を削除しますか？')">削除</button>
+                        data-confirm="この工数記録を削除しますか？">削除</button>
               </form>
             </td>
           </tr>

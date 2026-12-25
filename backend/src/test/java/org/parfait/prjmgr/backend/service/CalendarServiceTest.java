@@ -130,9 +130,7 @@ class CalendarServiceTest {
         .thenReturn((root, query, cb) -> cb.conjunction());
     when(issueRepository.findAll(any(Specification.class)))
         .thenReturn(List.of(overdueIssue, closedPastIssue));
-    when(authorizationService.isSystemAdmin(10L)).thenReturn(false);
-    when(authorizationService.findMemberProjectIds(10L)).thenReturn(List.of());
-    when(projectRepository.findAll()).thenReturn(List.of(publicProject, privateProject));
+    when(authorizationService.findAccessibleProjectIds(10L)).thenReturn(java.util.Set.of(1L));
     when(versionRepository.findByProjectIdInAndDueDateIsNotNullOrderByDueDateAscIdAsc(List.of(1L)))
         .thenReturn(List.of(inRange, outOfRange));
     when(holidayRepository.findByHolidayDateBetweenOrderByHolidayDateAscIdAsc(
@@ -175,8 +173,7 @@ class CalendarServiceTest {
             any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
         .thenReturn((root, query, cb) -> cb.conjunction());
     when(issueRepository.findAll(any(Specification.class))).thenReturn(List.of());
-    when(authorizationService.isSystemAdmin(1L)).thenReturn(true);
-    when(projectRepository.findAll()).thenReturn(List.of());
+    when(authorizationService.findAccessibleProjectIds(1L)).thenReturn(java.util.Set.of());
     when(holidayRepository.findByHolidayDateBetweenOrderByHolidayDateAscIdAsc(any(), any()))
         .thenReturn(List.of());
 
@@ -227,8 +224,7 @@ class CalendarServiceTest {
             any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
         .thenReturn((root, query, cb) -> cb.conjunction());
     when(issueRepository.findAll(any(Specification.class))).thenReturn(many);
-    when(authorizationService.isSystemAdmin(1L)).thenReturn(true);
-    when(projectRepository.findAll()).thenReturn(List.of());
+    when(authorizationService.findAccessibleProjectIds(1L)).thenReturn(java.util.Set.of());
     when(holidayRepository.findByHolidayDateBetweenOrderByHolidayDateAscIdAsc(any(), any()))
         .thenReturn(List.of());
 

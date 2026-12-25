@@ -56,7 +56,7 @@
                     th:action="@{/admin/users/{id}/reset-password(id=${u.id})}"
                     method="post"
                     style="margin:0;"
-                    onsubmit="return confirm('このユーザーのパスワードを初期化しますか？');">
+                    data-confirm="このユーザーのパスワードを初期化しますか？">
                 <button type="submit" class="btn btn-sm btn-primary">パスワード初期化</button>
               </form>
               <span class="muted" th:if="${u.id == currentUser.id}">本人（対象外）</span>

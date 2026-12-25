@@ -12,7 +12,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -340,14 +339,9 @@ public class TimeReportService {
       single.put(project.getId(), project);
       return single;
     }
-    boolean isAdmin = authorizationService.isSystemAdmin(userId);
-    Set<Long> memberIds =
-        isAdmin ? Set.of() : new LinkedHashSet<>(authorizationService.findMemberProjectIds(userId));
     Map<Long, Project> map = new LinkedHashMap<>();
-    for (Project p : projectRepository.findAll()) {
-      if (isAdmin || p.isPublicProject() || memberIds.contains(p.getId())) {
-        map.put(p.getId(), p);
-      }
+    for (Project p : authorizationService.findAccessibleProjects(userId)) {
+      map.put(p.getId(), p);
     }
     return map;
   }

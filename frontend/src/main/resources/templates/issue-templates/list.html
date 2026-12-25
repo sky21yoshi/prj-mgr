@@ -72,7 +72,7 @@
                 <form th:action="@{/issue-templates/{id}/delete(id=${t.id})}"
                       method="post"
                       style="margin:0;"
-                      onsubmit="return confirm('このテンプレートを削除しますか？');">
+                      data-confirm="このテンプレートを削除しますか？">
                   <button type="submit" class="btn btn-sm">削除</button>
                 </form>
               </div>

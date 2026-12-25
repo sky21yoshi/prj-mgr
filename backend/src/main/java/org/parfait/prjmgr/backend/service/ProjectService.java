@@ -67,13 +67,7 @@ public class ProjectService {
    */
   @Transactional(readOnly = true)
   public List<ProjectResponse> findAllProjects(Long userId) {
-    // システム管理者は公開設定やメンバーシップを問わず全プロジェクトを参照できる
-    if (authorizationService.isSystemAdmin(userId)) {
-      return projectRepository.findAll().stream().map(ProjectResponse::from).toList();
-    }
-    Set<Long> memberProjectIds = new HashSet<>(authorizationService.findMemberProjectIds(userId));
-    return projectRepository.findAll().stream()
-        .filter(p -> p.isPublicProject() || memberProjectIds.contains(p.getId()))
+    return authorizationService.findAccessibleProjects(userId).stream()
         .map(ProjectResponse::from)
         .toList();
   }

@@ -39,7 +39,7 @@
                 th:action="@{/projects/{pid}/wiki/{wid}/revisions/{ver}/restore(pid=${page.projectId}, wid=${page.id}, ver=${selectedRevision.version})}"
                 method="post" style="margin:0;">
             <button type="submit" class="btn btn-primary btn-sm"
-                    onclick="return confirm('この版の内容で新しい版を作成し復元しますか？')">この版へ復元</button>
+                    data-confirm="この版の内容で新しい版を作成し復元しますか？">この版へ復元</button>
           </form>
           <a th:href="@{/projects/{pid}/wiki/{wid}(pid=${page.projectId}, wid=${page.id})}"
              class="btn btn-sm">最新版を表示</a>
@@ -105,7 +105,7 @@
                     th:action="@{/projects/{pid}/wiki/{wid}/revisions/{ver}/restore(pid=${page.projectId}, wid=${page.id}, ver=${r.version})}"
                     method="post" style="margin:0;">
                 <button type="submit" class="btn btn-sm"
-                        onclick="return confirm('この版の内容で新しい版を作成し復元しますか？')">復元</button>
+                        data-confirm="この版の内容で新しい版を作成し復元しますか？">復元</button>
               </form>
             </td>
           </tr>

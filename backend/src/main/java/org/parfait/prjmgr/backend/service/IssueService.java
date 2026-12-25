@@ -1,7 +1,6 @@
 package org.parfait.prjmgr.backend.service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayDeque;
@@ -1026,29 +1025,19 @@ public class IssueService {
    */
   private void recordDiff(
       List<Map<String, Object>> details, String field, Object oldVal, Object newVal) {
-    if (!Objects.equals(oldVal, newVal)) {
-      // JSON シリアライズ時の null 扱いを避けるため、未設定値は空文字に正規化して記録する
-      details.add(
-          Map.of(
-              "field",
-              field,
-              "oldValue",
-              oldVal != null ? oldVal : "",
-              "newValue",
-              newVal != null ? newVal : ""));
-    }
+    IssueJournalRecorder.recordDiff(details, field, oldVal, newVal);
   }
 
   private String normalizeBlankToNull(String value) {
-    return value == null || value.isEmpty() ? null : value;
+    return IssueJournalRecorder.normalizeBlankToNull(value);
   }
 
   private String formatDate(LocalDate date) {
-    return date != null ? date.toString() : null;
+    return IssueJournalRecorder.formatDate(date);
   }
 
   private String formatDecimal(BigDecimal value) {
-    return value != null ? value.setScale(2, RoundingMode.HALF_UP).toPlainString() : null;
+    return IssueJournalRecorder.formatDecimal(value);
   }
 
   /**

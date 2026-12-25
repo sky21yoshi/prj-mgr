@@ -7,9 +7,7 @@ import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import org.parfait.prjmgr.backend.dto.CalendarHolidayItem;
 import org.parfait.prjmgr.backend.dto.CalendarIssueItem;
 import org.parfait.prjmgr.backend.dto.CalendarMilestoneItem;
@@ -301,14 +299,7 @@ public class CalendarService {
    * @return 閲覧可能プロジェクト ID 一覧
    */
   private List<Long> findVisibleProjectIds(Long userId) {
-    if (authorizationService.isSystemAdmin(userId)) {
-      return projectRepository.findAll().stream().map(Project::getId).toList();
-    }
-    Set<Long> memberProjectIds = new HashSet<>(authorizationService.findMemberProjectIds(userId));
-    return projectRepository.findAll().stream()
-        .filter(p -> p.isPublicProject() || memberProjectIds.contains(p.getId()))
-        .map(Project::getId)
-        .toList();
+    return new ArrayList<>(authorizationService.findAccessibleProjectIds(userId));
   }
 
   private boolean isValidYear(int year) {

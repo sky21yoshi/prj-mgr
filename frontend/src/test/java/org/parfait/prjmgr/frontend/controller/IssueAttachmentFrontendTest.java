@@ -40,7 +40,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** チケット詳細画面の添付ファイル機能に関する {@link IssueController} のテスト。 */
-@WebMvcTest(IssueController.class)
+@WebMvcTest({IssueController.class, IssueAttachmentController.class})
 @Import({
   SessionAuthHelper.class,
   FrontendSecurityConfig.class,
