@@ -582,21 +582,7 @@ public class GlobalSearchService {
       authorizationService.requireProjectView(project, userId);
       return Set.of(project.getId());
     }
-    if (authorizationService.isSystemAdmin(userId)) {
-      Set<Long> allIds = new LinkedHashSet<>();
-      for (Project p : projectRepository.findAll()) {
-        allIds.add(p.getId());
-      }
-      return allIds;
-    }
-    Set<Long> memberIds = new LinkedHashSet<>(authorizationService.findMemberProjectIds(userId));
-    Set<Long> accessible = new LinkedHashSet<>();
-    for (Project p : projectRepository.findAll()) {
-      if (p.isPublicProject() || memberIds.contains(p.getId())) {
-        accessible.add(p.getId());
-      }
-    }
-    return accessible;
+    return authorizationService.findAccessibleProjectIds(userId);
   }
 
   private List<String> normalizeTypes(List<String> requestedTypes) {
