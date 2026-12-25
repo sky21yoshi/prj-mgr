@@ -78,6 +78,8 @@ class NewsControllerTest {
         .perform(get("/news").param("scope", "GLOBAL").param("q", "メンテ").session(session))
         .andExpect(status().isOk())
         .andExpect(view().name("news/list"))
+        .andExpect(content().string(containsString("山田 太郎 (@taro)")))
+        .andExpect(content().string(containsString("ログアウト")))
         .andExpect(content().string(containsString("全体メンテ告知")))
         .andExpect(content().string(containsString("ピン留め")))
         .andExpect(content().string(not(containsString("新規投稿"))));
@@ -86,6 +88,8 @@ class NewsControllerTest {
     mockMvc
         .perform(get("/news").session(session))
         .andExpect(status().isOk())
+        .andExpect(content().string(containsString("山田 太郎 (@taro)")))
+        .andExpect(content().string(containsString("ログアウト")))
         .andExpect(content().string(containsString("全体メンテ告知")));
 
     // reset=1 で条件クリアしてリダイレクト
@@ -194,7 +198,10 @@ class NewsControllerTest {
         .perform(get("/news/new").session(session))
         .andExpect(status().isOk())
         .andExpect(view().name("news/form"))
-        .andExpect(content().string(containsString("システム全体のお知らせ")));
+        .andExpect(content().string(containsString("システム全体のお知らせ")))
+        .andExpect(content().string(containsString("data-markdown-editor")))
+        .andExpect(content().string(containsString("/js/markdown-preview.js")))
+        .andExpect(content().string(not(containsString("switchMdTab"))));
 
     // 作成 POST
     mockMvc

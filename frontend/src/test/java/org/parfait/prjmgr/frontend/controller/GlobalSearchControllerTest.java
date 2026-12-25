@@ -113,6 +113,8 @@ class GlobalSearchControllerTest {
         .perform(get("/search").param("q", "認証").session(session))
         .andExpect(status().isOk())
         .andExpect(view().name("search/index"))
+        .andExpect(content().string(containsString("山田 太郎 (@taro)")))
+        .andExpect(content().string(containsString("ログアウト")))
         .andExpect(content().string(containsString("最新 200 件のみ表示しています")))
         .andExpect(content().string(containsString("<mark class=\"search-highlight\">認証</mark>")))
         .andExpect(content().string(not(containsString("<script>x</script>"))))

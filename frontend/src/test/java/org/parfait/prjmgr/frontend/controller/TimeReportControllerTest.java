@@ -1,9 +1,12 @@
 package org.parfait.prjmgr.frontend.controller;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -135,19 +138,41 @@ class TimeReportControllerTest {
                 .param("groupBy", "ACTIVITY"))
         .andExpect(status().isOk())
         .andExpect(view().name("time-entries/report"))
+        .andExpect(content().string(containsString("Alice (@alice)")))
+        .andExpect(content().string(containsString("ログアウト")))
         .andExpect(content().string(containsString("12.50")))
         .andExpect(content().string(containsString("開発")));
 
-    // 予実タブ表示とセッション保存
+    // 予実タブ表示とセッション保存（includeClosed は select で出力され hidden 重複がないこと）
     mockMvc
         .perform(
             get("/time-entries/report")
                 .session(s)
                 .param("tab", "budget")
-                .param("overrunOnly", "true"))
+                .param("overrunOnly", "true")
+                .param("includeClosed", "false"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("超過チケット")))
-        .andExpect(content().string(containsString("125.0%")));
+        .andExpect(content().string(containsString("125.0%")))
+        .andExpect(
+            content()
+                .string(containsString("<select id=\"b-include-closed\" name=\"includeClosed\"")))
+        .andExpect(
+            content().string(not(containsString("<input type=\"hidden\" name=\"includeClosed\""))));
+
+    verify(apiClient).getTimeBudgetReport("jwt", null, null, true, false);
+
+    // includeClosed=true を明示指定した際に API へ true が渡ること
+    clearInvocations(apiClient);
+    mockMvc
+        .perform(
+            get("/time-entries/report")
+                .session(s)
+                .param("tab", "budget")
+                .param("includeClosed", "true"))
+        .andExpect(status().isOk());
+
+    verify(apiClient).getTimeBudgetReport("jwt", null, null, false, true);
 
     // パラメータなし再アクセス時に直前の budget タブがセッション復元されること
     mockMvc

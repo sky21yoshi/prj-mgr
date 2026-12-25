@@ -198,11 +198,13 @@
             <input type="checkbox" name="overrunOnly" value="true" th:checked="${overrunOnly}">
             超過チケットのみ表示
           </label>
-          <label style="display:flex; align-items:center; gap:0.35rem; cursor:pointer; padding-bottom:0.35rem;">
-            <input type="hidden" name="includeClosed" value="false">
-            <input type="checkbox" name="includeClosed" value="true" th:checked="${includeClosed}">
-            クローズ済みを含む
-          </label>
+          <div class="form-group" style="margin-bottom:0; min-width:150px;">
+            <label for="b-include-closed">クローズ済み</label>
+            <select id="b-include-closed" name="includeClosed" class="form-control">
+              <option value="true" th:selected="${includeClosed}">含む</option>
+              <option value="false" th:selected="${!includeClosed}">含まない</option>
+            </select>
+          </div>
           <button type="submit" class="btn btn-primary btn-sm">適用</button>
         </form>
       </section>

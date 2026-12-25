@@ -154,6 +154,23 @@ class SecurityTest {
   }
 
   @Test
+  void deletedUserTokenReturnsUnauthorizedAndDoesNotBreakPublicEndpoints() throws Exception {
+    String token = registerAndGetToken("deleteduser1", "deleteduser1@example.com");
+    User user = userRepository.findByUsername("deleteduser1").orElseThrow();
+    userRepository.delete(user);
+
+    mockMvc
+        .perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+        .andExpect(status().isUnauthorized());
+    mockMvc
+        .perform(get("/api/projects").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+        .andExpect(status().isUnauthorized());
+    mockMvc
+        .perform(get("/api/health").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+        .andExpect(status().isOk());
+  }
+
+  @Test
   void loginWithWrongPasswordOrUnknownUserReturnsUnifiedErrorMessage() throws Exception {
     registerAndGetToken("loginerr1", "loginerr1@example.com");
 

@@ -115,8 +115,10 @@
 | 観点 | 実装クラス | 共通仕様 |
 | :--- | :--- | :--- |
 | **セッション認証管理** | `SessionAuthHelper` | HTTP セッションに `PRJ_MGR_ACCESS_TOKEN`（JWT）および `PRJ_MGR_CURRENT_USER`（`UserDto`）を保持。Cookie は `HttpOnly=true`, `SameSite=Lax`。 |
+| **共通ヘッダーユーザー注入** | `FrontendExceptionHandler#currentUser` | `@ModelAttribute("currentUser")` により既存セッション（`request.getSession(false)`）からログイン中ユーザー情報を全画面へ自動注入（未ログイン時はセッションを生成せず `null` を返却）。 |
 | **未ログイン時の遷移** | `FrontendExceptionHandler#handleUnauthorized` | 認証必須画面でトークン未保持（`UnauthorizedSessionException`）の場合、セッションをクリアし `errorMessage="ログインしてください。"` で `GET /login` へリダイレクト。 |
 | **セッション切れ (401)** | `FrontendExceptionHandler#handleBackendError` | Backend API が `401 Unauthorized` を返した場合、セッションをクリアし `errorMessage="セッションが切れました。再度ログインしてください。"` で `GET /login` へリダイレクト。 |
+| **バックエンド通信断・タイムアウト** | `BackendApiClient` / `FrontendExceptionHandler#handleResourceAccess` | `JdkClientHttpRequestFactory`（接続 5 秒・読取 30 秒）を利用。`ResourceAccessException` 発生時は `BackendApiException(503)`（または共通エラーハンドラ）で統一メッセージを設定し `GET /` へリダイレクト。 |
 | **その他 API エラー (400/403/404/409/500)** | `FrontendExceptionHandler#handleBackendError`（または各 Controller 個別 `catch`） | 個別 `catch` がない場合、API のエラーメッセージを `errorMessage` フラッシュ属性に設定し `GET /` へリダイレクト。フォーム系 POST は各 Controller で捕捉し自画面へ戻す。 |
 | **アップロードサイズ超過** | `FrontendExceptionHandler#handleMaxUploadSize` | `MaxUploadSizeExceededException`（上限 6MB / アプリ制約 5MB）発生時、`errorMessage="アップロード可能なファイルサイズ上限（5MB）を超えています。"` で `GET /issues/import` へリダイレクト。 |
 | **CSRF 保護** | `FrontendSecurityConfig` | すべての `POST` フォームへ Thymeleaf (`th:action`) が `_csrf` hidden input を自動挿入。Ajax 通信は `<meta name="_csrf_header">` / `<meta name="_csrf">` をヘッダへ付与。 |

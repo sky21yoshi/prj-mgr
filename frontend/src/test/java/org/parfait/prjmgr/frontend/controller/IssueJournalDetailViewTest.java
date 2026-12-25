@@ -120,6 +120,8 @@ class IssueJournalDetailViewTest {
         .perform(get("/issues/10").session(session))
         .andExpect(status().isOk())
         .andExpect(view().name("issues/detail"))
+        .andExpect(content().string(containsString("id=\"journal-101\"")))
+        .andExpect(content().string(containsString("id=\"journal-102\"")))
         .andExpect(content().string(containsString("ステータス: 新規 → 進行中")))
         .andExpect(content().string(containsString("担当者: 開発チーム（グループ） → 山田太郎")))
         .andExpect(content().string(containsString("説明を更新しました")))

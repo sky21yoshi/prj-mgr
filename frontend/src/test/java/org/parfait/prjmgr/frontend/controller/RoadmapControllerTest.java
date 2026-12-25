@@ -150,6 +150,8 @@ class RoadmapControllerTest {
                 .session(authenticatedSession()))
         .andExpect(status().isOk())
         .andExpect(view().name("projects/roadmap"))
+        .andExpect(content().string(containsString("山田 太郎 (@taro)")))
+        .andExpect(content().string(containsString("ログアウト")))
         .andExpect(model().attributeExists("roadmap", "trackers"))
         .andExpect(content().string(containsString("サンプルPJ ロードマップ")))
         .andExpect(content().string(containsString("v1.0")))

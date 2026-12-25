@@ -216,7 +216,7 @@
     <section class="card">
       <h2>履歴・コメント</h2>
       <p class="muted" th:if="${journals == null || journals.isEmpty()}">履歴やコメントはまだありません。</p>
-      <div th:each="j : ${journals}" style="border-bottom:1px solid var(--border); padding:0.75rem 0;">
+      <div th:each="j : ${journals}" th:id="'journal-' + ${j.id}" style="border-bottom:1px solid var(--border); padding:0.75rem 0;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
           <div>
             <strong th:text="${j.userName}">User</strong>

@@ -55,17 +55,16 @@
         </div>
 
         <div class="form-group">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.35rem;">
-            <label for="content" style="margin:0;">本文（Markdown 対応・任意）</label>
-            <div style="display:flex; gap:0.35rem;">
-              <button type="button" id="tab-edit" class="btn btn-sm btn-primary" onclick="switchMdTab('edit')">編集</button>
-              <button type="button" id="tab-preview" class="btn btn-sm" onclick="switchMdTab('preview')">プレビュー</button>
+          <label for="content">本文（Markdown 対応・任意）</label>
+          <div class="md-editor" data-markdown-editor>
+            <div class="md-tabs" role="tablist">
+              <button type="button" class="md-tab is-active" data-md-tab="write" role="tab" aria-selected="true">編集</button>
+              <button type="button" class="md-tab" data-md-tab="preview" role="tab" aria-selected="false">プレビュー</button>
             </div>
+            <textarea id="content" name="content" rows="12" class="form-control" data-md-input
+                      placeholder="マークダウン記法で本文を入力..." th:text="${contentValue}"></textarea>
+            <div class="md-preview-pane markdown-body" data-md-preview hidden></div>
           </div>
-          <textarea id="content" name="content" rows="12" class="form-control"
-                    placeholder="マークダウン記法で本文を入力..." th:text="${contentValue}"></textarea>
-          <div id="preview-pane" class="markdown-body"
-               style="display:none; border:1px solid var(--border); border-radius:6px; padding:0.9rem; min-height:200px; background:#fff;"></div>
         </div>
 
         <div class="form-group">
@@ -85,45 +84,6 @@
     </section>
   </main>
 
-  <script>
-    function switchMdTab(tab) {
-      var textarea = document.getElementById('content');
-      var preview = document.getElementById('preview-pane');
-      var btnEdit = document.getElementById('tab-edit');
-      var btnPreview = document.getElementById('tab-preview');
-      if (tab === 'edit') {
-        textarea.style.display = 'block';
-        preview.style.display = 'none';
-        btnEdit.classList.add('btn-primary');
-        btnPreview.classList.remove('btn-primary');
-        return;
-      }
-      textarea.style.display = 'none';
-      preview.style.display = 'block';
-      btnEdit.classList.remove('btn-primary');
-      btnPreview.classList.add('btn-primary');
-      preview.innerHTML = '<p class="muted">プレビューを生成中...</p>';
-      var csrfToken = document.querySelector('meta[name="_csrf"]');
-      var csrfHeader = document.querySelector('meta[name="_csrf_header"]');
-      var headers = { 'Content-Type': 'application/json' };
-      if (csrfToken && csrfHeader) {
-        headers[csrfHeader.getAttribute('content')] = csrfToken.getAttribute('content');
-      }
-      fetch('/markdown/preview', {
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify({ markdown: textarea.value })
-      })
-        .then(function(res) { return res.json(); })
-        .then(function(data) {
-          preview.innerHTML = data.html && data.html.trim() !== ''
-            ? data.html
-            : '<p class="muted">プレビューする内容がありません。</p>';
-        })
-        .catch(function() {
-          preview.innerHTML = '<p class="muted">プレビューの取得に失敗しました。</p>';
-        });
-    }
-  </script>
+  <script th:src="@{/js/markdown-preview.js}"></script>
 </body>
 </html>

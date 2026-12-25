@@ -9,6 +9,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -53,14 +54,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
       String username = tokenProvider.validateAndGetUsername(token);
       // すでに他のフィルタやテスト機構等で認証情報が設定済みの場合は再読み込みをスキップする
       if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-        UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-        // トークン発行後に無効化（active=false）されたアカウントでのアクセスを拒否するため有効状態を確認する
-        if (userDetails.isEnabled()) {
-          UsernamePasswordAuthenticationToken authentication =
-              new UsernamePasswordAuthenticationToken(
-                  userDetails, null, userDetails.getAuthorities());
-          authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-          SecurityContextHolder.getContext().setAuthentication(authentication);
+        try {
+          UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+          // トークン発行後に無効化（active=false）されたアカウントでのアクセスを拒否するため有効状態を確認する
+          if (userDetails.isEnabled()) {
+            UsernamePasswordAuthenticationToken authentication =
+                new UsernamePasswordAuthenticationToken(
+                    userDetails, null, userDetails.getAuthorities());
+            authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+          }
+        } catch (UsernameNotFoundException ignored) {
+          // トークン発行後に削除・改名されたユーザーの場合は認証情報を設定せず後続の認可フィルタへ委譲する
         }
       }
     }

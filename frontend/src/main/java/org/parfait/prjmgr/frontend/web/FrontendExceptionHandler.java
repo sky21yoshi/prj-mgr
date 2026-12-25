@@ -3,8 +3,11 @@ package org.parfait.prjmgr.frontend.web;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -21,6 +24,18 @@ public class FrontendExceptionHandler {
    */
   public FrontendExceptionHandler(SessionAuthHelper sessionAuthHelper) {
     this.sessionAuthHelper = sessionAuthHelper;
+  }
+
+  /**
+   * 全画面共通ヘッダー表示向けに、セッションからログイン中ユーザー情報をモデルへ自動注入します。
+   *
+   * @param request HTTP リクエスト
+   * @return ログイン中ユーザー情報、未ログイン時は {@code null}
+   */
+  @ModelAttribute("currentUser")
+  public UserDto currentUser(HttpServletRequest request) {
+    HttpSession session = request != null ? request.getSession(false) : null;
+    return session != null ? sessionAuthHelper.getCurrentUser(session) : null;
   }
 
   /**
@@ -79,6 +94,21 @@ public class FrontendExceptionHandler {
       return "redirect:/login";
     }
     redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+    return "redirect:/";
+  }
+
+  /**
+   * バックエンドへの接続失敗・タイムアウト発生時にエラーメッセージ付きでトップページへリダイレクトします。
+   *
+   * @param ex リソースアクセス例外
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return トップページへのリダイレクト先
+   */
+  @ExceptionHandler(ResourceAccessException.class)
+  public String handleResourceAccess(
+      ResourceAccessException ex, RedirectAttributes redirectAttributes) {
+    redirectAttributes.addFlashAttribute(
+        "errorMessage", "バックエンドサーバーに接続できませんでした。しばらくしてから再度お試しください。");
     return "redirect:/";
   }
 }

@@ -107,6 +107,8 @@ class ActivityControllerTest {
                 .session(authenticatedSession()))
         .andExpect(status().isOk())
         .andExpect(view().name("activities/index"))
+        .andExpect(content().string(containsString("山田 太郎 (@taro)")))
+        .andExpect(content().string(containsString("ログアウト")))
         .andExpect(content().string(containsString("2026-12-23")))
         .andExpect(content().string(containsString("/projects/1/repository")))
         .andExpect(content().string(containsString("/issues/20")))

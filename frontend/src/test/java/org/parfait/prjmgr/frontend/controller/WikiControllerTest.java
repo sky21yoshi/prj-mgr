@@ -109,6 +109,8 @@ class WikiControllerTest {
         .perform(get("/projects/1/wiki").session(session()))
         .andExpect(status().isOk())
         .andExpect(view().name("wiki/list"))
+        .andExpect(content().string(containsString("Alice (@alice)")))
+        .andExpect(content().string(containsString("ログアウト")))
         .andExpect(content().string(containsString("議事録")))
         .andExpect(content().string(containsString("関連ページ")))
         .andExpect(content().string(not(containsString("/projects/1/wiki/new"))));

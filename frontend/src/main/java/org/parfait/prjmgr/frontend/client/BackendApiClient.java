@@ -2,6 +2,8 @@ package org.parfait.prjmgr.frontend.client;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -84,10 +86,11 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.BufferingClientHttpRequestFactory;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.multipart.MultipartFile;
@@ -109,13 +112,15 @@ public class BackendApiClient {
   public BackendApiClient(
       ObjectMapper objectMapper,
       @Value("${backend.api.base-url:http://localhost:8080}") String backendBaseUrl) {
+    HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+    requestFactory.setReadTimeout(Duration.ofSeconds(30));
     this.restClient =
         RestClient.builder()
             .baseUrl(backendBaseUrl)
             // RestClientLoggingInterceptor がレスポンスボディをログ出力用に先読みしても
             // 後続の JSON デシリアライズでストリームを再読込できるよう BufferingClientHttpRequestFactory を使用する
-            .requestFactory(
-                new BufferingClientHttpRequestFactory(new SimpleClientHttpRequestFactory()))
+            .requestFactory(new BufferingClientHttpRequestFactory(requestFactory))
             .requestInterceptor(new RestClientLoggingInterceptor())
             .build();
     this.objectMapper = objectMapper;
@@ -2731,6 +2736,8 @@ public class BackendApiClient {
       return call.run();
     } catch (RestClientResponseException ex) {
       throw toBackendApiException(ex);
+    } catch (ResourceAccessException ex) {
+      throw new BackendApiException(503, "バックエンドサーバーに接続できませんでした。しばらくしてから再度お試しください。");
     }
   }
 
@@ -2740,6 +2747,8 @@ public class BackendApiClient {
       call.run();
     } catch (RestClientResponseException ex) {
       throw toBackendApiException(ex);
+    } catch (ResourceAccessException ex) {
+      throw new BackendApiException(503, "バックエンドサーバーに接続できませんでした。しばらくしてから再度お試しください。");
     }
   }
 
