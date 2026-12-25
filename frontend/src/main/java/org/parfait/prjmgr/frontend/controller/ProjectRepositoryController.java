@@ -73,7 +73,9 @@ public class ProjectRepositoryController {
     model.addAttribute("repository", repository);
     model.addAttribute(
         "webhookFullUrl",
-        repository != null ? webhookPublicBaseUrl + repository.webhookPath() : null);
+        repository != null && repository.webhookPath() != null
+            ? webhookPublicBaseUrl + repository.webhookPath()
+            : null);
     model.addAttribute("commitPage", commitPage);
     return "projects/repository";
   }

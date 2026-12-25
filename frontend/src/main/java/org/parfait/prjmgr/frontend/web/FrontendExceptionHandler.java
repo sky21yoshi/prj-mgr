@@ -46,9 +46,10 @@ public class FrontendExceptionHandler {
    * @return ログイン画面へのリダイレクト先
    */
   @ExceptionHandler(UnauthorizedSessionException.class)
-  public String handleUnauthorized(HttpSession session, RedirectAttributes redirectAttributes) {
-    // 残存している不完全なセッション属性を確実に破棄してからログインを促す
-    sessionAuthHelper.clear(session);
+  public String handleUnauthorized(
+      HttpServletRequest request, RedirectAttributes redirectAttributes) {
+    // 残存している不完全なセッション属性とセッション自体を確実に破棄してからログインを促す
+    clearAndInvalidateSession(request);
     redirectAttributes.addFlashAttribute("errorMessage", "ログインしてください。");
     return "redirect:/login";
   }
@@ -86,15 +87,28 @@ public class FrontendExceptionHandler {
    */
   @ExceptionHandler(BackendApiException.class)
   public String handleBackendError(
-      BackendApiException ex, HttpSession session, RedirectAttributes redirectAttributes) {
+      BackendApiException ex, HttpServletRequest request, RedirectAttributes redirectAttributes) {
     if (ex.getStatusCode() == 401) {
       // JWT の有効期限切れや署名無効などで 401 が返った場合はセッションを破棄し、再ログインを促す
-      sessionAuthHelper.clear(session);
+      clearAndInvalidateSession(request);
       redirectAttributes.addFlashAttribute("errorMessage", "セッションが切れました。再度ログインしてください。");
       return "redirect:/login";
     }
     redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     return "redirect:/";
+  }
+
+  private void clearAndInvalidateSession(HttpServletRequest request) {
+    HttpSession session = request != null ? request.getSession(false) : null;
+    if (session == null) {
+      return;
+    }
+    sessionAuthHelper.clear(session);
+    try {
+      session.invalidate();
+    } catch (IllegalStateException ignored) {
+      // すでに無効化済みの場合はそのまま続行する
+    }
   }
 
   /**

@@ -1,5 +1,6 @@
 package org.parfait.prjmgr.frontend.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
@@ -65,12 +66,13 @@ public class AuthController {
   public String login(
       @RequestParam String username,
       @RequestParam String password,
-      HttpSession session,
+      HttpServletRequest request,
       Model model,
       RedirectAttributes redirectAttributes) {
     try {
       AuthResponse auth = apiClient.login(new LoginRequest(username, password));
-      // 発行された JWT とユーザー情報をサーバー側 HttpSession に保持する
+      // セッション固定化対策として認証成功時にセッション ID を再生成してから認証情報を保存する
+      HttpSession session = rotateOrCreateSession(request);
       sessionAuthHelper.saveAuth(session, auth);
       log.info("ログイン成功: username={}", username);
       redirectAttributes.addFlashAttribute("successMessage", "ログインしました。");
@@ -118,12 +120,14 @@ public class AuthController {
       @RequestParam String password,
       @RequestParam String displayName,
       @RequestParam(defaultValue = "ja") String language,
-      HttpSession session,
+      HttpServletRequest request,
       Model model,
       RedirectAttributes redirectAttributes) {
     try {
       AuthResponse auth =
           apiClient.register(new RegisterRequest(username, email, password, displayName, language));
+      // セッション固定化対策として登録・自動ログイン成功時にセッション ID を再生成する
+      HttpSession session = rotateOrCreateSession(request);
       sessionAuthHelper.saveAuth(session, auth);
       boolean isAdmin = auth.user() != null && auth.user().admin();
       log.info("新規ユーザー登録完了: username={}, admin={}", username, isAdmin);
@@ -146,19 +150,42 @@ public class AuthController {
   }
 
   /**
+   * 既存セッションがあればセッション ID をローテーションし、なければ新規セッションを生成して返します。
+   *
+   * @param request HTTP リクエスト
+   * @return 認証情報保存先の HTTP セッション
+   */
+  private HttpSession rotateOrCreateSession(HttpServletRequest request) {
+    HttpSession existing = request.getSession(false);
+    if (existing != null) {
+      request.changeSessionId();
+      return existing;
+    }
+    return request.getSession(true);
+  }
+
+  /**
    * セッション内の認証情報を破棄してログアウトし、ログイン画面へリダイレクトします。
    *
-   * @param session HTTP セッション
+   * @param request HTTP リクエスト
    * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
    * @return ログイン画面へのリダイレクト先
    */
   @PostMapping("/logout")
-  public String logout(HttpSession session, RedirectAttributes redirectAttributes) {
-    var user = sessionAuthHelper.getCurrentUser(session);
-    // バックエンドはステートレス JWT のため、フロントエンドのセッション破棄のみでログアウトが完結する
-    sessionAuthHelper.clear(session);
-    if (user != null) {
-      log.info("ログアウト: username={}", user.username());
+  public String logout(HttpServletRequest request, RedirectAttributes redirectAttributes) {
+    HttpSession session = request.getSession(false);
+    if (session != null) {
+      var user = sessionAuthHelper.getCurrentUser(session);
+      // バックエンドはステートレス JWT のため、フロントエンドのセッション破棄のみでログアウトが完結する
+      sessionAuthHelper.clear(session);
+      try {
+        session.invalidate();
+      } catch (IllegalStateException ignored) {
+        // すでに無効化済みの場合はそのまま続行する
+      }
+      if (user != null) {
+        log.info("ログアウト: username={}", user.username());
+      }
     }
     redirectAttributes.addFlashAttribute("successMessage", "ログアウトしました。");
     return "redirect:/login";

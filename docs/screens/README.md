@@ -114,7 +114,7 @@
 
 | 観点 | 実装クラス | 共通仕様 |
 | :--- | :--- | :--- |
-| **セッション認証管理** | `SessionAuthHelper` | HTTP セッションに `PRJ_MGR_ACCESS_TOKEN`（JWT）および `PRJ_MGR_CURRENT_USER`（`UserDto`）を保持。Cookie は `HttpOnly=true`, `SameSite=Lax`。 |
+| **セッション認証管理** | `SessionAuthHelper` / `AuthController` | HTTP セッションに `PRJ_MGR_ACCESS_TOKEN`（JWT）および `PRJ_MGR_CURRENT_USER`（`UserDto`）を保持。Cookie は `HttpOnly=true`, `SameSite=Lax`。ログイン・新規登録成功時は `request.changeSessionId()` でセッション固定化を防止し、ログアウト・401 時は `session.invalidate()` でセッション自体を破棄。 |
 | **共通ヘッダーユーザー注入** | `FrontendExceptionHandler#currentUser` | `@ModelAttribute("currentUser")` により既存セッション（`request.getSession(false)`）からログイン中ユーザー情報を全画面へ自動注入（未ログイン時はセッションを生成せず `null` を返却）。 |
 | **未ログイン時の遷移** | `FrontendExceptionHandler#handleUnauthorized` | 認証必須画面でトークン未保持（`UnauthorizedSessionException`）の場合、セッションをクリアし `errorMessage="ログインしてください。"` で `GET /login` へリダイレクト。 |
 | **セッション切れ (401)** | `FrontendExceptionHandler#handleBackendError` | Backend API が `401 Unauthorized` を返した場合、セッションをクリアし `errorMessage="セッションが切れました。再度ログインしてください。"` で `GET /login` へリダイレクト。 |

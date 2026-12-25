@@ -545,6 +545,137 @@ class SecurityTest {
         .andExpect(status().isForbidden());
   }
 
+  @Test
+  void timeEntryRejectsCrossProjectIssueAndUnauthorizedProjectMove() throws Exception {
+    ensureMastersExist();
+    long trackerId = trackerRepository.findAllByOrderByDisplayOrderAsc().get(0).getId();
+    long statusId = issueStatusRepository.findAllByOrderByDisplayOrderAsc().get(0).getId();
+    long priorityId = priorityRepository.findAllByOrderByDisplayOrderAsc().get(0).getId();
+
+    String userAToken = registerAndGetToken("te_user_a", "te_user_a@example.com");
+    String userBToken = registerAndGetToken("te_user_b", "te_user_b@example.com");
+
+    // ユーザーAのプロジェクトA、ユーザーBの非公開プロジェクトB＋極秘チケットを作成
+    MvcResult prjARes =
+        mockMvc
+            .perform(
+                post("/api/projects")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + userAToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        objectMapper.writeValueAsString(
+                            Map.of(
+                                "identifier", "te-prj-a",
+                                "name", "TE Project A",
+                                "publicProject", false))))
+            .andExpect(status().isCreated())
+            .andReturn();
+    long projectAId =
+        objectMapper.readTree(prjARes.getResponse().getContentAsString()).get("id").asLong();
+
+    MvcResult prjBRes =
+        mockMvc
+            .perform(
+                post("/api/projects")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + userBToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        objectMapper.writeValueAsString(
+                            Map.of(
+                                "identifier", "te-prj-b",
+                                "name", "TE Private Project B",
+                                "publicProject", false))))
+            .andExpect(status().isCreated())
+            .andReturn();
+    long projectBId =
+        objectMapper.readTree(prjBRes.getResponse().getContentAsString()).get("id").asLong();
+
+    MvcResult secretIssueRes =
+        mockMvc
+            .perform(
+                post("/api/issues")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + userBToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        objectMapper.writeValueAsString(
+                            Map.of(
+                                "projectId", projectBId,
+                                "trackerId", trackerId,
+                                "statusId", statusId,
+                                "priorityId", priorityId,
+                                "subject", "極秘チケット題名"))))
+            .andExpect(status().isCreated())
+            .andReturn();
+    long secretIssueId =
+        objectMapper.readTree(secretIssueRes.getResponse().getContentAsString()).get("id").asLong();
+
+    // 1. プロジェクトAへの工数登録で非公開プロジェクトBのチケットIDを指定 → 404 で拒否され題名も漏洩しない
+    MvcResult crossIssueRes =
+        mockMvc
+            .perform(
+                post("/api/time-entries")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + userAToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        objectMapper.writeValueAsString(
+                            Map.of(
+                                "projectId",
+                                projectAId,
+                                "issueId",
+                                secretIssueId,
+                                "activityName",
+                                "開発",
+                                "spentOn",
+                                "2026-12-25",
+                                "hours",
+                                1.5))))
+            .andExpect(status().isNotFound())
+            .andReturn();
+    assertThat(crossIssueRes.getResponse().getContentAsString()).doesNotContain("極秘チケット題名");
+
+    // 2. プロジェクトAへ正常に工数登録したのち、権限のないプロジェクトBへの移動更新 → 403 で拒否
+    MvcResult createdTeRes =
+        mockMvc
+            .perform(
+                post("/api/time-entries")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + userAToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        objectMapper.writeValueAsString(
+                            Map.of(
+                                "projectId",
+                                projectAId,
+                                "activityName",
+                                "開発",
+                                "spentOn",
+                                "2026-12-25",
+                                "hours",
+                                2.0))))
+            .andExpect(status().isCreated())
+            .andReturn();
+    long timeEntryId =
+        objectMapper.readTree(createdTeRes.getResponse().getContentAsString()).get("id").asLong();
+
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                    "/api/time-entries/" + timeEntryId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + userAToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    objectMapper.writeValueAsString(
+                        Map.of(
+                            "projectId",
+                            projectBId,
+                            "activityName",
+                            "開発",
+                            "spentOn",
+                            "2026-12-25",
+                            "hours",
+                            2.0))))
+        .andExpect(status().isForbidden());
+  }
+
   private String registerAndGetToken(String username, String email) throws Exception {
     String body =
         objectMapper.writeValueAsString(

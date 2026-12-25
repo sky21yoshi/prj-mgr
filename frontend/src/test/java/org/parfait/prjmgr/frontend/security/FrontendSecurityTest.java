@@ -1,6 +1,7 @@
 package org.parfait.prjmgr.frontend.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -15,6 +16,8 @@ import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.AuthResponse;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.LoginRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
@@ -71,8 +74,39 @@ class FrontendSecurityTest {
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/login"));
 
-    assertThat(session.getAttribute(SessionAuthHelper.SESSION_TOKEN_KEY)).isNull();
-    assertThat(session.getAttribute(SessionAuthHelper.SESSION_USER_KEY)).isNull();
+    assertThat(session.isInvalid()).isTrue();
+  }
+
+  @Test
+  void loginRotatesSessionIdAndLogoutInvalidatesSession() throws Exception {
+    MockHttpSession session = new MockHttpSession();
+    String sessionIdBeforeLogin = session.getId();
+    UserDto user =
+        new UserDto(
+            1L, "alice", "alice@example.com", "Alice", "ja", false, true, OffsetDateTime.now());
+    when(apiClient.login(any(LoginRequest.class)))
+        .thenReturn(new AuthResponse("new-jwt-token", "Bearer", user));
+
+    mockMvc
+        .perform(
+            post("/login")
+                .with(csrf())
+                .session(session)
+                .param("username", "alice")
+                .param("password", "Password123!"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/"));
+
+    assertThat(session.getId()).isNotEqualTo(sessionIdBeforeLogin);
+    assertThat(session.getAttribute(SessionAuthHelper.SESSION_TOKEN_KEY))
+        .isEqualTo("new-jwt-token");
+
+    mockMvc
+        .perform(post("/logout").with(csrf()).session(session))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/login"));
+
+    assertThat(session.isInvalid()).isTrue();
   }
 
   @Test

@@ -163,6 +163,48 @@ class GitHubRepoIntegrationTest {
             delete("/api/projects/" + privateProjectId + "/repository")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + outsiderToken))
         .andExpect(status().isForbidden());
+
+    // 5. 公開プロジェクトでも PROJECT_MANAGE を持たない閲覧ユーザーには webhookPath 等をマスクする
+    Long publicProjectId = createProject(ownerToken, "gh-pub-" + suffix, true);
+    Map<String, Object> pubReq = new LinkedHashMap<>();
+    pubReq.put("owner", "octocat");
+    pubReq.put("repoName", "public-repo");
+    pubReq.put("targetBranch", "main");
+    pubReq.put("clearAccessToken", false);
+    pubReq.put("webhookSecret", "public-webhook-secret-12345");
+    mockMvc
+        .perform(
+            put("/api/projects/" + publicProjectId + "/repository")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(pubReq)))
+        .andExpect(status().isOk());
+
+    MvcResult ownerGetRes =
+        mockMvc
+            .perform(
+                get("/api/projects/" + publicProjectId + "/repository")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken))
+            .andExpect(status().isOk())
+            .andReturn();
+    assertThat(
+            objectMapper
+                .readTree(ownerGetRes.getResponse().getContentAsString())
+                .get("webhookPath")
+                .asText())
+        .startsWith("/webhooks/github/");
+
+    MvcResult outsiderGetRes =
+        mockMvc
+            .perform(
+                get("/api/projects/" + publicProjectId + "/repository")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + outsiderToken))
+            .andExpect(status().isOk())
+            .andReturn();
+    JsonNode outsiderJson =
+        objectMapper.readTree(outsiderGetRes.getResponse().getContentAsString());
+    assertThat(outsiderJson.get("webhookPath").isNull()).isTrue();
+    assertThat(outsiderJson.get("lastWebhookMessage").isNull()).isTrue();
   }
 
   @Test

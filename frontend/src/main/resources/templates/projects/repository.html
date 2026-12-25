@@ -43,7 +43,7 @@
           </div>
         </div>
 
-        <div style="margin-top:0.75rem;">
+        <div style="margin-top:0.75rem;" th:if="${webhookFullUrl != null}">
           <div style="font-size:0.9rem;">
             <strong>GitHub Webhook 受信先 URL:</strong>
             <code id="webhook-url-display" th:text="${webhookFullUrl}">http://localhost:8080/webhooks/github/...</code>
@@ -51,11 +51,10 @@
           <div class="muted" style="font-size:0.85rem; margin-top:0.25rem;">
             GitHub リポジトリの Settings &gt; Webhooks で Content type に <code>application/json</code>、Secret に登録した Webhook シークレット、イベントに <code>Just the push event</code> を設定してください。
           </div>
-          <div class="muted" style="font-size:0.85rem; margin-top:0.35rem;" th:if="${repository.lastWebhookAt != null}">
-            最終 Webhook 受信: <span th:text="${repository.lastWebhookAt}">timestamp</span>
-            （<span th:text="${repository.lastWebhookStatus}">SUCCESS</span>:
-            <span th:text="${repository.lastWebhookMessage}">message</span>）
-          </div>
+        </div>
+        <div class="muted" style="font-size:0.85rem; margin-top:0.35rem;" th:if="${repository.lastWebhookAt != null}">
+          最終 Webhook 受信: <span th:text="${repository.lastWebhookAt}">timestamp</span>
+          （<span th:text="${repository.lastWebhookStatus}">SUCCESS</span><span th:if="${repository.lastWebhookMessage != null}" th:text="': ' + ${repository.lastWebhookMessage}">: message</span>）
         </div>
       </div>
 

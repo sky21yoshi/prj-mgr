@@ -137,10 +137,19 @@ public class TimeEntryService {
         timeEntryRepository
             .findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("工数記録が見つかりません: " + id));
-    // 本人以外の工数を変更する場合はプロジェクト管理権限を要求する
-    if (!entry.getUser().getId().equals(operatorUserId)) {
+    Long originalProjectId = entry.getProject().getId();
+    Long targetProjectId = request.projectId();
+    if (entry.getUser().getId().equals(operatorUserId)) {
+      // 本人更新時でも変更先プロジェクト（同一プロジェクト含む）への TIME_LOG 権限を必ず検証する
+      authorizationService.requireProjectPermission(targetProjectId, operatorUserId, "TIME_LOG");
+    } else {
+      // 本人以外の工数を変更する場合は元プロジェクト（および移動先プロジェクト）の管理権限を要求する
       authorizationService.requireProjectPermission(
-          entry.getProject().getId(), operatorUserId, "PROJECT_MANAGE");
+          originalProjectId, operatorUserId, "PROJECT_MANAGE");
+      if (!originalProjectId.equals(targetProjectId)) {
+        authorizationService.requireProjectPermission(
+            targetProjectId, operatorUserId, "PROJECT_MANAGE");
+      }
     }
     applyFields(entry, request);
     return TimeEntryResponse.from(timeEntryRepository.save(entry));
@@ -188,6 +197,10 @@ public class TimeEntryService {
               .findById(request.issueId())
               .orElseThrow(
                   () -> new ResourceNotFoundException("チケットが見つかりません: " + request.issueId()));
+      if (!issue.getProject().getId().equals(project.getId())) {
+        // 他プロジェクトのチケット紐付けによる非公開チケット題名漏洩・存在推測を防止する
+        throw new ResourceNotFoundException("チケットが見つかりません: " + request.issueId());
+      }
     }
     entry.setProject(project);
     entry.setIssue(issue);

@@ -1,9 +1,12 @@
 package org.parfait.prjmgr.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
+import org.parfait.prjmgr.backend.security.JwtTokenProvider;
 import org.parfait.prjmgr.backend.service.CommitMessageParser;
 import org.parfait.prjmgr.backend.service.CommitMessageParser.ParseResult;
 import org.parfait.prjmgr.backend.service.SecretCryptoService;
@@ -58,5 +61,39 @@ class SecretCryptoAndCommitParserTest {
     ParseResult multiline = parser.parse("feat: 機能追加 (#20)\n\nfix #21\nclose #20");
     assertThat(multiline.referencedIssueIds()).containsExactly(20L, 21L);
     assertThat(multiline.closingIssueIds()).containsExactly(21L, 20L);
+  }
+
+  @Test
+  void strictModeRejectsMissingDefaultShortOrSharedSecrets() {
+    ObjectMapper mapper = new ObjectMapper();
+    String strongJwt = "prod-jwt-signing-secret-key-at-least-32-bytes";
+    String strongCrypto = "prod-aes-crypto-secret-key-at-least-32-bytes";
+
+    // JwtTokenProvider: 未設定・既定値・32バイト未満を fail-fast で拒否
+    assertThatThrownBy(() -> new JwtTokenProvider(mapper, "", 3600L, true))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(
+            () -> new JwtTokenProvider(mapper, JwtTokenProvider.DEFAULT_DEV_SECRET, 3600L, true))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> new JwtTokenProvider(mapper, "too-short-secret", 3600L, true))
+        .isInstanceOf(IllegalStateException.class);
+    JwtTokenProvider validJwtProvider = new JwtTokenProvider(mapper, strongJwt, 3600L, true);
+    assertThat(validJwtProvider).isNotNull();
+
+    // SecretCryptoService: 未設定・既定値・32バイト未満・JWT 鍵と同一を fail-fast で拒否
+    assertThatThrownBy(() -> new SecretCryptoService("", strongJwt, true))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(
+            () -> new SecretCryptoService(JwtTokenProvider.DEFAULT_DEV_SECRET, strongJwt, true))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> new SecretCryptoService("short-key", strongJwt, true))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> new SecretCryptoService(strongJwt, strongJwt, true))
+        .isInstanceOf(IllegalStateException.class);
+
+    // 独立した強鍵では正常起動・暗号化復号できること
+    SecretCryptoService strictCrypto = new SecretCryptoService(strongCrypto, strongJwt, true);
+    String encrypted = strictCrypto.encrypt("ghp_ProdSecret123456");
+    assertThat(strictCrypto.decrypt(encrypted)).isEqualTo("ghp_ProdSecret123456");
   }
 }

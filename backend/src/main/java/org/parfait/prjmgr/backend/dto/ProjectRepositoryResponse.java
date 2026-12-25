@@ -35,8 +35,21 @@ public record ProjectRepositoryResponse(
     OffsetDateTime createdAt,
     OffsetDateTime updatedAt) {
 
-  /** {@link ProjectRepository} エンティティからレスポンス DTO を生成します。 */
+  /** {@link ProjectRepository} エンティティから管理詳細を含むレスポンス DTO を生成します。 */
   public static ProjectRepositoryResponse from(ProjectRepository entity) {
+    return from(entity, true);
+  }
+
+  /**
+   * {@link ProjectRepository} エンティティから権限に応じたレスポンス DTO を生成します。
+   *
+   * @param entity リポジトリ連携エンティティ
+   * @param includeManagementDetails {@code PROJECT_MANAGE} 権限を持つ場合は {@code true}（{@code false} の場合は
+   *     {@code webhookPath} と {@code lastWebhookMessage} をマスク）
+   * @return レスポンス DTO
+   */
+  public static ProjectRepositoryResponse from(
+      ProjectRepository entity, boolean includeManagementDetails) {
     return new ProjectRepositoryResponse(
         entity.getId(),
         entity.getProject().getId(),
@@ -45,10 +58,10 @@ public record ProjectRepositoryResponse(
         entity.getTargetBranch(),
         entity.getEncryptedAccessToken() != null && !entity.getEncryptedAccessToken().isBlank(),
         entity.getEncryptedWebhookSecret() != null && !entity.getEncryptedWebhookSecret().isBlank(),
-        "/webhooks/github/" + entity.getWebhookToken(),
+        includeManagementDetails ? "/webhooks/github/" + entity.getWebhookToken() : null,
         entity.getLastWebhookAt(),
         entity.getLastWebhookStatus(),
-        entity.getLastWebhookMessage(),
+        includeManagementDetails ? entity.getLastWebhookMessage() : null,
         entity.getCreatedAt(),
         entity.getUpdatedAt());
   }

@@ -11,7 +11,10 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.KanbanMoveResponseDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
+import org.springframework.http.MediaType;
 
 /** {@link BackendApiClient} の HTTP PATCH 送信および通信エラー変換テスト。 */
 class BackendApiClientTest {
@@ -86,5 +89,83 @@ class BackendApiClientTest {
               assertThat(apiEx.getStatusCode()).isEqualTo(503);
               assertThat(apiEx.getMessage()).contains("バックエンドサーバーに接続できませんでした");
             });
+  }
+
+  @Test
+  void searchIssuesEncodesTemplateBracesAndAmpersandWithoutParameterInjection() throws Exception {
+    AtomicReference<String> capturedRawQuery = new AtomicReference<>();
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext(
+        "/api/issues",
+        exchange -> {
+          capturedRawQuery.set(exchange.getRequestURI().getRawQuery());
+          byte[] responseBody =
+              "{\"content\":[],\"page\":0,\"size\":20,\"totalElements\":0,\"totalPages\":0}"
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().set("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, responseBody.length);
+          try (OutputStream os = exchange.getResponseBody()) {
+            os.write(responseBody);
+          }
+        });
+    server.start();
+    try {
+      String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+      BackendApiClient client = new BackendApiClient(new ObjectMapper(), baseUrl);
+
+      PageDto<IssueDto> page =
+          client.searchIssues(
+              "test-jwt",
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              "{test}&size=9999",
+              null,
+              0,
+              20);
+
+      assertThat(page).isNotNull();
+      assertThat(capturedRawQuery.get()).contains("size=20");
+      assertThat(capturedRawQuery.get()).doesNotContain("&size=9999");
+      assertThat(capturedRawQuery.get()).contains("%7Btest%7D%26size%3D9999");
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void loggingInterceptorMasksSensitiveJsonFieldsAndOmitsBinary() {
+    String json =
+        "{\"currentPassword\":\"OldPass!123\",\"accessToken\":\"ghp_Secret999\","
+            + "\"webhookSecret\":\"whsec_111\",\"owner\":\"octocat\"}";
+    String masked =
+        RestClientLoggingInterceptor.formatPayload(
+            json.getBytes(StandardCharsets.UTF_8),
+            "/api/projects/1/repository",
+            MediaType.APPLICATION_JSON);
+    assertThat(masked)
+        .doesNotContain("OldPass!123")
+        .doesNotContain("ghp_Secret999")
+        .doesNotContain("whsec_111")
+        .contains("\"owner\":\"octocat\"")
+        .contains("\"currentPassword\":\"***\"")
+        .contains("\"accessToken\":\"***\"")
+        .contains("\"webhookSecret\":\"***\"");
+
+    byte[] binary = new byte[] {1, 2, 3};
+    assertThat(
+            RestClientLoggingInterceptor.formatPayload(
+                binary, "/api/issues/1/attachments/2/download", MediaType.APPLICATION_PDF))
+        .isEqualTo("<binary omitted>");
+    assertThat(
+            RestClientLoggingInterceptor.formatPayload(
+                binary, "/api/projects", MediaType.APPLICATION_OCTET_STREAM))
+        .isEqualTo("<binary omitted>");
   }
 }

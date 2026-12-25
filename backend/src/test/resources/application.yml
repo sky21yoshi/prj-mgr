@@ -10,3 +10,9 @@ spring:
     properties:
       hibernate:
         format_sql: false
+
+app:
+  jwt:
+    secret: test-only-jwt-signing-secret-key-at-least-32-bytes-long
+  crypto:
+    secret: test-only-aes-crypto-secret-key-at-least-32-bytes-long

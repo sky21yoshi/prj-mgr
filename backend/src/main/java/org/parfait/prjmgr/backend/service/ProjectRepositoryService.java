@@ -83,7 +83,9 @@ public class ProjectRepositoryService {
             .findByProjectId(projectId)
             .orElseThrow(
                 () -> new ResourceNotFoundException("GitHub リポジトリ連携設定が見つかりません: " + projectId));
-    return ProjectRepositoryResponse.from(repo);
+    boolean canManage =
+        authorizationService.hasProjectPermission(projectId, userId, "PROJECT_MANAGE");
+    return ProjectRepositoryResponse.from(repo, canManage);
   }
 
   /**

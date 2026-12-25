@@ -94,7 +94,6 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.util.UriComponentsBuilder;
 
 /** バックエンド REST API を呼び出すクライアント。 */
 @Component
@@ -265,15 +264,20 @@ public class BackendApiClient {
    */
   public List<IssueTemplateDto> listIssueTemplates(
       String token, Long projectId, boolean activeOnly) {
-    UriComponentsBuilder builder =
-        UriComponentsBuilder.fromPath("/api/issue-templates").queryParam("activeOnly", activeOnly);
-    Optional.ofNullable(projectId).ifPresent(v -> builder.queryParam("projectId", v));
-    String uri = builder.toUriString();
     return execute(
         () ->
             restClient
                 .get()
-                .uri(uri)
+                .uri(
+                    uriBuilder -> {
+                      var builder =
+                          uriBuilder
+                              .path("/api/issue-templates")
+                              .queryParam("activeOnly", activeOnly);
+                      Optional.ofNullable(projectId)
+                          .ifPresent(v -> builder.queryParam("projectId", v));
+                      return builder.build();
+                    })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(new ParameterizedTypeReference<List<IssueTemplateDto>>() {}));
@@ -896,38 +900,48 @@ public class BackendApiClient {
       Boolean hierarchical,
       int page,
       int size) {
-    UriComponentsBuilder builder =
-        UriComponentsBuilder.fromPath("/api/issues")
-            .queryParam("page", page)
-            .queryParam("size", size)
-            .queryParam("sort", "updatedAt,desc");
-    Optional.ofNullable(projectId).ifPresent(v -> builder.queryParam("projectId", v));
-    Optional.ofNullable(statusId).ifPresent(v -> builder.queryParam("statusId", v));
-    if (Boolean.TRUE.equals(openOnly)) {
-      builder.queryParam("openOnly", true);
-    }
-    Optional.ofNullable(trackerId).ifPresent(v -> builder.queryParam("trackerId", v));
-    Optional.ofNullable(priorityId).ifPresent(v -> builder.queryParam("priorityId", v));
-    Optional.ofNullable(assigneeId).ifPresent(v -> builder.queryParam("assigneeId", v));
-    Optional.ofNullable(assigneeGroupId).ifPresent(v -> builder.queryParam("assigneeGroupId", v));
-    if (Boolean.TRUE.equals(unassignedGroup)) {
-      builder.queryParam("unassignedGroup", true);
-    }
-    if (Boolean.TRUE.equals(unassigned)) {
-      builder.queryParam("unassigned", true);
-    }
-    if (keyword != null && !keyword.isBlank()) {
-      builder.queryParam("keyword", keyword);
-    }
-    if (Boolean.TRUE.equals(hierarchical)) {
-      builder.queryParam("hierarchical", true);
-    }
-    String uri = builder.toUriString();
     return execute(
         () ->
             restClient
                 .get()
-                .uri(uri)
+                .uri(
+                    uriBuilder -> {
+                      var builder =
+                          uriBuilder
+                              .path("/api/issues")
+                              .queryParam("page", page)
+                              .queryParam("size", size)
+                              .queryParam("sort", "updatedAt,desc");
+                      Optional.ofNullable(projectId)
+                          .ifPresent(v -> builder.queryParam("projectId", v));
+                      Optional.ofNullable(statusId)
+                          .ifPresent(v -> builder.queryParam("statusId", v));
+                      if (Boolean.TRUE.equals(openOnly)) {
+                        builder.queryParam("openOnly", true);
+                      }
+                      Optional.ofNullable(trackerId)
+                          .ifPresent(v -> builder.queryParam("trackerId", v));
+                      Optional.ofNullable(priorityId)
+                          .ifPresent(v -> builder.queryParam("priorityId", v));
+                      Optional.ofNullable(assigneeId)
+                          .ifPresent(v -> builder.queryParam("assigneeId", v));
+                      Optional.ofNullable(assigneeGroupId)
+                          .ifPresent(v -> builder.queryParam("assigneeGroupId", v));
+                      if (Boolean.TRUE.equals(unassignedGroup)) {
+                        builder.queryParam("unassignedGroup", true);
+                      }
+                      if (Boolean.TRUE.equals(unassigned)) {
+                        builder.queryParam("unassigned", true);
+                      }
+                      if (Boolean.TRUE.equals(hierarchical)) {
+                        builder.queryParam("hierarchical", true);
+                      }
+                      if (keyword != null && !keyword.isBlank()) {
+                        builder.queryParam("keyword", "{keyword}");
+                        return builder.build(Map.of("keyword", keyword));
+                      }
+                      return builder.build();
+                    })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(new ParameterizedTypeReference<PageDto<IssueDto>>() {}));
@@ -1012,33 +1026,43 @@ public class BackendApiClient {
       Long versionId,
       String keyword,
       Integer limit) {
-    UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/api/gantt");
-    Optional.ofNullable(projectId).ifPresent(v -> builder.queryParam("projectId", v));
-    Optional.ofNullable(statusId).ifPresent(v -> builder.queryParam("statusId", v));
-    if (Boolean.TRUE.equals(openOnly)) {
-      builder.queryParam("openOnly", true);
-    }
-    Optional.ofNullable(trackerId).ifPresent(v -> builder.queryParam("trackerId", v));
-    Optional.ofNullable(priorityId).ifPresent(v -> builder.queryParam("priorityId", v));
-    Optional.ofNullable(assigneeId).ifPresent(v -> builder.queryParam("assigneeId", v));
-    Optional.ofNullable(assigneeGroupId).ifPresent(v -> builder.queryParam("assigneeGroupId", v));
-    if (Boolean.TRUE.equals(unassignedGroup)) {
-      builder.queryParam("unassignedGroup", true);
-    }
-    if (Boolean.TRUE.equals(unassigned)) {
-      builder.queryParam("unassigned", true);
-    }
-    Optional.ofNullable(versionId).ifPresent(v -> builder.queryParam("versionId", v));
-    if (keyword != null && !keyword.isBlank()) {
-      builder.queryParam("keyword", keyword);
-    }
-    Optional.ofNullable(limit).ifPresent(v -> builder.queryParam("limit", v));
-    String uri = builder.toUriString();
     return execute(
         () ->
             restClient
                 .get()
-                .uri(uri)
+                .uri(
+                    uriBuilder -> {
+                      var builder = uriBuilder.path("/api/gantt");
+                      Optional.ofNullable(projectId)
+                          .ifPresent(v -> builder.queryParam("projectId", v));
+                      Optional.ofNullable(statusId)
+                          .ifPresent(v -> builder.queryParam("statusId", v));
+                      if (Boolean.TRUE.equals(openOnly)) {
+                        builder.queryParam("openOnly", true);
+                      }
+                      Optional.ofNullable(trackerId)
+                          .ifPresent(v -> builder.queryParam("trackerId", v));
+                      Optional.ofNullable(priorityId)
+                          .ifPresent(v -> builder.queryParam("priorityId", v));
+                      Optional.ofNullable(assigneeId)
+                          .ifPresent(v -> builder.queryParam("assigneeId", v));
+                      Optional.ofNullable(assigneeGroupId)
+                          .ifPresent(v -> builder.queryParam("assigneeGroupId", v));
+                      if (Boolean.TRUE.equals(unassignedGroup)) {
+                        builder.queryParam("unassignedGroup", true);
+                      }
+                      if (Boolean.TRUE.equals(unassigned)) {
+                        builder.queryParam("unassigned", true);
+                      }
+                      Optional.ofNullable(versionId)
+                          .ifPresent(v -> builder.queryParam("versionId", v));
+                      Optional.ofNullable(limit).ifPresent(v -> builder.queryParam("limit", v));
+                      if (keyword != null && !keyword.isBlank()) {
+                        builder.queryParam("keyword", "{keyword}");
+                        return builder.build(Map.of("keyword", keyword));
+                      }
+                      return builder.build();
+                    })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(GanttResponseDto.class));
@@ -1072,16 +1096,20 @@ public class BackendApiClient {
    */
   public RoadmapResponseDto getProjectRoadmap(
       String token, Long projectId, boolean includeClosed, Long trackerId) {
-    UriComponentsBuilder builder =
-        UriComponentsBuilder.fromPath("/api/projects/{projectId}/roadmap")
-            .queryParam("includeClosed", includeClosed);
-    Optional.ofNullable(trackerId).ifPresent(v -> builder.queryParam("trackerId", v));
-    String uri = builder.buildAndExpand(projectId).toUriString();
     return execute(
         () ->
             restClient
                 .get()
-                .uri(uri)
+                .uri(
+                    uriBuilder -> {
+                      var builder =
+                          uriBuilder
+                              .path("/api/projects/{projectId}/roadmap")
+                              .queryParam("includeClosed", includeClosed);
+                      Optional.ofNullable(trackerId)
+                          .ifPresent(v -> builder.queryParam("trackerId", v));
+                      return builder.build(projectId);
+                    })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(RoadmapResponseDto.class));
@@ -1105,24 +1133,27 @@ public class BackendApiClient {
       LocalDate from,
       LocalDate to,
       Integer limit) {
-    UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/api/activities");
-    Optional.ofNullable(projectId).ifPresent(v -> builder.queryParam("projectId", v));
-    if (types != null) {
-      for (String t : types) {
-        if (t != null && !t.isBlank()) {
-          builder.queryParam("types", t.trim());
-        }
-      }
-    }
-    Optional.ofNullable(from).ifPresent(v -> builder.queryParam("from", v));
-    Optional.ofNullable(to).ifPresent(v -> builder.queryParam("to", v));
-    Optional.ofNullable(limit).ifPresent(v -> builder.queryParam("limit", v));
-    String uri = builder.toUriString();
     return execute(
         () ->
             restClient
                 .get()
-                .uri(uri)
+                .uri(
+                    uriBuilder -> {
+                      var builder = uriBuilder.path("/api/activities");
+                      Optional.ofNullable(projectId)
+                          .ifPresent(v -> builder.queryParam("projectId", v));
+                      if (types != null) {
+                        for (String t : types) {
+                          if (t != null && !t.isBlank()) {
+                            builder.queryParam("types", t.trim());
+                          }
+                        }
+                      }
+                      Optional.ofNullable(from).ifPresent(v -> builder.queryParam("from", v));
+                      Optional.ofNullable(to).ifPresent(v -> builder.queryParam("to", v));
+                      Optional.ofNullable(limit).ifPresent(v -> builder.queryParam("limit", v));
+                      return builder.build();
+                    })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(ActivityResponseDto.class));
@@ -1205,16 +1236,16 @@ public class BackendApiClient {
    */
   public ResponseEntity<byte[]> downloadIssueAttachment(
       String token, Long issueId, Long attachmentId, boolean inline) {
-    String uri =
-        UriComponentsBuilder.fromPath("/api/issues/{issueId}/attachments/{attachmentId}/download")
-            .queryParam("inline", inline)
-            .buildAndExpand(issueId, attachmentId)
-            .toUriString();
     return execute(
         () ->
             restClient
                 .get()
-                .uri(uri)
+                .uri(
+                    uriBuilder ->
+                        uriBuilder
+                            .path("/api/issues/{issueId}/attachments/{attachmentId}/download")
+                            .queryParam("inline", inline)
+                            .build(issueId, attachmentId))
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .toEntity(byte[].class));
@@ -1248,14 +1279,16 @@ public class BackendApiClient {
    * @return 祝日・休日一覧
    */
   public List<HolidayDto> listHolidays(String token, Integer year) {
-    UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/api/holidays");
-    Optional.ofNullable(year).ifPresent(v -> builder.queryParam("year", v));
-    String uri = builder.toUriString();
     return execute(
         () ->
             restClient
                 .get()
-                .uri(uri)
+                .uri(
+                    uriBuilder -> {
+                      var builder = uriBuilder.path("/api/holidays");
+                      Optional.ofNullable(year).ifPresent(v -> builder.queryParam("year", v));
+                      return builder.build();
+                    })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(new ParameterizedTypeReference<List<HolidayDto>>() {}));
@@ -1603,20 +1636,24 @@ public class BackendApiClient {
    */
   public PageDto<TimeEntryDto> searchTimeEntries(
       String token, Long projectId, LocalDate from, LocalDate to, int page, int size) {
-    UriComponentsBuilder builder =
-        UriComponentsBuilder.fromPath("/api/time-entries")
-            .queryParam("page", page)
-            .queryParam("size", size)
-            .queryParam("sort", "spentOn,desc");
-    Optional.ofNullable(projectId).ifPresent(v -> builder.queryParam("projectId", v));
-    Optional.ofNullable(from).ifPresent(v -> builder.queryParam("from", v));
-    Optional.ofNullable(to).ifPresent(v -> builder.queryParam("to", v));
-    String uri = builder.toUriString();
     return execute(
         () ->
             restClient
                 .get()
-                .uri(uri)
+                .uri(
+                    uriBuilder -> {
+                      var builder =
+                          uriBuilder
+                              .path("/api/time-entries")
+                              .queryParam("page", page)
+                              .queryParam("size", size)
+                              .queryParam("sort", "spentOn,desc");
+                      Optional.ofNullable(projectId)
+                          .ifPresent(v -> builder.queryParam("projectId", v));
+                      Optional.ofNullable(from).ifPresent(v -> builder.queryParam("from", v));
+                      Optional.ofNullable(to).ifPresent(v -> builder.queryParam("to", v));
+                      return builder.build();
+                    })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(new ParameterizedTypeReference<PageDto<TimeEntryDto>>() {}));
@@ -1633,16 +1670,19 @@ public class BackendApiClient {
    */
   public TimeSummaryDto summarizeTimeEntries(
       String token, Long projectId, LocalDate from, LocalDate to) {
-    UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/api/time-entries/summary");
-    Optional.ofNullable(projectId).ifPresent(v -> builder.queryParam("projectId", v));
-    Optional.ofNullable(from).ifPresent(v -> builder.queryParam("from", v));
-    Optional.ofNullable(to).ifPresent(v -> builder.queryParam("to", v));
-    String uri = builder.toUriString();
     return execute(
         () ->
             restClient
                 .get()
-                .uri(uri)
+                .uri(
+                    uriBuilder -> {
+                      var builder = uriBuilder.path("/api/time-entries/summary");
+                      Optional.ofNullable(projectId)
+                          .ifPresent(v -> builder.queryParam("projectId", v));
+                      Optional.ofNullable(from).ifPresent(v -> builder.queryParam("from", v));
+                      Optional.ofNullable(to).ifPresent(v -> builder.queryParam("to", v));
+                      return builder.build();
+                    })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(TimeSummaryDto.class));

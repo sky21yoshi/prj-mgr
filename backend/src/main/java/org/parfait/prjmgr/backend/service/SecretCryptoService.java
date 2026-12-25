@@ -5,14 +5,17 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.HexFormat;
 import javax.crypto.Cipher;
 import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import org.parfait.prjmgr.backend.security.JwtTokenProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
 /**
@@ -24,26 +27,80 @@ public class SecretCryptoService {
 
   private static final String AES_GCM_TRANSFORMATION = "AES/GCM/NoPadding";
   private static final String HMAC_SHA256_ALGORITHM = "HmacSHA256";
+  private static final String KEY_DERIVATION_LABEL = "prj-mgr:secret-crypto:aes256:v1";
   private static final String SIGNATURE_PREFIX = "sha256=";
+  private static final int MIN_SECRET_BYTES = 32;
   private static final int GCM_IV_LENGTH_BYTES = 12;
   private static final int GCM_TAG_LENGTH_BITS = 128;
 
   private final SecretKeySpec aesKey;
+  private final SecretKeySpec legacyAesKey;
   private final SecureRandom secureRandom = new SecureRandom();
 
   /**
-   * 設定値から AES-256 暗号化鍵を導出してインスタンスを生成します。
+   * 設定値から用途分離済みの AES-256 暗号化鍵を導出してインスタンスを生成します。
    *
-   * @param cryptoSecret 暗号化専用シークレット（未設定時は JWT シークレットへフォールバック）
-   * @param jwtSecret フォールバック用 JWT シークレット
+   * @param environment 実行プロファイル判定用の Spring 環境情報
+   * @param strictSecrets シークレット厳格検証フラグ
+   * @param cryptoSecret 暗号化専用シークレット（本番・strict モードでは必須かつ JWT 鍵と独立）
+   * @param jwtSecret 開発環境フォールバック用 JWT シークレット
    */
   @Autowired
   public SecretCryptoService(
+      Environment environment,
+      @Value("${app.security.strict-secrets:false}") boolean strictSecrets,
       @Value("${app.crypto.secret:}") String cryptoSecret,
-      @Value("${app.jwt.secret:prj-mgr-default-dev-secret-key-please-change-in-prod}")
-          String jwtSecret) {
-    String source = (cryptoSecret != null && !cryptoSecret.isBlank()) ? cryptoSecret : jwtSecret;
-    this.aesKey = deriveAes256Key(source);
+      @Value("${app.jwt.secret:" + JwtTokenProvider.DEFAULT_DEV_SECRET + "}") String jwtSecret) {
+    this(cryptoSecret, jwtSecret, strictSecrets || isProdProfile(environment));
+  }
+
+  /**
+   * 開発・単体テスト向けのコンストラクタ（非 strict モード）。
+   *
+   * @param cryptoSecret 暗号化専用シークレット
+   * @param jwtSecret フォールバック用 JWT シークレット
+   */
+  public SecretCryptoService(String cryptoSecret, String jwtSecret) {
+    this(cryptoSecret, jwtSecret, false);
+  }
+
+  /**
+   * 厳格モードを明示指定してインスタンスを生成するコンストラクタ。
+   *
+   * @param cryptoSecret 暗号化専用シークレット
+   * @param jwtSecret JWT シークレット（strict モード時は同一値禁止の検証に使用）
+   * @param strictMode 本番相当の厳格鍵検証を有効にする場合は {@code true}
+   */
+  public SecretCryptoService(String cryptoSecret, String jwtSecret, boolean strictMode) {
+    String source = resolveAndValidateSecret(cryptoSecret, jwtSecret, strictMode);
+    this.aesKey = deriveDomainSeparatedAes256Key(source);
+    this.legacyAesKey = deriveLegacySha256Key(source);
+  }
+
+  private static boolean isProdProfile(Environment environment) {
+    return environment != null && Arrays.asList(environment.getActiveProfiles()).contains("prod");
+  }
+
+  private static String resolveAndValidateSecret(
+      String cryptoSecret, String jwtSecret, boolean strictMode) {
+    if (strictMode) {
+      if (cryptoSecret == null || cryptoSecret.isBlank()) {
+        throw new IllegalStateException(
+            "本番／厳格モードでは暗号化専用シークレット (app.crypto.secret / APP_CRYPTO_SECRET) の設定が必須です");
+      }
+      if (JwtTokenProvider.DEFAULT_DEV_SECRET.equals(cryptoSecret)) {
+        throw new IllegalStateException("本番／厳格モードでは既定の開発用シークレットを暗号化鍵に使用できません");
+      }
+      if (cryptoSecret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
+        throw new IllegalStateException("本番／厳格モードでは暗号化シークレットは 32 バイト以上で設定してください");
+      }
+      if (cryptoSecret.equals(jwtSecret)) {
+        throw new IllegalStateException(
+            "本番／厳格モードでは暗号化シークレット (APP_CRYPTO_SECRET) は JWT_SECRET と異なる独立した鍵を設定してください");
+      }
+      return cryptoSecret;
+    }
+    return (cryptoSecret != null && !cryptoSecret.isBlank()) ? cryptoSecret : jwtSecret;
   }
 
   /**
@@ -91,13 +148,23 @@ public class SecretCryptoService {
       System.arraycopy(decoded, 0, iv, 0, iv.length);
       System.arraycopy(decoded, iv.length, ciphertext, 0, ciphertext.length);
 
-      Cipher cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION);
-      cipher.init(Cipher.DECRYPT_MODE, aesKey, new GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv));
-      byte[] plaintext = cipher.doFinal(ciphertext);
-      return new String(plaintext, StandardCharsets.UTF_8);
+      try {
+        return decryptWithKey(aesKey, iv, ciphertext);
+      } catch (GeneralSecurityException primaryEx) {
+        // 旧 SHA-256 導出方式で暗号化済みの既存データとの後方互換性を維持する
+        return decryptWithKey(legacyAesKey, iv, ciphertext);
+      }
     } catch (GeneralSecurityException | IllegalArgumentException ex) {
       throw new IllegalStateException("シークレットの復号に失敗しました", ex);
     }
+  }
+
+  private String decryptWithKey(SecretKeySpec key, byte[] iv, byte[] ciphertext)
+      throws GeneralSecurityException {
+    Cipher cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION);
+    cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv));
+    byte[] plaintext = cipher.doFinal(ciphertext);
+    return new String(plaintext, StandardCharsets.UTF_8);
   }
 
   /**
@@ -143,7 +210,18 @@ public class SecretCryptoService {
         signatureHeader.trim().getBytes(StandardCharsets.UTF_8));
   }
 
-  private SecretKeySpec deriveAes256Key(String source) {
+  private SecretKeySpec deriveDomainSeparatedAes256Key(String source) {
+    try {
+      Mac mac = Mac.getInstance(HMAC_SHA256_ALGORITHM);
+      mac.init(new SecretKeySpec(source.getBytes(StandardCharsets.UTF_8), HMAC_SHA256_ALGORITHM));
+      byte[] keyBytes = mac.doFinal(KEY_DERIVATION_LABEL.getBytes(StandardCharsets.UTF_8));
+      return new SecretKeySpec(keyBytes, "AES");
+    } catch (GeneralSecurityException ex) {
+      throw new IllegalStateException("AES-256 鍵の導出に失敗しました", ex);
+    }
+  }
+
+  private SecretKeySpec deriveLegacySha256Key(String source) {
     try {
       MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
       byte[] keyBytes = sha256.digest(source.getBytes(StandardCharsets.UTF_8));
