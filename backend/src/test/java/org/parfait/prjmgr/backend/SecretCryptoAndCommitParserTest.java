@@ -10,6 +10,7 @@ import org.parfait.prjmgr.backend.security.JwtTokenProvider;
 import org.parfait.prjmgr.backend.service.CommitMessageParser;
 import org.parfait.prjmgr.backend.service.CommitMessageParser.ParseResult;
 import org.parfait.prjmgr.backend.service.SecretCryptoService;
+import org.springframework.mock.env.MockEnvironment;
 
 /** {@link SecretCryptoService} および {@link CommitMessageParser} の単体テスト。 */
 class SecretCryptoAndCommitParserTest {
@@ -95,5 +96,25 @@ class SecretCryptoAndCommitParserTest {
     SecretCryptoService strictCrypto = new SecretCryptoService(strongCrypto, strongJwt, true);
     String encrypted = strictCrypto.encrypt("ghp_ProdSecret123456");
     assertThat(strictCrypto.decrypt(encrypted)).isEqualTo("ghp_ProdSecret123456");
+
+    // SEC-M8: プロファイル未指定（デフォルト）はフェイルクローズで既定鍵・空暗号鍵を拒否し、dev/test のみ緩和すること
+    MockEnvironment defaultEnv = new MockEnvironment();
+    assertThatThrownBy(
+            () ->
+                new JwtTokenProvider(
+                    mapper, defaultEnv, false, JwtTokenProvider.DEFAULT_DEV_SECRET, 3600L))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(
+            () ->
+                new SecretCryptoService(defaultEnv, false, "", JwtTokenProvider.DEFAULT_DEV_SECRET))
+        .isInstanceOf(IllegalStateException.class);
+
+    MockEnvironment devEnv = new MockEnvironment().withProperty("dummy", "1");
+    devEnv.setActiveProfiles("dev");
+    assertThat(
+            new JwtTokenProvider(mapper, devEnv, false, JwtTokenProvider.DEFAULT_DEV_SECRET, 3600L))
+        .isNotNull();
+    assertThat(new SecretCryptoService(devEnv, false, "", JwtTokenProvider.DEFAULT_DEV_SECRET))
+        .isNotNull();
   }
 }

@@ -362,14 +362,17 @@ public class IssueService {
       spec = spec.and((root, query, cb) -> cb.equal(root.get("version").get("id"), versionId));
     }
     if (keyword != null && !keyword.isBlank()) {
-      // 件名または説明に対して大文字小文字を区別せず部分一致検索する
-      String pattern = "%" + keyword.toLowerCase() + "%";
+      // 件名または説明に対してワイルドカードをエスケープした大文字小文字非区別の部分一致検索を行う（SEC-M4）
+      String pattern = LikePatternUtils.toContainsPattern(keyword);
       spec =
           spec.and(
               (root, query, cb) ->
                   cb.or(
-                      cb.like(cb.lower(root.get("subject")), pattern),
-                      cb.like(cb.lower(root.get("description")), pattern)));
+                      cb.like(cb.lower(root.get("subject")), pattern, LikePatternUtils.ESCAPE_CHAR),
+                      cb.like(
+                          cb.lower(cb.coalesce(root.get("description"), "")),
+                          pattern,
+                          LikePatternUtils.ESCAPE_CHAR)));
     }
     return spec;
   }
@@ -820,7 +823,15 @@ public class IssueService {
   public List<IssueRelationResponse> findRelations(Long issueId, Long userId) {
     Issue issue = getIssueEntity(issueId);
     authorizationService.requireProjectView(issue.getProject(), userId);
+    boolean isAdmin = authorizationService.isSystemAdmin(userId);
+    Set<Long> accessibleProjectIds =
+        isAdmin ? Set.of() : authorizationService.findAccessibleProjectIds(userId);
     return issueRelationRepository.findByIssueFromIdOrIssueToId(issueId, issueId).stream()
+        .filter(
+            rel ->
+                isAdmin
+                    || (accessibleProjectIds.contains(rel.getIssueFrom().getProject().getId())
+                        && accessibleProjectIds.contains(rel.getIssueTo().getProject().getId())))
         .map(IssueRelationResponse::from)
         .toList();
   }

@@ -46,6 +46,7 @@ services:
     container_name: prj-mgr-backend
     environment:
       BACKEND_PORT: 8080
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       APP_LOG_LEVEL: ${APP_LOG_LEVEL:-INFO}
       LOG_FILE: /var/log/prj-mgr/backend.log
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-prjmgr}

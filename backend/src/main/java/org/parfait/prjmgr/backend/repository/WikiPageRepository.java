@@ -33,6 +33,26 @@ public interface WikiPageRepository
           + " ORDER BY w.title ASC")
   List<WikiPageListItemResponse> findListItemsByProjectId(@Param("projectId") Long projectId);
 
+  /**
+   * キーワード検索時にも本文（{@code content}）を返却せず更新者情報を結合した軽量 DTO 一覧を取得します（PERF-M3）。
+   *
+   * @param projectId プロジェクト ID
+   * @param pattern エスケープ・小文字化済みの LIKE パターン（{@code %keyword%}）
+   * @return タイトル昇順の軽量一覧 DTO（{@code depth} は 0）
+   */
+  @Query(
+      "SELECT new org.parfait.prjmgr.backend.dto.WikiPageListItemResponse("
+          + "w.id, w.project.id, p.id, w.title, w.version, u.id, u.displayName, w.updatedAt, 0)"
+          + " FROM WikiPage w"
+          + " LEFT JOIN w.parent p"
+          + " JOIN w.updatedBy u"
+          + " WHERE w.project.id = :projectId"
+          + " AND (LOWER(w.title) LIKE :pattern ESCAPE '\\'"
+          + " OR LOWER(w.content) LIKE :pattern ESCAPE '\\')"
+          + " ORDER BY w.title ASC")
+  List<WikiPageListItemResponse> searchListItemsByProjectId(
+      @Param("projectId") Long projectId, @Param("pattern") String pattern);
+
   /** 指定 ID およびプロジェクト ID に一致する Wiki ページを取得します。 */
   Optional<WikiPage> findByIdAndProjectId(Long id, Long projectId);
 

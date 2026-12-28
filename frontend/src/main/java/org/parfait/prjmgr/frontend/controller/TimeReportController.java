@@ -117,7 +117,8 @@ public class TimeReportController {
     boolean effectiveIncludeClosed = includeClosed == null || includeClosed;
 
     List<ProjectDto> projects = apiClient.listProjects(token);
-    List<UserDto> users = apiClient.listUsers(token);
+    // PERF-M1: budget タブでは作業者フィルタを使わないため listUsers の不要呼び出しを省略する
+    List<UserDto> users = "budget".equals(activeTab) ? List.of() : apiClient.listUsers(token);
     List<VersionDto> versions =
         projectId != null ? apiClient.listVersions(token, projectId) : List.of();
 

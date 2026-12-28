@@ -574,6 +574,29 @@ public class IssueBulkCsvService {
     }
 
     Map<Long, Map<String, Version>> versionsByProject = new HashMap<>();
+    // PERF-M5: 更新対象チケットおよび親チケットを一括事前ロードしてループ内 N+1 を抑止する
+    Set<Long> preloadIssueIds = new HashSet<>();
+    for (IssueCsvImportRow row : request.rows()) {
+      if (upsertMode && !isBlank(row.id())) {
+        Long id = parsePositiveLong(row.id());
+        if (id != null) {
+          preloadIssueIds.add(id);
+        }
+      }
+      if (!isBlank(row.parentId())) {
+        Long pid = parsePositiveLong(row.parentId());
+        if (pid != null) {
+          preloadIssueIds.add(pid);
+        }
+      }
+    }
+    Map<Long, Issue> preloadedIssues = new HashMap<>();
+    if (!preloadIssueIds.isEmpty()) {
+      for (Issue loaded : issueRepository.findAllById(preloadIssueIds)) {
+        preloadedIssues.put(loaded.getId(), loaded);
+      }
+    }
+
     List<String> errors = new ArrayList<>();
     Set<Long> seenUpdateIds = new HashSet<>();
     List<PlannedImportRow> plannedRows = new ArrayList<>();
@@ -596,21 +619,15 @@ public class IssueBulkCsvService {
           errors.add(prefix + " [ID]: 同一CSV内でチケットID #" + issueId + " が重複しています");
           continue;
         }
-        existingIssue = issueRepository.findById(issueId).orElse(null);
-        if (existingIssue == null) {
-          errors.add(prefix + " [ID]: 指定されたチケットが見つかりません (ID=" + issueId + ")");
+        existingIssue = preloadedIssues.get(issueId);
+        if (existingIssue == null
+            || !hasProjectPermission(
+                existingIssue.getProject().getId(), operatorUserId, "ISSUE_EDIT")) {
+          // 非公開プロジェクトの識別子漏洩および存在列挙を防ぐため統一メッセージを返す（SEC-M1）
+          errors.add(prefix + " [ID]: 指定されたチケットが見つからないか、編集権限がありません (ID=" + issueId + ")");
           continue;
         }
         targetProject = existingIssue.getProject();
-        if (!hasProjectPermission(targetProject.getId(), operatorUserId, "ISSUE_EDIT")) {
-          errors.add(
-              prefix
-                  + " [ID]: チケット #"
-                  + issueId
-                  + "（プロジェクト "
-                  + targetProject.getIdentifier()
-                  + "）の編集権限がありません");
-        }
         if (presentColumns.contains("project") && !isBlank(row.projectIdentifier())) {
           if (!targetProject.getIdentifier().equals(row.projectIdentifier().trim())) {
             errors.add(
@@ -801,7 +818,7 @@ public class IssueBulkCsvService {
           } else if (existingIssue != null && existingIssue.getId().equals(parentId)) {
             errors.add(prefix + " [親チケットID]: 自分自身を親チケットに設定できません");
           } else {
-            parent = issueRepository.findById(parentId).orElse(null);
+            parent = preloadedIssues.get(parentId);
             if (parent == null) {
               errors.add(prefix + " [親チケットID]: 指定された親チケットが見つかりません (ID=" + parentId + ")");
             } else if (existingIssue != null && hasIssueCycle(existingIssue.getId(), parent)) {

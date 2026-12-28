@@ -25,7 +25,6 @@ import org.parfait.prjmgr.backend.dto.TimeReportPeriodRow;
 import org.parfait.prjmgr.backend.dto.TimeReportSummaryResponse;
 import org.parfait.prjmgr.backend.entity.Issue;
 import org.parfait.prjmgr.backend.entity.Project;
-import org.parfait.prjmgr.backend.entity.TimeEntry;
 import org.parfait.prjmgr.backend.exception.ResourceNotFoundException;
 import org.parfait.prjmgr.backend.repository.IssueRepository;
 import org.parfait.prjmgr.backend.repository.ProjectRepository;
@@ -107,34 +106,56 @@ public class TimeReportService {
           effectiveFrom, effectiveTo, groupBy, granularity, ZERO_HOURS, 0L, List.of(), List.of());
     }
 
-    List<TimeEntry> rawEntries =
-        timeEntryRepository.findForSummaryReport(
-            accessibleProjects.keySet(), effectiveFrom, effectiveTo);
-
     String normalizedActivity =
         activityName != null && !activityName.isBlank() ? activityName.trim() : null;
+    Set<Long> projectIds = accessibleProjects.keySet();
+
+    // PERF-H2: DB 側 GROUP BY / SUM / COUNT で直接集計し全 TimeEntry エンティティのメモリロードを廃止
+    List<Object[]> breakdownRows =
+        queryBreakdownRows(
+            groupBy, projectIds, effectiveFrom, effectiveTo, targetUserId, normalizedActivity);
 
     Map<String, Bucket> breakdownBuckets = new LinkedHashMap<>();
-    Map<String, Bucket> periodBuckets = new TreeMap<>();
     BigDecimal totalHours = BigDecimal.ZERO;
     long totalEntries = 0L;
-
-    for (TimeEntry entry : rawEntries) {
-      if (targetUserId != null && !entry.getUser().getId().equals(targetUserId)) {
-        continue;
+    for (Object[] row : breakdownRows) {
+      String key;
+      String label;
+      BigDecimal hours;
+      long count;
+      if (GROUP_ACTIVITY.equals(groupBy)) {
+        key = String.valueOf(row[0]);
+        label = key;
+        hours = toBigDecimal(row[1]);
+        count = toLong(row[2]);
+      } else if (GROUP_TRACKER.equals(groupBy) && row[0] == null) {
+        key = "UNASSIGNED";
+        label = "チケット未指定";
+        hours = toBigDecimal(row[2]);
+        count = toLong(row[3]);
+      } else {
+        key = String.valueOf(row[0]);
+        label = String.valueOf(row[1]);
+        hours = toBigDecimal(row[2]);
+        count = toLong(row[3]);
       }
-      if (normalizedActivity != null && !normalizedActivity.equals(entry.getActivityName())) {
-        continue;
-      }
-      BigDecimal hours = entry.getHours() != null ? entry.getHours() : BigDecimal.ZERO;
+      breakdownBuckets.computeIfAbsent(key, k -> new Bucket(key, label)).addAggregate(hours, count);
       totalHours = totalHours.add(hours);
-      totalEntries++;
+      totalEntries += count;
+    }
 
-      GroupKey gk = extractGroupKey(entry, groupBy);
-      breakdownBuckets.computeIfAbsent(gk.key(), k -> new Bucket(gk.key(), gk.label())).add(hours);
-
-      GroupKey pk = extractPeriodKey(entry.getSpentOn(), granularity);
-      periodBuckets.computeIfAbsent(pk.key(), k -> new Bucket(pk.key(), pk.label())).add(hours);
+    Map<String, Bucket> periodBuckets = new TreeMap<>();
+    List<Object[]> dailyRows =
+        timeEntryRepository.aggregateSummaryBySpentOn(
+            projectIds, effectiveFrom, effectiveTo, targetUserId, normalizedActivity);
+    for (Object[] row : dailyRows) {
+      LocalDate spentOn = (LocalDate) row[0];
+      BigDecimal hours = toBigDecimal(row[1]);
+      long count = toLong(row[2]);
+      GroupKey pk = extractPeriodKey(spentOn, granularity);
+      periodBuckets
+          .computeIfAbsent(pk.key(), k -> new Bucket(pk.key(), pk.label()))
+          .addAggregate(hours, count);
     }
 
     final BigDecimal finalTotalHours = totalHours;
@@ -204,16 +225,14 @@ public class TimeReportService {
       }
     }
 
-    List<TimeEntry> allEntries = timeEntryRepository.findForBudgetReport(projectIds);
+    // PERF-H2: チケット別および未紐付け実績工数を DB 側 GROUP BY で直接集計する
     Map<Long, BigDecimal> actualByIssue = new HashMap<>();
+    for (Object[] row : timeEntryRepository.sumHoursGroupedByIssueForProjects(projectIds)) {
+      actualByIssue.put(((Number) row[0]).longValue(), toBigDecimal(row[1]));
+    }
     Map<Long, BigDecimal> unassignedActualByProject = new HashMap<>();
-    for (TimeEntry entry : allEntries) {
-      BigDecimal hours = entry.getHours() != null ? entry.getHours() : BigDecimal.ZERO;
-      if (entry.getIssue() != null) {
-        actualByIssue.merge(entry.getIssue().getId(), hours, BigDecimal::add);
-      } else {
-        unassignedActualByProject.merge(entry.getProject().getId(), hours, BigDecimal::add);
-      }
+    for (Object[] row : timeEntryRepository.sumUnassignedHoursGroupedByProject(projectIds)) {
+      unassignedActualByProject.put(((Number) row[0]).longValue(), toBigDecimal(row[1]));
     }
 
     Map<Long, ProjectAccumulator> projectAccMap = new LinkedHashMap<>();
@@ -346,22 +365,41 @@ public class TimeReportService {
     return map;
   }
 
-  private GroupKey extractGroupKey(TimeEntry entry, String groupBy) {
-    return switch (groupBy) {
-      case GROUP_USER ->
-          new GroupKey(String.valueOf(entry.getUser().getId()), entry.getUser().getDisplayName());
-      case GROUP_ACTIVITY -> new GroupKey(entry.getActivityName(), entry.getActivityName());
-      case GROUP_TRACKER -> {
-        if (entry.getIssue() == null || entry.getIssue().getTracker() == null) {
-          yield new GroupKey("UNASSIGNED", "チケット未指定");
-        }
-        yield new GroupKey(
-            String.valueOf(entry.getIssue().getTracker().getId()),
-            entry.getIssue().getTracker().getName());
-      }
-      default ->
-          new GroupKey(String.valueOf(entry.getProject().getId()), entry.getProject().getName());
-    };
+  private List<Object[]> queryBreakdownRows(
+      String groupBy,
+      Set<Long> projectIds,
+      LocalDate from,
+      LocalDate to,
+      Long targetUserId,
+      String normalizedActivity) {
+    if (GROUP_USER.equals(groupBy)) {
+      return timeEntryRepository.aggregateSummaryByUser(
+          projectIds, from, to, targetUserId, normalizedActivity);
+    }
+    if (GROUP_ACTIVITY.equals(groupBy)) {
+      return timeEntryRepository.aggregateSummaryByActivity(
+          projectIds, from, to, targetUserId, normalizedActivity);
+    }
+    if (GROUP_TRACKER.equals(groupBy)) {
+      return timeEntryRepository.aggregateSummaryByTracker(
+          projectIds, from, to, targetUserId, normalizedActivity);
+    }
+    return timeEntryRepository.aggregateSummaryByProject(
+        projectIds, from, to, targetUserId, normalizedActivity);
+  }
+
+  private static BigDecimal toBigDecimal(Object value) {
+    if (value instanceof BigDecimal bd) {
+      return bd;
+    }
+    if (value instanceof Number num) {
+      return BigDecimal.valueOf(num.doubleValue());
+    }
+    return BigDecimal.ZERO;
+  }
+
+  private static long toLong(Object value) {
+    return value instanceof Number num ? num.longValue() : 0L;
   }
 
   private GroupKey extractPeriodKey(LocalDate spentOn, String granularity) {
@@ -431,9 +469,9 @@ public class TimeReportService {
       this.label = label;
     }
 
-    private void add(BigDecimal h) {
+    private void addAggregate(BigDecimal h, long c) {
       this.hours = this.hours.add(h);
-      this.count++;
+      this.count += c;
     }
   }
 

@@ -1,7 +1,11 @@
 package org.parfait.prjmgr.backend.service;
 
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Fetch;
+import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -107,7 +111,7 @@ public class NewsService {
     Specification<News> spec =
         (root, query, cb) -> {
           List<Predicate> predicates = new ArrayList<>();
-          var projectJoin = root.join("project", JoinType.LEFT);
+          var projectJoin = fetchOrJoinProject(root, query);
 
           if (projectId != null) {
             predicates.add(cb.equal(projectJoin.get("id"), projectId));
@@ -138,12 +142,18 @@ public class NewsService {
           }
 
           if (normalizedKeyword != null) {
-            String pattern = "%" + normalizedKeyword.toLowerCase(Locale.ROOT) + "%";
+            String pattern = LikePatternUtils.toContainsPattern(normalizedKeyword);
             predicates.add(
                 cb.or(
-                    cb.like(cb.lower(root.get("title")), pattern),
-                    cb.like(cb.lower(cb.coalesce(root.get("summary"), "")), pattern),
-                    cb.like(cb.lower(cb.coalesce(root.get("content"), "")), pattern)));
+                    cb.like(cb.lower(root.get("title")), pattern, LikePatternUtils.ESCAPE_CHAR),
+                    cb.like(
+                        cb.lower(cb.coalesce(root.get("summary"), "")),
+                        pattern,
+                        LikePatternUtils.ESCAPE_CHAR),
+                    cb.like(
+                        cb.lower(cb.coalesce(root.get("content"), "")),
+                        pattern,
+                        LikePatternUtils.ESCAPE_CHAR)));
           }
 
           return cb.and(predicates.toArray(new Predicate[0]));
@@ -200,7 +210,7 @@ public class NewsService {
 
     List<Long> creatableProjectIds;
     if (isAdmin) {
-      creatableProjectIds = projectRepository.findAll().stream().map(Project::getId).toList();
+      creatableProjectIds = projectRepository.findAllIds();
     } else {
       creatableProjectIds =
           new ArrayList<>(
@@ -558,6 +568,18 @@ public class NewsService {
         canDeleteAny,
         true,
         comments);
+  }
+
+  @SuppressWarnings("unchecked")
+  private Join<News, Project> fetchOrJoinProject(Root<News> root, CriteriaQuery<?> query) {
+    if (query != null
+        && query.getResultType() != Long.class
+        && query.getResultType() != long.class) {
+      Fetch<News, Project> projectFetch = root.fetch("project", JoinType.LEFT);
+      root.fetch("author", JoinType.LEFT);
+      return (Join<News, Project>) projectFetch;
+    }
+    return root.join("project", JoinType.LEFT);
   }
 
   private NewsCommentResponse toCommentResponse(

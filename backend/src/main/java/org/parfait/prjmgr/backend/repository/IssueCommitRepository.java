@@ -5,6 +5,7 @@ import java.util.List;
 import org.parfait.prjmgr.backend.entity.IssueCommit;
 import org.parfait.prjmgr.backend.entity.IssueCommitId;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -23,6 +24,10 @@ public interface IssueCommitRepository extends JpaRepository<IssueCommit, IssueC
           + "WHERE ic.commit.id IN :commitIds ORDER BY i.id ASC")
   List<IssueCommit> findByCommitIdInWithIssue(@Param("commitIds") Collection<Long> commitIds);
 
-  /** 指定連携リポジトリに属するコミットの紐付けを全削除します。 */
-  void deleteByCommitRepositoryId(Long repositoryId);
+  /** 指定連携リポジトリに属するコミットの紐付けを単一バルク DELETE で全削除します（PERF-M4）。 */
+  @Modifying(flushAutomatically = true)
+  @Query(
+      "DELETE FROM IssueCommit ic WHERE ic.commit.id IN"
+          + " (SELECT c.id FROM RepositoryCommit c WHERE c.repository.id = :repositoryId)")
+  void deleteByCommitRepositoryId(@Param("repositoryId") Long repositoryId);
 }

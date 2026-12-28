@@ -9,7 +9,6 @@ import java.security.InvalidKeyException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.Base64;
 import java.util.Map;
 import javax.crypto.Mac;
@@ -52,7 +51,7 @@ public class JwtTokenProvider {
       @Value("${app.security.strict-secrets:false}") boolean strictSecrets,
       @Value("${app.jwt.secret:" + DEFAULT_DEV_SECRET + "}") String secret,
       @Value("${app.jwt.expiration-seconds:86400}") long expirationSeconds) {
-    this(objectMapper, secret, expirationSeconds, strictSecrets || isProdProfile(environment));
+    this(objectMapper, secret, expirationSeconds, isStrictMode(environment, strictSecrets));
   }
 
   /**
@@ -71,8 +70,23 @@ public class JwtTokenProvider {
     this.expirationSeconds = expirationSeconds;
   }
 
-  private static boolean isProdProfile(Environment environment) {
-    return environment != null && Arrays.asList(environment.getActiveProfiles()).contains("prod");
+  private static boolean isStrictMode(Environment environment, boolean strictSecrets) {
+    if (strictSecrets) {
+      return true;
+    }
+    return !isRelaxedProfile(environment);
+  }
+
+  private static boolean isRelaxedProfile(Environment environment) {
+    if (environment == null) {
+      return false;
+    }
+    for (String profile : environment.getActiveProfiles()) {
+      if ("dev".equalsIgnoreCase(profile) || "test".equalsIgnoreCase(profile)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static void validateSecret(String secret, boolean strictMode) {

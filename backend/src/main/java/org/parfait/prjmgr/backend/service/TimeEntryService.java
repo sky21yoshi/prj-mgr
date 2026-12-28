@@ -1,5 +1,11 @@
 package org.parfait.prjmgr.backend.service;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -34,6 +40,8 @@ public class TimeEntryService {
   private final IssueRepository issueRepository;
   private final UserRepository userRepository;
   private final AuthorizationService authorizationService;
+
+  @PersistenceContext private EntityManager entityManager;
 
   public TimeEntryService(
       TimeEntryRepository timeEntryRepository,
@@ -88,6 +96,20 @@ public class TimeEntryService {
   public TimeSummaryResponse summarizeTimeEntries(
       Long projectId, Long issueId, Long userId, LocalDate from, LocalDate to, Long currentUserId) {
     Specification<TimeEntry> spec = buildSpec(projectId, issueId, userId, from, to, currentUserId);
+    if (entityManager != null) {
+      CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+      CriteriaQuery<Object[]> cq = cb.createQuery(Object[].class);
+      Root<TimeEntry> root = cq.from(TimeEntry.class);
+      Predicate predicate = spec.toPredicate(root, cq, cb);
+      cq.multiselect(cb.coalesce(cb.sum(root.get("hours")), BigDecimal.ZERO), cb.count(root));
+      if (predicate != null) {
+        cq.where(predicate);
+      }
+      Object[] row = entityManager.createQuery(cq).getSingleResult();
+      BigDecimal total = row[0] instanceof BigDecimal bd ? bd : BigDecimal.ZERO;
+      long count = row[1] instanceof Number num ? num.longValue() : 0L;
+      return new TimeSummaryResponse(total, count);
+    }
     List<TimeEntry> entries = timeEntryRepository.findAll(spec);
     BigDecimal total =
         entries.stream().map(TimeEntry::getHours).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -140,8 +162,11 @@ public class TimeEntryService {
     Long originalProjectId = entry.getProject().getId();
     Long targetProjectId = request.projectId();
     if (entry.getUser().getId().equals(operatorUserId)) {
-      // 本人更新時でも変更先プロジェクト（同一プロジェクト含む）への TIME_LOG 権限を必ず検証する
-      authorizationService.requireProjectPermission(targetProjectId, operatorUserId, "TIME_LOG");
+      // 本人更新時でも元プロジェクトおよび変更先プロジェクトへの TIME_LOG 権限を必須検証する（SEC-M7）
+      authorizationService.requireProjectPermission(originalProjectId, operatorUserId, "TIME_LOG");
+      if (!originalProjectId.equals(targetProjectId)) {
+        authorizationService.requireProjectPermission(targetProjectId, operatorUserId, "TIME_LOG");
+      }
     } else {
       // 本人以外の工数を変更する場合は元プロジェクト（および移動先プロジェクト）の管理権限を要求する
       authorizationService.requireProjectPermission(
@@ -169,8 +194,11 @@ public class TimeEntryService {
         timeEntryRepository
             .findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("工数記録が見つかりません: " + id));
-    // 本人以外の工数を削除する場合はプロジェクト管理権限を要求する
-    if (!entry.getUser().getId().equals(operatorUserId)) {
+    // 本人削除時は元プロジェクトの TIME_LOG 権限、他者削除時は PROJECT_MANAGE 権限を要求する（SEC-M7）
+    if (entry.getUser().getId().equals(operatorUserId)) {
+      authorizationService.requireProjectPermission(
+          entry.getProject().getId(), operatorUserId, "TIME_LOG");
+    } else {
       authorizationService.requireProjectPermission(
           entry.getProject().getId(), operatorUserId, "PROJECT_MANAGE");
     }

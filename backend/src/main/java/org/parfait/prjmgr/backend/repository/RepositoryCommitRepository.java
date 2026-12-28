@@ -9,6 +9,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -23,8 +24,10 @@ public interface RepositoryCommitRepository
   Page<RepositoryCommit> findByRepositoryIdOrderByCommittedAtDescIdDesc(
       Long repositoryId, Pageable pageable);
 
-  /** 指定連携リポジトリに紐づくコミットを全削除します。 */
-  void deleteByRepositoryId(Long repositoryId);
+  /** 指定連携リポジトリに紐づくコミットを単一バルク DELETE で全削除します（PERF-M4）。 */
+  @Modifying(flushAutomatically = true)
+  @Query("DELETE FROM RepositoryCommit c WHERE c.repository.id = :repositoryId")
+  void deleteByRepositoryId(@Param("repositoryId") Long repositoryId);
 
   /**
    * 指定プロジェクト群・期間内のコミット履歴をコミット日時降順で取得します。

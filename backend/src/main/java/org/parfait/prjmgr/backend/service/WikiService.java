@@ -6,7 +6,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -103,21 +102,9 @@ public class WikiService {
       return buildHierarchyListFromItems(lightItems);
     }
 
-    List<WikiPage> allPages = wikiPageRepository.findByProjectIdOrderByTitleAsc(projectId);
-    if (allPages.isEmpty()) {
-      return List.of();
-    }
-
-    String keyword = query.trim().toLowerCase(Locale.ROOT);
-    List<WikiPageListItemResponse> matched = new ArrayList<>();
-    for (WikiPage page : allPages) {
-      String title = page.getTitle() != null ? page.getTitle().toLowerCase(Locale.ROOT) : "";
-      String content = page.getContent() != null ? page.getContent().toLowerCase(Locale.ROOT) : "";
-      if (title.contains(keyword) || content.contains(keyword)) {
-        matched.add(WikiPageListItemResponse.from(page, 0));
-      }
-    }
-    return matched;
+    // PERF-M3: キーワード検索時も本文列を返却しない軽量 DTO プロジェクションを DB 側で絞り込む
+    String pattern = LikePatternUtils.toContainsPattern(query);
+    return wikiPageRepository.searchListItemsByProjectId(projectId, pattern);
   }
 
   /**

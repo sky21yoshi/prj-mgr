@@ -1,5 +1,7 @@
 package org.parfait.prjmgr.backend.service;
 
+import jakarta.persistence.criteria.Fetch;
+import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import java.time.OffsetDateTime;
@@ -27,6 +29,7 @@ import org.parfait.prjmgr.backend.repository.NewsRepository;
 import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.RepositoryCommitRepository;
 import org.parfait.prjmgr.backend.repository.WikiPageRepository;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -189,18 +192,20 @@ public class GlobalSearchService {
     List<GlobalSearchItemResponse> merged = new ArrayList<>();
     PageRequest capPage = PageRequest.of(0, MAX_RESULTS);
 
-    // 1. ISSUE
+    // 1. ISSUE（PERF-M2: 選択種別は Page#getTotalElements() をファセットに流用し二重 COUNT(*) を回避）
     if (!accessibleProjectIds.isEmpty()) {
       Specification<Issue> issueSpec =
           buildIssueSpec(accessibleProjectIds, escapedPatterns, titleOnly);
-      long issueCount = issueRepository.count(issueSpec);
-      facetCounts.put(TYPE_ISSUE, issueCount);
-      if (issueCount > 0 && selectedTypes.contains(TYPE_ISSUE)) {
+      if (selectedTypes.contains(TYPE_ISSUE)) {
         PageRequest req =
             capPage.withSort(Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("id")));
-        for (Issue issue : issueRepository.findAll(issueSpec, req).getContent()) {
+        Page<Issue> resultPage = issueRepository.findAll(issueSpec, req);
+        facetCounts.put(TYPE_ISSUE, resultPage.getTotalElements());
+        for (Issue issue : resultPage.getContent()) {
           merged.add(toIssueItem(issue, terms));
         }
+      } else {
+        facetCounts.put(TYPE_ISSUE, issueRepository.count(issueSpec));
       }
     }
 
@@ -208,14 +213,16 @@ public class GlobalSearchService {
     if (!accessibleProjectIds.isEmpty()) {
       Specification<WikiPage> wikiSpec =
           buildWikiSpec(accessibleProjectIds, escapedPatterns, titleOnly);
-      long wikiCount = wikiPageRepository.count(wikiSpec);
-      facetCounts.put(TYPE_WIKI, wikiCount);
-      if (wikiCount > 0 && selectedTypes.contains(TYPE_WIKI)) {
+      if (selectedTypes.contains(TYPE_WIKI)) {
         PageRequest req =
             capPage.withSort(Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("id")));
-        for (WikiPage wiki : wikiPageRepository.findAll(wikiSpec, req).getContent()) {
+        Page<WikiPage> resultPage = wikiPageRepository.findAll(wikiSpec, req);
+        facetCounts.put(TYPE_WIKI, resultPage.getTotalElements());
+        for (WikiPage wiki : resultPage.getContent()) {
           merged.add(toWikiItem(wiki, terms));
         }
+      } else {
+        facetCounts.put(TYPE_WIKI, wikiPageRepository.count(wikiSpec));
       }
     }
 
@@ -223,14 +230,16 @@ public class GlobalSearchService {
     if (!titleOnly && !accessibleProjectIds.isEmpty()) {
       Specification<IssueJournal> commentSpec =
           buildCommentSpec(accessibleProjectIds, escapedPatterns);
-      long commentCount = issueJournalRepository.count(commentSpec);
-      facetCounts.put(TYPE_COMMENT, commentCount);
-      if (commentCount > 0 && selectedTypes.contains(TYPE_COMMENT)) {
+      if (selectedTypes.contains(TYPE_COMMENT)) {
         PageRequest req =
             capPage.withSort(Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
-        for (IssueJournal journal : issueJournalRepository.findAll(commentSpec, req).getContent()) {
+        Page<IssueJournal> resultPage = issueJournalRepository.findAll(commentSpec, req);
+        facetCounts.put(TYPE_COMMENT, resultPage.getTotalElements());
+        for (IssueJournal journal : resultPage.getContent()) {
           merged.add(toCommentItem(journal, terms));
         }
+      } else {
+        facetCounts.put(TYPE_COMMENT, issueJournalRepository.count(commentSpec));
       }
     }
 
@@ -238,15 +247,16 @@ public class GlobalSearchService {
     if (!titleOnly && !accessibleProjectIds.isEmpty()) {
       Specification<RepositoryCommit> commitSpec =
           buildCommitSpec(accessibleProjectIds, escapedPatterns);
-      long commitCount = repositoryCommitRepository.count(commitSpec);
-      facetCounts.put(TYPE_COMMIT, commitCount);
-      if (commitCount > 0 && selectedTypes.contains(TYPE_COMMIT)) {
+      if (selectedTypes.contains(TYPE_COMMIT)) {
         PageRequest req =
             capPage.withSort(Sort.by(Sort.Order.desc("committedAt"), Sort.Order.desc("id")));
-        for (RepositoryCommit commit :
-            repositoryCommitRepository.findAll(commitSpec, req).getContent()) {
+        Page<RepositoryCommit> resultPage = repositoryCommitRepository.findAll(commitSpec, req);
+        facetCounts.put(TYPE_COMMIT, resultPage.getTotalElements());
+        for (RepositoryCommit commit : resultPage.getContent()) {
           merged.add(toCommitItem(commit, terms));
         }
+      } else {
+        facetCounts.put(TYPE_COMMIT, repositoryCommitRepository.count(commitSpec));
       }
     }
 
@@ -255,14 +265,16 @@ public class GlobalSearchService {
     if (includeGlobal || !accessibleProjectIds.isEmpty()) {
       Specification<News> newsSpec =
           buildNewsSpec(accessibleProjectIds, includeGlobal, escapedPatterns, titleOnly);
-      long newsCount = newsRepository.count(newsSpec);
-      facetCounts.put(TYPE_NEWS, newsCount);
-      if (newsCount > 0 && selectedTypes.contains(TYPE_NEWS)) {
+      if (selectedTypes.contains(TYPE_NEWS)) {
         PageRequest req =
             capPage.withSort(Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
-        for (News news : newsRepository.findAll(newsSpec, req).getContent()) {
+        Page<News> resultPage = newsRepository.findAll(newsSpec, req);
+        facetCounts.put(TYPE_NEWS, resultPage.getTotalElements());
+        for (News news : resultPage.getContent()) {
           merged.add(toNewsItem(news, terms));
         }
+      } else {
+        facetCounts.put(TYPE_NEWS, newsRepository.count(newsSpec));
       }
     }
 
@@ -270,15 +282,16 @@ public class GlobalSearchService {
     if (!titleOnly && (includeGlobal || !accessibleProjectIds.isEmpty())) {
       Specification<NewsComment> newsCommentSpec =
           buildNewsCommentSpec(accessibleProjectIds, includeGlobal, escapedPatterns);
-      long newsCommentCount = newsCommentRepository.count(newsCommentSpec);
-      facetCounts.put(TYPE_NEWS_COMMENT, newsCommentCount);
-      if (newsCommentCount > 0 && selectedTypes.contains(TYPE_NEWS_COMMENT)) {
+      if (selectedTypes.contains(TYPE_NEWS_COMMENT)) {
         PageRequest req =
             capPage.withSort(Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
-        for (NewsComment comment :
-            newsCommentRepository.findAll(newsCommentSpec, req).getContent()) {
+        Page<NewsComment> resultPage = newsCommentRepository.findAll(newsCommentSpec, req);
+        facetCounts.put(TYPE_NEWS_COMMENT, resultPage.getTotalElements());
+        for (NewsComment comment : resultPage.getContent()) {
           merged.add(toNewsCommentItem(comment, terms));
         }
+      } else {
+        facetCounts.put(TYPE_NEWS_COMMENT, newsCommentRepository.count(newsCommentSpec));
       }
     }
 
@@ -400,15 +413,19 @@ public class GlobalSearchService {
     };
   }
 
+  @SuppressWarnings("unchecked")
   private Specification<News> buildNewsSpec(
       Set<Long> projectIds, boolean includeGlobal, List<String> patterns, boolean titleOnly) {
     return (root, query, cb) -> {
+      Join<News, Project> projectJoin;
       if (isDataQuery(query)) {
-        root.fetch("project", JoinType.LEFT);
+        Fetch<News, Project> projectFetch = root.fetch("project", JoinType.LEFT);
         root.fetch("author", JoinType.LEFT);
+        projectJoin = (Join<News, Project>) projectFetch;
+      } else {
+        projectJoin = root.join("project", JoinType.LEFT);
       }
       List<Predicate> preds = new ArrayList<>();
-      var projectJoin = root.join("project", JoinType.LEFT);
       if (includeGlobal) {
         if (projectIds.isEmpty()) {
           preds.add(cb.isNull(root.get("project")));
@@ -434,16 +451,23 @@ public class GlobalSearchService {
     };
   }
 
+  @SuppressWarnings("unchecked")
   private Specification<NewsComment> buildNewsCommentSpec(
       Set<Long> projectIds, boolean includeGlobal, List<String> patterns) {
     return (root, query, cb) -> {
+      Join<NewsComment, News> newsJoin;
+      Join<News, Project> projectJoin;
       if (isDataQuery(query)) {
-        root.fetch("news", JoinType.INNER).fetch("project", JoinType.LEFT);
+        Fetch<NewsComment, News> newsFetch = root.fetch("news", JoinType.INNER);
+        Fetch<News, Project> projectFetch = newsFetch.fetch("project", JoinType.LEFT);
         root.fetch("user", JoinType.LEFT);
+        newsJoin = (Join<NewsComment, News>) newsFetch;
+        projectJoin = (Join<News, Project>) projectFetch;
+      } else {
+        newsJoin = root.join("news", JoinType.INNER);
+        projectJoin = newsJoin.join("project", JoinType.LEFT);
       }
       List<Predicate> preds = new ArrayList<>();
-      var newsJoin = root.join("news", JoinType.INNER);
-      var projectJoin = newsJoin.join("project", JoinType.LEFT);
       if (includeGlobal) {
         if (projectIds.isEmpty()) {
           preds.add(cb.isNull(newsJoin.get("project")));
@@ -613,7 +637,7 @@ public class GlobalSearchService {
   }
 
   private String escapeLike(String value) {
-    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    return LikePatternUtils.escapeLike(value);
   }
 
   private Map<String, Long> createEmptyFacets() {

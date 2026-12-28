@@ -98,6 +98,10 @@ public class ProjectService {
     if (projectRepository.existsByIdentifier(request.identifier())) {
       throw new ConflictException("プロジェクト識別子は既に使用されています: " + request.identifier());
     }
+    if (request.parentId() != null) {
+      Project candidateParent = getProjectEntity(request.parentId());
+      authorizationService.requireProjectView(candidateParent, creatorUserId);
+    }
     User creator =
         userRepository
             .findById(creatorUserId)
@@ -146,6 +150,7 @@ public class ProjectService {
         throw new IllegalArgumentException("自分自身を親プロジェクトに設定できません");
       }
       Project candidateParent = getProjectEntity(request.parentId());
+      authorizationService.requireProjectView(candidateParent, operatorUserId);
       validateNoProjectCycle(id, candidateParent);
     }
     applyProjectFields(project, request);

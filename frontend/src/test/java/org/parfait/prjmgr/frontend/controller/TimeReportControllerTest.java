@@ -167,6 +167,7 @@ class TimeReportControllerTest {
             content().string(not(containsString("<input type=\"hidden\" name=\"includeClosed\""))));
 
     verify(apiClient).getTimeBudgetReport("jwt", null, null, true, false);
+    verify(apiClient, never()).listUsers("jwt");
     verify(apiClient, never())
         .getTimeReportSummary(eq("jwt"), any(), any(), any(), any(), any(), any(), any());
 

@@ -17,6 +17,10 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
   /** 指定された識別子のプロジェクトが存在するか判定します。 */
   boolean existsByIdentifier(String identifier);
 
+  /** 全プロジェクト ID を昇順で軽量取得します（管理者向け権限解決用）。 */
+  @Query("SELECT p.id FROM Project p ORDER BY p.id ASC")
+  List<Long> findAllIds();
+
   /** 公開プロジェクトのみを ID 昇順で取得します（非メンバー向け閲覧可能プロジェクト解決用）。 */
   List<Project> findByPublicProjectTrueOrderByIdAsc();
 

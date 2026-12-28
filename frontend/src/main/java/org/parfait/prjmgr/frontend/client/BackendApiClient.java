@@ -97,8 +97,11 @@ import org.springframework.web.util.UriBuilder;
 @Component
 public class BackendApiClient {
 
+  private static final long MASTERS_CACHE_TTL_MILLIS = 60_000L;
+
   private final RestClient restClient;
   private final RestClientExecutor executor;
+  private volatile CachedMasters cachedMasters;
 
   /**
    * コンストラクタ。
@@ -505,14 +508,25 @@ public class BackendApiClient {
    * @return マスタデータ一覧
    */
   public MasterResponse getMasters(String token) {
-    return execute(
-        () ->
-            restClient
-                .get()
-                .uri("/api/masters")
-                .header(HttpHeaders.AUTHORIZATION, bearer(token))
-                .retrieve()
-                .body(MasterResponse.class));
+    // PERF-M1: 変更頻度の低いマスタデータに短期 TTL（60秒）キャッシュを適用して直列 API 呼び出しを削減する
+    long now = System.currentTimeMillis();
+    CachedMasters current = this.cachedMasters;
+    if (current != null && now < current.expiresAtMillis()) {
+      return current.value();
+    }
+    MasterResponse fetched =
+        execute(
+            () ->
+                restClient
+                    .get()
+                    .uri("/api/masters")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                    .retrieve()
+                    .body(MasterResponse.class));
+    if (fetched != null) {
+      this.cachedMasters = new CachedMasters(fetched, now + MASTERS_CACHE_TTL_MILLIS);
+    }
+    return fetched;
   }
 
   /**
@@ -2835,4 +2849,6 @@ public class BackendApiClient {
   private void executeVoid(Runnable call) {
     executor.executeVoid(call);
   }
+
+  private record CachedMasters(MasterResponse value, long expiresAtMillis) {}
 }

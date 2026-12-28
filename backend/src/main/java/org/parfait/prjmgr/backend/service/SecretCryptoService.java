@@ -5,7 +5,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
-import java.util.Arrays;
 import java.util.Base64;
 import java.util.HexFormat;
 import javax.crypto.Cipher;
@@ -51,7 +50,7 @@ public class SecretCryptoService {
       @Value("${app.security.strict-secrets:false}") boolean strictSecrets,
       @Value("${app.crypto.secret:}") String cryptoSecret,
       @Value("${app.jwt.secret:" + JwtTokenProvider.DEFAULT_DEV_SECRET + "}") String jwtSecret) {
-    this(cryptoSecret, jwtSecret, strictSecrets || isProdProfile(environment));
+    this(cryptoSecret, jwtSecret, isStrictMode(environment, strictSecrets));
   }
 
   /**
@@ -77,8 +76,23 @@ public class SecretCryptoService {
     this.legacyAesKey = deriveLegacySha256Key(source);
   }
 
-  private static boolean isProdProfile(Environment environment) {
-    return environment != null && Arrays.asList(environment.getActiveProfiles()).contains("prod");
+  private static boolean isStrictMode(Environment environment, boolean strictSecrets) {
+    if (strictSecrets) {
+      return true;
+    }
+    return !isRelaxedProfile(environment);
+  }
+
+  private static boolean isRelaxedProfile(Environment environment) {
+    if (environment == null) {
+      return false;
+    }
+    for (String profile : environment.getActiveProfiles()) {
+      if ("dev".equalsIgnoreCase(profile) || "test".equalsIgnoreCase(profile)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static String resolveAndValidateSecret(

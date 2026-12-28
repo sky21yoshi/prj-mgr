@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
@@ -290,6 +291,36 @@ class BackendApiClientTest {
       assertThatThrownBy(() -> client.login(new LoginRequest("alice", "wrong")))
           .isInstanceOf(BackendApiException.class)
           .satisfies(ex -> assertThat(((BackendApiException) ex).getStatusCode()).isEqualTo(401));
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void getMastersCachesResponseWithinTtl() throws Exception {
+    AtomicInteger callCount = new AtomicInteger(0);
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext(
+        "/api/masters",
+        exchange -> {
+          callCount.incrementAndGet();
+          byte[] body =
+              "{\"trackers\":[],\"statuses\":[],\"priorities\":[],\"roles\":[]}"
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().set("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, body.length);
+          try (OutputStream os = exchange.getResponseBody()) {
+            os.write(body);
+          }
+        });
+    server.start();
+    try {
+      String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+      BackendApiClient client = new BackendApiClient(new ObjectMapper(), baseUrl);
+
+      assertThat(client.getMasters("jwt-1")).isNotNull();
+      assertThat(client.getMasters("jwt-2")).isNotNull();
+      assertThat(callCount.get()).isEqualTo(1);
     } finally {
       server.stop(0);
     }
