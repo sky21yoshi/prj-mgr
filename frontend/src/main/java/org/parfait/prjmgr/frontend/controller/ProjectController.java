@@ -295,6 +295,33 @@ public class ProjectController {
   }
 
   /**
+   * 指定プロジェクトの既存バージョン（マイルストーン）のステータスのみを変更します。
+   *
+   * @param id プロジェクト ID
+   * @param versionId バージョン ID
+   * @param status 変更後ステータス（OPEN / LOCKED / CLOSED）
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return プロジェクト詳細画面へのリダイレクト先
+   */
+  @PostMapping("/{id}/versions/{versionId}/status")
+  public String updateVersionStatus(
+      @PathVariable Long id,
+      @PathVariable Long versionId,
+      @RequestParam String status,
+      HttpSession session,
+      RedirectAttributes redirectAttributes) {
+    String token = sessionAuthHelper.requireToken(session);
+    try {
+      apiClient.updateVersionStatus(token, id, versionId, status);
+      redirectAttributes.addFlashAttribute("successMessage", "マイルストーンのステータスを更新しました。");
+    } catch (BackendApiException ex) {
+      redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+    }
+    return "redirect:/projects/" + id;
+  }
+
+  /**
    * 指定プロジェクトにメンバーを追加またはロールを更新します。
    *
    * @param id プロジェクト ID

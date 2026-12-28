@@ -71,6 +71,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.UserGroupDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserProfileResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionRequest;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionStatusUpdateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiDiffDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiPageDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiPageListItemDto;
@@ -738,6 +739,29 @@ public class BackendApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(request)
+                .retrieve()
+                .body(VersionDto.class));
+  }
+
+  /**
+   * 指定プロジェクトの既存バージョン（マイルストーン）のステータスのみを更新します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param versionId バージョン ID
+   * @param status 変更後ステータス（OPEN / LOCKED / CLOSED）
+   * @return 更新後のバージョン情報
+   */
+  public VersionDto updateVersionStatus(
+      String token, Long projectId, Long versionId, String status) {
+    return execute(
+        () ->
+            restClient
+                .patch()
+                .uri("/api/projects/{projectId}/versions/{versionId}/status", projectId, versionId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new VersionStatusUpdateRequest(status))
                 .retrieve()
                 .body(VersionDto.class));
   }

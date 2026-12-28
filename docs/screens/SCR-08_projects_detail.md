@@ -8,9 +8,9 @@
 | :--- | :--- |
 | **画面 ID** | `SCR-08` |
 | **画面名** | プロジェクト詳細 |
-| **URL・HTTP メソッド** | ・詳細画面表示: `GET /projects/{id}`<br>・プロジェクト削除: `POST /projects/{id}/delete`<br>・バージョン追加: `POST /projects/{id}/versions`<br>・メンバー追加・ロール変更: `POST /projects/{id}/members`<br>・メンバー削除: `POST /projects/{id}/members/{userId}/delete` |
-| **テンプレートパス** | `frontend/src/main/resources/templates/projects/detail.html` |
-| **対応 Controller** | `org.parfait.prjmgr.frontend.controller.ProjectController`（`detail`, `delete`, `createVersion`, `upsertMember`, `removeMember`） |
+| **URL・HTTP メソッド** | ・詳細画面表示: `GET /projects/{id}`<br>・プロジェクト削除: `POST /projects/{id}/delete`<br>・バージョン追加: `POST /projects/{id}/versions`<br>・バージョン編集: `POST /projects/{id}/versions/{versionId}/edit`<br>・バージョンステータス変更: `POST /projects/{id}/versions/{versionId}/status`<br>・メンバー追加・ロール変更: `POST /projects/{id}/members`<br>・メンバー削除: `POST /projects/{id}/members/{userId}/delete` |
+| **テンプレートパス** | `frontend/src/main/resources/templates/projects/detail.html`（補助 JS: `static/js/milestone-status.js`） |
+| **対応 Controller** | `org.parfait.prjmgr.frontend.controller.ProjectController`（`detail`, `delete`, `createVersion`, `updateVersion`, `updateVersionStatus`, `upsertMember`, `removeMember`） |
 | **認証・権限要件** | ログイン必須（HTTP セッション上の JWT トークン必須）。<br>・閲覧: 公開プロジェクト、システム管理者、または対象プロジェクトのメンバーであること。<br>・更新系操作（プロジェクト削除、バージョン追加、メンバー追加／ロール変更、メンバー削除）: 対象プロジェクトの `PROJECT_MANAGE` 権限（またはシステム管理者権限）が必要。 |
 | **概要** | 特定プロジェクトの概要・説明表示と、配下のバージョン（マイルストーン）管理およびプロジェクトメンバー・ロール管理を行う詳細画面。チケット一覧・起票やプロジェクト編集への導線も備える。 |
 
@@ -53,7 +53,9 @@
 | 空状態メッセージ | なし | テキスト (`p.muted`) | - | `バージョンはまだありません。` | - | `versions == null \|\| versions.isEmpty()` のとき表示 |
 | バージョン名（一覧） | なし | 表示項目 (`td`) | - | `${v.name}` | - | |
 | 期日（一覧） | なし | 表示項目 (`td`) | - | `${v.dueDate != null ? v.dueDate : '-'}` | - | ISO 日付形式 (`yyyy-MM-dd`)。未設定時は `-` |
-| 状態（一覧） | なし | バッジ (`span.badge`) | - | `${v.status}` | - | `OPEN` 等 |
+| 状態（一覧） | なし | バッジ (`span.badge`) | - | `${v.status}` の日本語表示 | - | `進行中 (OPEN)` / `ロック (LOCKED)` / `完了 (CLOSED)` |
+| ステータス変更（一覧操作） | `name="status"` | セレクト＋変更ボタン (`form[data-milestone-status-form]`) | 必須 | 現在ステータス | ・`OPEN` / `LOCKED` / `CLOSED` のみ許可<br>・「完了」変更時に `milestone-status.js` で確認ダイアログ表示 | `project.canManage == true` の場合のみ表示。`POST /projects/{id}/versions/{vid}/status` |
+| バージョン編集（一覧操作） | `name="name"`, `dueDate`, `description`, `status` | 折りたたみフォーム (`details`) | `name` 必須 | 既存バージョン値 | ・`PUT /api/projects/{id}/versions/{vid}` 相当の検証 | `project.canManage == true` の場合のみ表示。`POST /projects/{id}/versions/{vid}/edit` |
 | バージョン名（追加） | `name="name"`<br>`id="v-name"` | テキスト入力 (`input[type=text]`) | 必須 | 空文字 | ・HTML: `required`<br>・Backend: `@NotBlank`（「バージョン名は必須です」）, `@Size(max = 128)`<br>・プロジェクト内で同名重複不可（409 Conflict） | ラベル: `バージョン名 *` |
 | 期日（追加） | `name="dueDate"`<br>`id="v-due"` | 日付入力 (`input[type=date]`) | 任意 | 空文字 | ・Controller: `@DateTimeFormat(iso = ISO.DATE)` | |
 | 説明（追加） | `name="description"`<br>`id="v-desc"` | テキスト入力 (`input[type=text]`) | 任意 | 空文字 | ・文字数上限なし（DB `TEXT`） | |

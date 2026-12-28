@@ -71,7 +71,16 @@ class UxConsistencyFrontendTest {
 
   private ProjectDto sampleProject() {
     return new ProjectDto(
-        1L, null, "demo", "デモPJ", "説明", "ACTIVE", true, OffsetDateTime.now(), OffsetDateTime.now());
+        1L,
+        null,
+        "demo",
+        "デモPJ",
+        "説明",
+        "ACTIVE",
+        true,
+        OffsetDateTime.now(),
+        OffsetDateTime.now(),
+        true);
   }
 
   private MasterResponse sampleMasters() {

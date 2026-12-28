@@ -96,7 +96,10 @@
             <select id="be-version" name="versionValue" class="form-control" th:disabled="${!singleProject}">
               <option value="">（変更しない）</option>
               <option value="__CLEAR__">（クリア：未設定にする）</option>
-              <option th:each="v : ${versions}" th:value="${v.id}" th:text="${v.name}"></option>
+              <option th:each="v : ${versions}"
+                      th:if="${v.status == 'OPEN'}"
+                      th:value="${v.id}"
+                      th:text="${v.name}"></option>
             </select>
             <small class="muted" th:if="${!singleProject}">
               複数プロジェクトのチケットが選択されているため、対象バージョンは一括変更できません。

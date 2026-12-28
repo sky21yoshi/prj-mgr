@@ -45,65 +45,85 @@
               <th>バージョン名</th>
               <th>期日</th>
               <th>状態</th>
-              <th>操作</th>
+              <th th:if="${project.canManage}">操作</th>
             </tr>
           </thead>
           <tbody>
             <tr th:each="v : ${versions}">
               <td th:text="${v.name}">v1.0</td>
               <td th:text="${v.dueDate != null} ? ${v.dueDate} : '-'">-</td>
-              <td><span class="badge" th:text="${v.status}">OPEN</span></td>
               <td>
-                <details>
-                  <summary class="btn btn-sm" style="cursor:pointer;">編集</summary>
-                  <form th:action="@{/projects/{id}/versions/{vid}/edit(id=${project.id}, vid=${v.id})}"
+                <span class="badge"
+                      th:text="${v.status == 'OPEN' ? '進行中 (OPEN)' : (v.status == 'LOCKED' ? 'ロック (LOCKED)' : (v.status == 'CLOSED' ? '完了 (CLOSED)' : v.status))}">OPEN</span>
+              </td>
+              <td th:if="${project.canManage}">
+                <div style="display:flex; gap:0.4rem; align-items:flex-start; flex-wrap:wrap;">
+                  <form th:action="@{/projects/{id}/versions/{vid}/status(id=${project.id}, vid=${v.id})}"
                         method="post"
-                        style="margin-top:0.5rem; padding:0.6rem; border:1px solid var(--border); border-radius:6px; background:#f8fafc; min-width:220px;">
-                    <div class="form-group" style="margin-bottom:0.4rem;">
-                      <label>バージョン名 *</label>
-                      <input name="name" type="text" class="form-control" th:value="${v.name}" required>
-                    </div>
-                    <div class="form-group" style="margin-bottom:0.4rem;">
-                      <label>期日</label>
-                      <input name="dueDate" type="date" class="form-control" th:value="${v.dueDate}">
-                    </div>
-                    <div class="form-group" style="margin-bottom:0.4rem;">
-                      <label>説明</label>
-                      <input name="description" type="text" class="form-control" th:value="${v.description}">
-                    </div>
-                    <div class="form-group" style="margin-bottom:0.5rem;">
-                      <label>状態</label>
-                      <select name="status" class="form-control">
-                        <option value="OPEN" th:selected="${v.status == 'OPEN'}">OPEN（進行中）</option>
-                        <option value="LOCKED" th:selected="${v.status == 'LOCKED'}">LOCKED（ロック）</option>
-                        <option value="CLOSED" th:selected="${v.status == 'CLOSED'}">CLOSED（完了）</option>
-                      </select>
-                    </div>
-                    <button type="submit" class="btn btn-primary btn-sm">保存</button>
+                        data-milestone-status-form
+                        th:attr="data-current-status=${v.status},data-version-name=${v.name}"
+                        style="display:flex; gap:0.3rem; align-items:center; margin:0;">
+                    <select name="status" class="form-control" aria-label="マイルストーンのステータス"
+                            style="width:auto; min-width:130px; padding:0.25rem 0.4rem; font-size:0.85rem;">
+                      <option value="OPEN" th:selected="${v.status == 'OPEN'}">進行中 (OPEN)</option>
+                      <option value="LOCKED" th:selected="${v.status == 'LOCKED'}">ロック (LOCKED)</option>
+                      <option value="CLOSED" th:selected="${v.status == 'CLOSED'}">完了 (CLOSED)</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary btn-sm">変更</button>
                   </form>
-                </details>
+                  <details>
+                    <summary class="btn btn-sm" style="cursor:pointer;">編集</summary>
+                    <form th:action="@{/projects/{id}/versions/{vid}/edit(id=${project.id}, vid=${v.id})}"
+                          method="post"
+                          style="margin-top:0.5rem; padding:0.6rem; border:1px solid var(--border); border-radius:6px; background:#f8fafc; min-width:220px;">
+                      <div class="form-group" style="margin-bottom:0.4rem;">
+                        <label>バージョン名 *</label>
+                        <input name="name" type="text" class="form-control" th:value="${v.name}" required>
+                      </div>
+                      <div class="form-group" style="margin-bottom:0.4rem;">
+                        <label>期日</label>
+                        <input name="dueDate" type="date" class="form-control" th:value="${v.dueDate}">
+                      </div>
+                      <div class="form-group" style="margin-bottom:0.4rem;">
+                        <label>説明</label>
+                        <input name="description" type="text" class="form-control" th:value="${v.description}">
+                      </div>
+                      <div class="form-group" style="margin-bottom:0.5rem;">
+                        <label>状態</label>
+                        <select name="status" class="form-control">
+                          <option value="OPEN" th:selected="${v.status == 'OPEN'}">OPEN（進行中）</option>
+                          <option value="LOCKED" th:selected="${v.status == 'LOCKED'}">LOCKED（ロック）</option>
+                          <option value="CLOSED" th:selected="${v.status == 'CLOSED'}">CLOSED（完了）</option>
+                        </select>
+                      </div>
+                      <button type="submit" class="btn btn-primary btn-sm">保存</button>
+                    </form>
+                  </details>
+                </div>
               </td>
             </tr>
           </tbody>
         </table>
 
-        <hr style="margin:1rem 0; border:none; border-top:1px solid var(--border);">
-        <h3>バージョン追加</h3>
-        <form th:action="@{/projects/{id}/versions(id=${project.id})}" method="post">
-          <div class="form-group">
-            <label for="v-name">バージョン名 *</label>
-            <input id="v-name" name="name" type="text" class="form-control" required>
-          </div>
-          <div class="form-group">
-            <label for="v-due">期日</label>
-            <input id="v-due" name="dueDate" type="date" class="form-control">
-          </div>
-          <div class="form-group">
-            <label for="v-desc">説明</label>
-            <input id="v-desc" name="description" type="text" class="form-control">
-          </div>
-          <button type="submit" class="btn btn-primary btn-sm">追加</button>
-        </form>
+        <th:block th:if="${project.canManage}">
+          <hr style="margin:1rem 0; border:none; border-top:1px solid var(--border);">
+          <h3>バージョン追加</h3>
+          <form th:action="@{/projects/{id}/versions(id=${project.id})}" method="post">
+            <div class="form-group">
+              <label for="v-name">バージョン名 *</label>
+              <input id="v-name" name="name" type="text" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label for="v-due">期日</label>
+              <input id="v-due" name="dueDate" type="date" class="form-control">
+            </div>
+            <div class="form-group">
+              <label for="v-desc">説明</label>
+              <input id="v-desc" name="description" type="text" class="form-control">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">追加</button>
+          </form>
+        </th:block>
       </section>
 
       <section class="card">
@@ -157,5 +177,6 @@
       </section>
     </div>
   </main>
+  <script th:src="@{/js/milestone-status.js}"></script>
 </body>
 </html>

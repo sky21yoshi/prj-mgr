@@ -99,7 +99,33 @@ public final class ApiDtos {
       String status,
       boolean publicProject,
       OffsetDateTime createdAt,
-      OffsetDateTime updatedAt) {}
+      OffsetDateTime updatedAt,
+      boolean canManage) {
+
+    /** 既存呼び出し元・テスト互換のための 9 引数コンストラクタ（canManage=false）。 */
+    public ProjectDto(
+        Long id,
+        Long parentId,
+        String identifier,
+        String name,
+        String description,
+        String status,
+        boolean publicProject,
+        OffsetDateTime createdAt,
+        OffsetDateTime updatedAt) {
+      this(
+          id,
+          parentId,
+          identifier,
+          name,
+          description,
+          status,
+          publicProject,
+          createdAt,
+          updatedAt,
+          false);
+    }
+  }
 
   /** プロジェクト作成・更新リクエスト DTO。 */
   public record ProjectRequest(
@@ -136,6 +162,9 @@ public final class ApiDtos {
 
   /** バージョン作成リクエスト DTO。 */
   public record VersionRequest(String name, String description, LocalDate dueDate, String status) {}
+
+  /** バージョン（マイルストーン）のステータス専用更新リクエスト DTO。 */
+  public record VersionStatusUpdateRequest(String status) {}
 
   /** チケット情報 DTO。 */
   public record IssueDto(
@@ -1060,7 +1089,33 @@ public final class ApiDtos {
       Long trackerId,
       List<RoadmapVersionItemDto> versions,
       int unassignedOpenCount,
-      List<RoadmapIssueItemDto> unassignedOpenIssues) {}
+      List<RoadmapIssueItemDto> unassignedOpenIssues,
+      boolean canManageVersions) {
+
+    /** 既存呼び出し元・テスト互換のための 9 引数コンストラクタ（canManageVersions=false）。 */
+    public RoadmapResponseDto(
+        Long projectId,
+        String projectIdentifier,
+        String projectName,
+        LocalDate today,
+        boolean includeClosed,
+        Long trackerId,
+        List<RoadmapVersionItemDto> versions,
+        int unassignedOpenCount,
+        List<RoadmapIssueItemDto> unassignedOpenIssues) {
+      this(
+          projectId,
+          projectIdentifier,
+          projectName,
+          today,
+          includeClosed,
+          trackerId,
+          versions,
+          unassignedOpenCount,
+          unassignedOpenIssues,
+          false);
+    }
+  }
 
   /** 活動（アクティビティ）タイムラインの 1 イベント DTO。 */
   public record ActivityItemDto(

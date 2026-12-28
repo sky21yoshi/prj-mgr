@@ -1016,6 +1016,14 @@ public class IssueService {
     if (version != null && !version.getProject().getId().equals(project.getId())) {
       throw new IllegalArgumentException("指定されたバージョンは対象プロジェクトに属していません");
     }
+    // FR-008: ロック・完了状態のマイルストーンへの新規割当および付け替えを禁止（既存同一バージョンの維持・解除は許可）
+    Long existingVersionId = issue.getVersion() != null ? issue.getVersion().getId() : null;
+    if (version != null
+        && !Objects.equals(existingVersionId, version.getId())
+        && !"OPEN".equalsIgnoreCase(version.getStatus())) {
+      throw new IllegalArgumentException(
+          "ロックまたは完了状態のマイルストーンにはチケットを割り当てできません: " + version.getName());
+    }
     issue.setVersion(version);
     issue.setSubject(request.subject());
     issue.setDescription(request.description());

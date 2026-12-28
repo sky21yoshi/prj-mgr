@@ -13,4 +13,30 @@ public record RoadmapResponse(
     Long trackerId,
     List<RoadmapVersionItem> versions,
     int unassignedOpenCount,
-    List<RoadmapIssueItem> unassignedOpenIssues) {}
+    List<RoadmapIssueItem> unassignedOpenIssues,
+    boolean canManageVersions) {
+
+  /** 既存呼び出し元・テスト互換のための 9 引数コンストラクタ（canManageVersions=false）。 */
+  public RoadmapResponse(
+      Long projectId,
+      String projectIdentifier,
+      String projectName,
+      LocalDate today,
+      boolean includeClosed,
+      Long trackerId,
+      List<RoadmapVersionItem> versions,
+      int unassignedOpenCount,
+      List<RoadmapIssueItem> unassignedOpenIssues) {
+    this(
+        projectId,
+        projectIdentifier,
+        projectName,
+        today,
+        includeClosed,
+        trackerId,
+        versions,
+        unassignedOpenCount,
+        unassignedOpenIssues,
+        false);
+  }
+}

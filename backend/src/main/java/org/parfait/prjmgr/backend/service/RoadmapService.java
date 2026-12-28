@@ -185,6 +185,9 @@ public class RoadmapService {
               issue, spentByIssueId.getOrDefault(issue.getId(), BigDecimal.ZERO), today));
     }
 
+    boolean canManageVersions =
+        authorizationService.hasProjectPermission(projectId, userId, "PROJECT_MANAGE");
+
     return new RoadmapResponse(
         project.getId(),
         project.getIdentifier(),
@@ -194,7 +197,8 @@ public class RoadmapService {
         trackerId,
         versionItems,
         unassignedOpenAll.size(),
-        unassignedItems);
+        unassignedItems,
+        canManageVersions);
   }
 
   private Map<Long, BigDecimal> fetchSpentHoursByIssueId(List<Issue> issues) {

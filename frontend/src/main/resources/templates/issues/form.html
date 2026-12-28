@@ -112,7 +112,10 @@
             <label for="versionId">対象バージョン</label>
             <select id="versionId" name="versionId" class="form-control">
               <option value="">-- なし --</option>
-              <option th:each="v : ${versions}" th:value="${v.id}" th:text="${v.name}"
+              <option th:each="v : ${versions}"
+                      th:if="${v.status == 'OPEN' || (issue != null && issue.versionId == v.id)}"
+                      th:value="${v.id}"
+                      th:text="${v.status == 'OPEN' ? v.name : v.name + (v.status == 'LOCKED' ? ' (ロック)' : ' (完了)')}"
                       th:selected="${issue != null && issue.versionId == v.id}"></option>
             </select>
           </div>

@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProjectService {
 
   private static final Logger log = LoggerFactory.getLogger(ProjectService.class);
+  private static final Set<String> ALLOWED_VERSION_STATUSES = Set.of("OPEN", "LOCKED", "CLOSED");
   private static final List<String> ADMIN_PERMISSIONS =
       List.of(
           "PROJECT_MANAGE", "ISSUE_VIEW", "ISSUE_CREATE", "ISSUE_EDIT", "ISSUE_DELETE", "TIME_LOG");
@@ -83,7 +84,8 @@ public class ProjectService {
   public ProjectResponse findProject(Long id, Long userId) {
     Project project = getProjectEntity(id);
     authorizationService.requireProjectView(project, userId);
-    return ProjectResponse.from(project);
+    boolean canManage = authorizationService.hasProjectPermission(id, userId, "PROJECT_MANAGE");
+    return ProjectResponse.from(project, canManage);
   }
 
   /**
@@ -124,7 +126,7 @@ public class ProjectService {
         saved.getId(),
         saved.getIdentifier(),
         creatorUserId);
-    return ProjectResponse.from(saved);
+    return ProjectResponse.from(saved, true);
   }
 
   /**
@@ -154,7 +156,7 @@ public class ProjectService {
       validateNoProjectCycle(id, candidateParent);
     }
     applyProjectFields(project, request);
-    ProjectResponse updated = ProjectResponse.from(projectRepository.save(project));
+    ProjectResponse updated = ProjectResponse.from(projectRepository.save(project), true);
     log.info("プロジェクトを更新しました: projectId={}, operatorUserId={}", id, operatorUserId);
     return updated;
   }
@@ -284,9 +286,12 @@ public class ProjectService {
     version.setName(request.name());
     version.setDescription(request.description());
     version.setDueDate(request.dueDate());
-    // ステータス未指定時はデフォルト値として "OPEN" を設定する
-    version.setStatus(
-        request.status() != null && !request.status().isBlank() ? request.status() : "OPEN");
+    // ステータス未指定時はデフォルト値として "OPEN" を設定し、指定時は許可値のみ受け入れる
+    String status =
+        request.status() != null && !request.status().isBlank()
+            ? normalizeAndValidateVersionStatus(request.status())
+            : "OPEN";
+    version.setStatus(status);
     return VersionResponse.from(versionRepository.save(version));
   }
 
@@ -318,9 +323,52 @@ public class ProjectService {
     version.setDescription(request.description());
     version.setDueDate(request.dueDate());
     if (request.status() != null && !request.status().isBlank()) {
-      version.setStatus(request.status());
+      version.setStatus(normalizeAndValidateVersionStatus(request.status()));
     }
     return VersionResponse.from(versionRepository.save(version));
+  }
+
+  /**
+   * 既存バージョンのステータスのみを更新します。名称・説明・期日など他属性は変更しません。
+   *
+   * @param projectId プロジェクトID
+   * @param versionId バージョンID
+   * @param rawStatus 変更後ステータス（{@code OPEN} / {@code LOCKED} / {@code CLOSED}）
+   * @param operatorUserId 操作実行ユーザーのID
+   * @return 更新されたバージョン情報
+   */
+  @Transactional
+  public VersionResponse updateVersionStatus(
+      Long projectId, Long versionId, String rawStatus, Long operatorUserId) {
+    getProjectEntity(projectId);
+    authorizationService.requireProjectPermission(projectId, operatorUserId, "PROJECT_MANAGE");
+    Version version =
+        versionRepository
+            .findById(versionId)
+            .filter(v -> v.getProject().getId().equals(projectId))
+            .orElseThrow(() -> new ResourceNotFoundException("バージョンが見つかりません: " + versionId));
+    String normalizedStatus = normalizeAndValidateVersionStatus(rawStatus);
+    version.setStatus(normalizedStatus);
+    Version saved = versionRepository.save(version);
+    log.info(
+        "バージョンのステータスを更新しました: projectId={}, versionId={}, status={}, operatorUserId={}",
+        projectId,
+        versionId,
+        normalizedStatus,
+        operatorUserId);
+    return VersionResponse.from(saved);
+  }
+
+  /** バージョンステータスの許可値検証・正規化を行います。 */
+  private String normalizeAndValidateVersionStatus(String rawStatus) {
+    if (rawStatus == null || rawStatus.isBlank()) {
+      throw new IllegalArgumentException("バージョンのステータスは OPEN / LOCKED / CLOSED のいずれかを指定してください");
+    }
+    String normalized = rawStatus.trim().toUpperCase(java.util.Locale.ROOT);
+    if (!ALLOWED_VERSION_STATUSES.contains(normalized)) {
+      throw new IllegalArgumentException("バージョンのステータスは OPEN / LOCKED / CLOSED のいずれかを指定してください");
+    }
+    return normalized;
   }
 
   /**

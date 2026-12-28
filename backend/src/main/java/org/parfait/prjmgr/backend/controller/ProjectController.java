@@ -8,6 +8,7 @@ import org.parfait.prjmgr.backend.dto.ProjectRequest;
 import org.parfait.prjmgr.backend.dto.ProjectResponse;
 import org.parfait.prjmgr.backend.dto.VersionRequest;
 import org.parfait.prjmgr.backend.dto.VersionResponse;
+import org.parfait.prjmgr.backend.dto.VersionStatusUpdateRequest;
 import org.parfait.prjmgr.backend.security.UserPrincipal;
 import org.parfait.prjmgr.backend.service.ProjectService;
 import org.springframework.http.HttpStatus;
@@ -15,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -196,5 +198,25 @@ public class ProjectController {
       @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.ok(
         projectService.updateVersion(projectId, versionId, request, principal.getId()));
+  }
+
+  /**
+   * 指定されたバージョンのステータスのみを更新します。
+   *
+   * @param projectId プロジェクトID
+   * @param versionId バージョンID
+   * @param request ステータス更新リクエスト
+   * @param principal 認証済みユーザー情報
+   * @return 更新されたバージョン情報のレスポンス
+   */
+  @PatchMapping("/{projectId}/versions/{versionId}/status")
+  public ResponseEntity<VersionResponse> updateVersionStatus(
+      @PathVariable Long projectId,
+      @PathVariable Long versionId,
+      @Valid @RequestBody VersionStatusUpdateRequest request,
+      @AuthenticationPrincipal UserPrincipal principal) {
+    return ResponseEntity.ok(
+        projectService.updateVersionStatus(
+            projectId, versionId, request.status(), principal.getId()));
   }
 }

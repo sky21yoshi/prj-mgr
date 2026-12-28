@@ -83,8 +83,9 @@ Authorization: Bearer <accessToken>
 | メンバー | `PUT` | `/api/projects/{projectId}/members` | 必須 | メンバー追加／ロール更新 |
 | メンバー | `DELETE` | `/api/projects/{projectId}/members/{userId}` | 必須 | プロジェクトメンバー削除 |
 | バージョン | `GET` | `/api/projects/{projectId}/versions` | 必須 | バージョン一覧取得 |
-| バージョン | `POST` | `/api/projects/{projectId}/versions` | 必須 | バージョン作成 |
-| バージョン | `PUT` | `/api/projects/{projectId}/versions/{versionId}` | 必須 | バージョン更新 |
+| バージョン | `POST` | `/api/projects/{projectId}/versions` | 必須 | バージョン作成（`status`: `OPEN`/`LOCKED`/`CLOSED`） |
+| バージョン | `PUT` | `/api/projects/{projectId}/versions/{versionId}` | 必須 | バージョン更新（`status`: `OPEN`/`LOCKED`/`CLOSED`） |
+| バージョン | `PATCH` | `/api/projects/{projectId}/versions/{versionId}/status` | 必須 | バージョン（マイルストーン）のステータスのみ更新（他属性不変） |
 | チケット | `GET` | `/api/issues` | 必須 | チケット条件検索（ページング、`openOnly`・`unassigned`［個人／グループともに未設定］対応） |
 | チケット | `GET` | `/api/issues/{id}` | 必須 | チケット詳細取得 |
 | チケット | `POST` | `/api/issues` | 必須 | チケット作成（`assigneeId`・`assigneeGroupId` 排他検証） |
@@ -280,7 +281,10 @@ Authorization: Bearer <accessToken>
 - **`GET /api/projects/{projectId}/versions`**: バージョン一覧を取得 (`200 OK`)。
 - **`POST /api/projects/{projectId}/versions`**: バージョンを作成 (`201 Created`)。
 - **`PUT /api/projects/{projectId}/versions/{versionId}`**: バージョンを更新 (`200 OK`)。
-  - リクエスト: `{ "name": "v1.0.0", "description": "初回リリース", "dueDate": "2026-12-31", "status": "OPEN" }`（`name` 必須・最大128文字）
+  - リクエスト: `{ "name": "v1.0.0", "description": "初回リリース", "dueDate": "2026-12-31", "status": "OPEN" }`（`name` 必須・最大128文字、`status` は `OPEN` / `LOCKED` / `CLOSED` のみ許可）
+- **`PATCH /api/projects/{projectId}/versions/{versionId}/status`**: バージョンのステータスのみを更新 (`200 OK`、要 `PROJECT_MANAGE` 権限)。
+  - リクエスト: `{ "status": "CLOSED" }`（`OPEN` / `LOCKED` / `CLOSED` 以外は `400 Bad Request`）。名称・説明・期日は変更しない。
+  - 備考: `LOCKED` または `CLOSED` 状態のバージョンへの新規チケット割当・付け替えは `POST /api/issues`, `PUT /api/issues/{id}`, `POST /api/issues/bulk-edit`, `POST /api/issues/import`, `POST /api/issue-templates/{id}/bulk-create` の全経路で `400 Bad Request` となる（既存割当の維持・解除は許可）。`GET /api/projects/{id}` には `canManage`、`GET /api/projects/{projectId}/roadmap` には `canManageVersions` 権限フラグを含む。
 
 ---
 

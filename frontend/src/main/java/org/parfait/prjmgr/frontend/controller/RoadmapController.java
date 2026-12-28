@@ -15,8 +15,10 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /** プロジェクト単位のロードマップ画面（バージョン別進捗・達成状況）を担当するコントローラ。 */
 @Controller
@@ -99,5 +101,40 @@ public class RoadmapController {
     model.addAttribute("includeClosed", includeClosed);
     model.addAttribute("trackerId", trackerId);
     return "projects/roadmap";
+  }
+
+  /**
+   * ロードマップ画面上から指定マイルストーン（バージョン）のステータスを変更します。
+   *
+   * @param projectId プロジェクト ID
+   * @param versionId バージョン ID
+   * @param status 変更後ステータス（OPEN / LOCKED / CLOSED）
+   * @param includeClosed 元の完了済み表示フィルタ状態
+   * @param trackerId 元のトラッカー絞り込み ID（任意）
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return ロードマップ画面へのリダイレクト先
+   */
+  @PostMapping("/versions/{versionId}/status")
+  public String updateVersionStatus(
+      @PathVariable Long projectId,
+      @PathVariable Long versionId,
+      @RequestParam String status,
+      @RequestParam(defaultValue = "false") boolean includeClosed,
+      @RequestParam(required = false) Long trackerId,
+      HttpSession session,
+      RedirectAttributes redirectAttributes) {
+    String token = sessionAuthHelper.requireToken(session);
+    try {
+      apiClient.updateVersionStatus(token, projectId, versionId, status);
+      redirectAttributes.addFlashAttribute("successMessage", "マイルストーンのステータスを更新しました。");
+    } catch (BackendApiException ex) {
+      redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+    }
+    redirectAttributes.addAttribute("includeClosed", includeClosed);
+    if (trackerId != null) {
+      redirectAttributes.addAttribute("trackerId", trackerId);
+    }
+    return "redirect:/projects/" + projectId + "/roadmap";
   }
 }

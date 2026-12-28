@@ -55,7 +55,10 @@
             <label for="b-version">対象バージョン（共通・任意）</label>
             <select id="b-version" name="versionId" class="form-control">
               <option value="">指定なし</option>
-              <option th:each="v : ${versions}" th:value="${v.id}" th:text="${v.name}"></option>
+              <option th:each="v : ${versions}"
+                      th:if="${v.status == 'OPEN'}"
+                      th:value="${v.id}"
+                      th:text="${v.name}"></option>
             </select>
           </div>
           <div class="form-group">

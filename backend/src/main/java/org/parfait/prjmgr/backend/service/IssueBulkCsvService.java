@@ -248,6 +248,17 @@ public class IssueBulkCsvService {
       if (newVersion != null
           && !issue.getProject().getId().equals(newVersion.getProject().getId())) {
         errors.add("チケット #" + id + " [対象バージョン]: 選択したバージョンは別プロジェクトに属しているため設定できません");
+      } else if (newVersion != null && !request.clearVersion()) {
+        Long existingVersionId = issue.getVersion() != null ? issue.getVersion().getId() : null;
+        if (!newVersion.getId().equals(existingVersionId)
+            && !"OPEN".equalsIgnoreCase(newVersion.getStatus())) {
+          errors.add(
+              "チケット #"
+                  + id
+                  + " [対象バージョン]: ロックまたは完了状態のマイルストーンにはチケットを割り当てできません ("
+                  + newVersion.getName()
+                  + ")");
+        }
       }
 
       LocalDate effectiveStart =
@@ -821,6 +832,19 @@ public class IssueBulkCsvService {
                     + " にバージョンが見つかりません ("
                     + row.versionName()
                     + ")");
+          } else {
+            Long existingVersionId =
+                (isUpdate && existingIssue != null && existingIssue.getVersion() != null)
+                    ? existingIssue.getVersion().getId()
+                    : null;
+            if ((!isUpdate || !version.getId().equals(existingVersionId))
+                && !"OPEN".equalsIgnoreCase(version.getStatus())) {
+              errors.add(
+                  prefix
+                      + " [対象バージョン]: ロックまたは完了状態のマイルストーンにはチケットを割り当てできません ("
+                      + version.getName()
+                      + ")");
+            }
           }
         }
       }
