@@ -217,9 +217,21 @@ public class TimeReportService {
     Set<Long> projectIds = accessibleProjects.keySet();
     List<Issue> projectIssues = issueRepository.findByProjectIdsForBudgetReport(projectIds);
 
-    // 親子チケットの二重計上防止のため、子を持つ親チケット ID 集合を事前構築する
-    Set<Long> parentIdsWithChildren = new HashSet<>();
+    // フィルタ適用後の集計対象チケットを先に抽出し、同一スコープ内に子が存在する親のみ二重計上除外とする（BUG-M6）
+    List<Issue> filteredIssues = new ArrayList<>();
     for (Issue issue : projectIssues) {
+      if (versionId != null
+          && (issue.getVersion() == null || !versionId.equals(issue.getVersion().getId()))) {
+        continue;
+      }
+      if (!includeClosed && issue.getStatus().isClosed()) {
+        continue;
+      }
+      filteredIssues.add(issue);
+    }
+
+    Set<Long> parentIdsWithChildren = new HashSet<>();
+    for (Issue issue : filteredIssues) {
       if (issue.getParent() != null) {
         parentIdsWithChildren.add(issue.getParent().getId());
       }
@@ -243,14 +255,7 @@ public class TimeReportService {
     List<TimeBudgetIssueRow> issueRows = new ArrayList<>();
     int overrunIssueCount = 0;
 
-    for (Issue issue : projectIssues) {
-      if (versionId != null
-          && (issue.getVersion() == null || !versionId.equals(issue.getVersion().getId()))) {
-        continue;
-      }
-      if (!includeClosed && issue.getStatus().isClosed()) {
-        continue;
-      }
+    for (Issue issue : filteredIssues) {
 
       boolean hasChildren = parentIdsWithChildren.contains(issue.getId());
       BigDecimal est = issue.getEstimatedHours();

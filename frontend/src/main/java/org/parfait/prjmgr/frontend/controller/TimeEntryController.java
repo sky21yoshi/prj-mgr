@@ -159,6 +159,52 @@ public class TimeEntryController {
       redirectAttributes.addFlashAttribute("successMessage", "作業時間を記録しました。");
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+      // BUG-M4: エラー時も新規登録フォームの入力値をフラッシュ属性で引き継ぎ入力消失を防止する
+      redirectAttributes.addFlashAttribute("draftProjectId", projectId);
+      redirectAttributes.addFlashAttribute("draftIssueId", issueId);
+      redirectAttributes.addFlashAttribute("draftActivityName", activityName);
+      redirectAttributes.addFlashAttribute("draftSpentOn", spentOn);
+      redirectAttributes.addFlashAttribute("draftHours", hours);
+      redirectAttributes.addFlashAttribute("draftComments", comments);
+    }
+    return "redirect:/time-entries";
+  }
+
+  /**
+   * 指定された作業時間記録を更新します。
+   *
+   * @param id 作業時間記録 ID
+   * @param projectId プロジェクト ID
+   * @param issueId 紐づけるチケット ID（任意）
+   * @param activityName 作業分類名
+   * @param spentOn 作業日
+   * @param hours 作業時間（h）
+   * @param comments 作業コメント（任意）
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return 工数一覧画面へのリダイレクト先
+   */
+  @PostMapping("/{id}/edit")
+  public String update(
+      @PathVariable Long id,
+      @RequestParam Long projectId,
+      @RequestParam(required = false) Long issueId,
+      @RequestParam String activityName,
+      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate spentOn,
+      @RequestParam BigDecimal hours,
+      @RequestParam(required = false) String comments,
+      HttpSession session,
+      RedirectAttributes redirectAttributes) {
+    String token = sessionAuthHelper.requireToken(session);
+    try {
+      apiClient.updateTimeEntry(
+          token,
+          id,
+          new TimeEntryRequest(projectId, issueId, activityName, spentOn, hours, comments));
+      log.info("工数画面から作業時間を更新しました: timeEntryId={}, hours={}", id, hours);
+      redirectAttributes.addFlashAttribute("successMessage", "作業時間記録を更新しました。");
+    } catch (BackendApiException ex) {
+      redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
     return "redirect:/time-entries";
   }

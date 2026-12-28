@@ -37,7 +37,8 @@ public record IssueResponse(
     OffsetDateTime createdAt,
     OffsetDateTime updatedAt,
     int depth,
-    boolean hasChildren) {
+    boolean hasChildren,
+    int lockVersion) {
 
   /** {@link Issue} エンティティからレスポンス DTO（表示階層深さ 0、子チケット有無 false）を生成します。 */
   public static IssueResponse from(Issue issue) {
@@ -95,6 +96,7 @@ public record IssueResponse(
         issue.getCreatedAt(),
         issue.getUpdatedAt(),
         Math.max(depth, 0),
-        hasChildren);
+        hasChildren,
+        issue.getLockVersion());
   }
 }

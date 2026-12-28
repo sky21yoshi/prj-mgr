@@ -1,6 +1,7 @@
 package org.parfait.prjmgr.backend.dto;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
@@ -30,7 +31,9 @@ public record IssueBulkEditRequest(
     boolean clearActualStartDate,
     LocalDate actualEndDate,
     boolean clearActualEndDate,
-    @DecimalMin(value = "0.0", message = "予定工数は0以上で指定してください") BigDecimal estimatedHours,
+    @DecimalMin(value = "0.0", message = "予定工数は0以上で指定してください")
+        @Digits(integer = 6, fraction = 2, message = "予定工数は整数部6桁・小数部2桁以内で指定してください")
+        BigDecimal estimatedHours,
     boolean clearEstimatedHours,
     @Min(value = 0, message = "進捗率は0以上で指定してください") @Max(value = 100, message = "進捗率は100以下で指定してください")
         Short doneRatio,

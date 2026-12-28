@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -168,6 +169,8 @@ class WikiControllerTest {
         .andExpect(redirectedUrl("/projects/1/wiki/10"))
         .andExpect(flash().attribute("successMessage", "変更はありませんでした。"));
 
+    when(apiClient.getProject("jwt", 1L)).thenReturn(project());
+    when(apiClient.listWikiPages("jwt", 1L, null)).thenReturn(List.of());
     when(apiClient.updateWikiPage(eq("jwt"), eq(1L), eq(10L), any()))
         .thenThrow(new BackendApiException(409, "他のユーザーによって既に更新されています"));
     mockMvc
@@ -178,9 +181,10 @@ class WikiControllerTest {
                 .param("title", "議事録")
                 .param("content", "競合本文")
                 .param("expectedVersion", "1"))
-        .andExpect(status().is3xxRedirection())
-        .andExpect(redirectedUrl("/projects/1/wiki/10/edit"))
-        .andExpect(flash().attribute("errorMessage", "他のユーザーによって既に更新されています"));
+        .andExpect(status().isOk())
+        .andExpect(view().name("wiki/form"))
+        .andExpect(model().attribute("errorMessage", "他のユーザーによって既に更新されています"))
+        .andExpect(content().string(containsString("競合本文")));
 
     WikiRevisionDto rev1 =
         new WikiRevisionDto(1L, 10L, 1, "議事録", "旧本文", "初版", 1L, "Alice", OffsetDateTime.now());
@@ -217,11 +221,17 @@ class WikiControllerTest {
         .andExpect(content().string(containsString("旧行")))
         .andExpect(content().string(containsString("新行")));
 
+    when(apiClient.restoreWikiRevision("jwt", 1L, 10L, 1, 2))
+        .thenReturn(samplePage(true, true, false));
     mockMvc
-        .perform(post("/projects/1/wiki/10/revisions/1/restore").session(session()).with(csrf()))
+        .perform(
+            post("/projects/1/wiki/10/revisions/1/restore")
+                .session(session())
+                .with(csrf())
+                .param("expectedVersion", "2"))
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/projects/1/wiki/10"));
-    verify(apiClient).restoreWikiRevision("jwt", 1L, 10L, 1);
+    verify(apiClient).restoreWikiRevision("jwt", 1L, 10L, 1, 2);
 
     mockMvc
         .perform(post("/projects/1/wiki/10/delete").session(session()).with(csrf()))

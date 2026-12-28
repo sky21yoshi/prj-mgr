@@ -10,6 +10,7 @@ import java.util.Map;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateDto;
+import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateItemDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateItemRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
@@ -213,7 +214,20 @@ public class IssueTemplateController {
       return "redirect:/issue-templates";
     } catch (BackendApiException ex) {
       model.addAttribute("errorMessage", ex.getMessage());
-      populateFormModel(token, session, model, null, projectId);
+      IssueTemplateDto draft =
+          buildDraftTemplateDto(
+              null,
+              projectId,
+              name,
+              description,
+              active,
+              itemTrackerId,
+              itemStatusId,
+              itemPriorityId,
+              itemSubject,
+              itemDescription,
+              itemEstimatedHours);
+      populateFormModel(token, session, model, draft, projectId);
       return "issue-templates/form";
     }
   }
@@ -272,8 +286,20 @@ public class IssueTemplateController {
       return "redirect:/issue-templates";
     } catch (BackendApiException ex) {
       model.addAttribute("errorMessage", ex.getMessage());
-      IssueTemplateDto existing = apiClient.getIssueTemplate(token, id);
-      populateFormModel(token, session, model, existing, projectId);
+      IssueTemplateDto draft =
+          buildDraftTemplateDto(
+              id,
+              projectId,
+              name,
+              description,
+              active,
+              itemTrackerId,
+              itemStatusId,
+              itemPriorityId,
+              itemSubject,
+              itemDescription,
+              itemEstimatedHours);
+      populateFormModel(token, session, model, draft, projectId);
       return "issue-templates/form";
     }
   }
@@ -311,6 +337,49 @@ public class IssueTemplateController {
     model.addAttribute("projects", apiClient.listProjects(token));
     model.addAttribute("template", template);
     model.addAttribute("selectedProjectId", selectedProjectId);
+  }
+
+  private IssueTemplateDto buildDraftTemplateDto(
+      Long id,
+      Long projectId,
+      String name,
+      String description,
+      boolean active,
+      List<Long> trackerIds,
+      List<Long> statusIds,
+      List<Long> priorityIds,
+      List<String> subjects,
+      List<String> descriptions,
+      List<BigDecimal> estimatedHoursList) {
+    List<IssueTemplateItemDto> items = new ArrayList<>();
+    int count = subjects != null ? subjects.size() : 0;
+    for (int i = 0; i < count; i++) {
+      String subject = subjects.get(i);
+      Long trackerId = trackerIds != null && i < trackerIds.size() ? trackerIds.get(i) : null;
+      Long statusId = statusIds != null && i < statusIds.size() ? statusIds.get(i) : null;
+      Long priorityId = priorityIds != null && i < priorityIds.size() ? priorityIds.get(i) : null;
+      String itemDesc =
+          descriptions != null && i < descriptions.size() ? descriptions.get(i) : null;
+      BigDecimal est =
+          estimatedHoursList != null && i < estimatedHoursList.size()
+              ? estimatedHoursList.get(i)
+              : null;
+      items.add(
+          new IssueTemplateItemDto(
+              null,
+              i + 1,
+              trackerId,
+              null,
+              statusId,
+              null,
+              priorityId,
+              null,
+              subject,
+              itemDesc,
+              est));
+    }
+    return new IssueTemplateDto(
+        id, projectId, null, name, description, active, null, null, items, null, null);
   }
 
   private IssueTemplateRequest buildTemplateRequest(

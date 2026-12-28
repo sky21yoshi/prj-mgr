@@ -110,9 +110,13 @@ public class ProjectController {
       redirectAttributes.addFlashAttribute("successMessage", "プロジェクトを作成しました。");
       return "redirect:/projects/" + created.id();
     } catch (BackendApiException ex) {
-      // バリデーションエラー等を画面上に即時表示するためリダイレクトせずフォームを再描画する
+      // バリデーションエラー等を画面上に即時表示し、送信済み入力値を保持したままフォームを再描画する
       model.addAttribute("currentUser", sessionAuthHelper.getCurrentUser(session));
       model.addAttribute("projects", apiClient.listProjects(token));
+      model.addAttribute(
+          "project",
+          new ProjectDto(
+              null, parentId, identifier, name, description, status, publicProject, null, null));
       model.addAttribute("isEdit", false);
       model.addAttribute("errorMessage", ex.getMessage());
       return "projects/form";
@@ -182,6 +186,7 @@ public class ProjectController {
       @RequestParam(defaultValue = "ACTIVE") String status,
       @RequestParam(defaultValue = "false") boolean publicProject,
       HttpSession session,
+      Model model,
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     try {
@@ -192,8 +197,16 @@ public class ProjectController {
       redirectAttributes.addFlashAttribute("successMessage", "プロジェクトを更新しました。");
       return "redirect:/projects/" + id;
     } catch (BackendApiException ex) {
-      redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-      return "redirect:/projects/" + id + "/edit";
+      // BUG-M4: エラー時にリダイレクトすると入力内容が失われるため、送信値を保持してフォームを再描画する
+      model.addAttribute("currentUser", sessionAuthHelper.getCurrentUser(session));
+      model.addAttribute("projects", apiClient.listProjects(token));
+      model.addAttribute(
+          "project",
+          new ProjectDto(
+              id, parentId, identifier, name, description, status, publicProject, null, null));
+      model.addAttribute("isEdit", true);
+      model.addAttribute("errorMessage", ex.getMessage());
+      return "projects/form";
     }
   }
 
@@ -240,6 +253,41 @@ public class ProjectController {
     try {
       apiClient.createVersion(token, id, new VersionRequest(name, description, dueDate, status));
       redirectAttributes.addFlashAttribute("successMessage", "バージョンを追加しました。");
+    } catch (BackendApiException ex) {
+      redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+    }
+    return "redirect:/projects/" + id;
+  }
+
+  /**
+   * 指定プロジェクトの既存バージョン（マイルストーン）を更新します（名称・期日・説明・状態変更）。
+   *
+   * @param id プロジェクト ID
+   * @param versionId バージョン ID
+   * @param name バージョン名
+   * @param description バージョン説明（任意）
+   * @param dueDate 期日（任意）
+   * @param status バージョンステータス（OPEN / LOCKED / CLOSED）
+   * @param session HTTP セッション
+   * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
+   * @return プロジェクト詳細画面へのリダイレクト先
+   */
+  @PostMapping("/{id}/versions/{versionId}/edit")
+  public String updateVersion(
+      @PathVariable Long id,
+      @PathVariable Long versionId,
+      @RequestParam String name,
+      @RequestParam(required = false) String description,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate dueDate,
+      @RequestParam(defaultValue = "OPEN") String status,
+      HttpSession session,
+      RedirectAttributes redirectAttributes) {
+    String token = sessionAuthHelper.requireToken(session);
+    try {
+      apiClient.updateVersion(
+          token, id, versionId, new VersionRequest(name, description, dueDate, status));
+      redirectAttributes.addFlashAttribute("successMessage", "バージョンを更新しました。");
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }

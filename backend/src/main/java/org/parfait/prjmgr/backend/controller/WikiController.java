@@ -209,9 +209,11 @@ public class WikiController {
       @PathVariable Long projectId,
       @PathVariable Long pageId,
       @PathVariable int version,
+      @RequestParam(required = false) Integer expectedVersion,
       @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.ok(
-        wikiService.restoreRevision(projectId, pageId, version, principal.getId()));
+        wikiService.restoreRevision(
+            projectId, pageId, version, expectedVersion, principal.getId()));
   }
 
   /**

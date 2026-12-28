@@ -31,9 +31,50 @@ public record IssueRequest(
         BigDecimal estimatedHours,
     @Min(value = 0, message = "進捗率は0以上で指定してください") @Max(value = 100, message = "進捗率は100以下で指定してください")
         Short doneRatio,
-    String notes) {
+    String notes,
+    Integer lockVersion) {
 
-  /** 既存呼び出し元・テスト互換のための 15 引数コンストラクタ（実績開始日・完了日なし）。 */
+  /** 既存呼び出し元・テスト互換のための 17 引数コンストラクタ（lockVersion 未指定）。 */
+  public IssueRequest(
+      Long projectId,
+      Long trackerId,
+      Long statusId,
+      Long priorityId,
+      Long parentId,
+      Long versionId,
+      String subject,
+      String description,
+      Long assigneeId,
+      Long assigneeGroupId,
+      LocalDate startDate,
+      LocalDate dueDate,
+      LocalDate actualStartDate,
+      LocalDate actualEndDate,
+      BigDecimal estimatedHours,
+      Short doneRatio,
+      String notes) {
+    this(
+        projectId,
+        trackerId,
+        statusId,
+        priorityId,
+        parentId,
+        versionId,
+        subject,
+        description,
+        assigneeId,
+        assigneeGroupId,
+        startDate,
+        dueDate,
+        actualStartDate,
+        actualEndDate,
+        estimatedHours,
+        doneRatio,
+        notes,
+        null);
+  }
+
+  /** 既存呼び出し元・テスト互換のための 15 引数コンストラクタ（実績開始日・完了日・lockVersion なし）。 */
   public IssueRequest(
       Long projectId,
       Long trackerId,
@@ -69,6 +110,7 @@ public record IssueRequest(
         null,
         estimatedHours,
         doneRatio,
-        notes);
+        notes,
+        null);
   }
 }

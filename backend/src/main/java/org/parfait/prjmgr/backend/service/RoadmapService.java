@@ -149,14 +149,8 @@ public class RoadmapService {
     }
     List<Issue> allIssues = issueRepository.findAll(issueSpec);
 
-    // 3. 対象チケット群の実績工数を 1 クエリで一括集計（N+1 回避）および子持ち親 ID を取得（予定工数二重計上防止）
+    // 3. 対象チケット群の実績工数を 1 クエリで一括集計（N+1 回避）
     Map<Long, BigDecimal> spentByIssueId = fetchSpentHoursByIssueId(allIssues);
-    Set<Long> parentIdsWithChildren =
-        allIssues.isEmpty()
-            ? Set.of()
-            : new HashSet<>(
-                issueRepository.findParentIdsWithChildren(
-                    allIssues.stream().map(Issue::getId).toList()));
 
     // 4. バージョン ID ごとにグルーピングし、未設定の未完了チケットも抽出
     Map<Long, List<Issue>> issuesByVersionId = new HashMap<>();
@@ -177,8 +171,7 @@ public class RoadmapService {
       List<Issue> versionIssues =
           new ArrayList<>(issuesByVersionId.getOrDefault(version.getId(), List.of()));
       versionIssues.sort(VERSION_ISSUE_COMPARATOR);
-      versionItems.add(
-          buildVersionItem(version, versionIssues, spentByIssueId, parentIdsWithChildren, today));
+      versionItems.add(buildVersionItem(version, versionIssues, spentByIssueId, today));
     }
 
     // 6. バージョン未設定の未完了チケット（総件数＋上位 10 件）
@@ -228,8 +221,15 @@ public class RoadmapService {
       Version version,
       List<Issue> versionIssues,
       Map<Long, BigDecimal> spentByIssueId,
-      Set<Long> parentIdsWithChildren,
       LocalDate today) {
+    // BUG-M6: 同一バージョンかつ非却下の集計対象内に子が存在する親のみ二重計上除外とする
+    Set<Long> parentIdsInVersion = new HashSet<>();
+    for (Issue issue : versionIssues) {
+      if (issue.getParent() != null
+          && !IssueStatusNames.REJECTED.equals(issue.getStatus().getName())) {
+        parentIdsInVersion.add(issue.getParent().getId());
+      }
+    }
     int closedCount = 0;
     int openCount = 0;
     int rejectedCount = 0;
@@ -255,7 +255,7 @@ public class RoadmapService {
         openCount++;
         progressSum += Math.max(0, Math.min(100, item.doneRatio()));
       }
-      if (issue.getEstimatedHours() != null && !parentIdsWithChildren.contains(issue.getId())) {
+      if (issue.getEstimatedHours() != null && !parentIdsInVersion.contains(issue.getId())) {
         estimatedTotal = estimatedTotal.add(issue.getEstimatedHours());
       }
       spentTotal = spentTotal.add(spent);

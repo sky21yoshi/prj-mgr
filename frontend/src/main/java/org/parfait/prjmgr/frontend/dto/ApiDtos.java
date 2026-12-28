@@ -169,10 +169,79 @@ public final class ApiDtos {
       OffsetDateTime createdAt,
       OffsetDateTime updatedAt,
       int depth,
-      boolean hasChildren) {
+      boolean hasChildren,
+      int lockVersion) {
 
     /** チケット一覧での視覚インデント最大段数。 */
     public static final int MAX_VISUAL_DEPTH = 5;
+
+    /** 既存呼び出し元・テスト互換のための 31 引数コンストラクタ（楽観ロックバージョン 0）。 */
+    public IssueDto(
+        Long id,
+        Long projectId,
+        String projectName,
+        Long trackerId,
+        String trackerName,
+        Long statusId,
+        String statusName,
+        boolean closed,
+        Long priorityId,
+        String priorityName,
+        Long parentId,
+        Long versionId,
+        String versionName,
+        String subject,
+        String description,
+        Long authorId,
+        String authorName,
+        Long assigneeId,
+        String assigneeName,
+        Long assigneeGroupId,
+        String assigneeGroupName,
+        LocalDate startDate,
+        LocalDate dueDate,
+        LocalDate actualStartDate,
+        LocalDate actualEndDate,
+        BigDecimal estimatedHours,
+        short doneRatio,
+        OffsetDateTime createdAt,
+        OffsetDateTime updatedAt,
+        int depth,
+        boolean hasChildren) {
+      this(
+          id,
+          projectId,
+          projectName,
+          trackerId,
+          trackerName,
+          statusId,
+          statusName,
+          closed,
+          priorityId,
+          priorityName,
+          parentId,
+          versionId,
+          versionName,
+          subject,
+          description,
+          authorId,
+          authorName,
+          assigneeId,
+          assigneeName,
+          assigneeGroupId,
+          assigneeGroupName,
+          startDate,
+          dueDate,
+          actualStartDate,
+          actualEndDate,
+          estimatedHours,
+          doneRatio,
+          createdAt,
+          updatedAt,
+          depth,
+          hasChildren,
+          0);
+    }
 
     /** 既存呼び出し元・テスト互換のための 27 引数コンストラクタ（階層深さ 0、子チケットなし）。 */
     public IssueDto(
@@ -394,7 +463,49 @@ public final class ApiDtos {
       LocalDate actualEndDate,
       BigDecimal estimatedHours,
       Short doneRatio,
-      String notes) {}
+      String notes,
+      Integer lockVersion) {
+
+    /** 既存呼び出し元・テスト互換のための 17 引数コンストラクタ（lockVersion なし）。 */
+    public IssueRequest(
+        Long projectId,
+        Long trackerId,
+        Long statusId,
+        Long priorityId,
+        Long parentId,
+        Long versionId,
+        String subject,
+        String description,
+        Long assigneeId,
+        Long assigneeGroupId,
+        LocalDate startDate,
+        LocalDate dueDate,
+        LocalDate actualStartDate,
+        LocalDate actualEndDate,
+        BigDecimal estimatedHours,
+        Short doneRatio,
+        String notes) {
+      this(
+          projectId,
+          trackerId,
+          statusId,
+          priorityId,
+          parentId,
+          versionId,
+          subject,
+          description,
+          assigneeId,
+          assigneeGroupId,
+          startDate,
+          dueDate,
+          actualStartDate,
+          actualEndDate,
+          estimatedHours,
+          doneRatio,
+          notes,
+          null);
+    }
+  }
 
   /**
    * ページネーション付き検索結果 DTO。

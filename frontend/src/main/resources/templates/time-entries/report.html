@@ -20,10 +20,10 @@
       </div>
 
       <div style="display:flex; gap:0.5rem; margin-top:0.75rem; border-bottom:1px solid var(--border); padding-bottom:0.5rem;">
-        <a th:href="@{/time-entries/report(tab='summary', projectId=${selectedProjectId}, userId=${selectedUserId}, activityName=${selectedActivityName}, from=${fromDate}, to=${toDate}, groupBy=${selectedGroupBy}, granularity=${selectedGranularity})}"
+        <a th:href="@{/time-entries/report(tab='summary')}"
            class="btn btn-sm"
            th:classappend="${activeTab == 'summary'} ? ' btn-primary' : ''">多軸集計・期間推移</a>
-        <a th:href="@{/time-entries/report(tab='budget', projectId=${selectedProjectId}, versionId=${selectedVersionId}, overrunOnly=${overrunOnly}, includeClosed=${includeClosed})}"
+        <a th:href="@{/time-entries/report(tab='budget')}"
            class="btn btn-sm"
            th:classappend="${activeTab == 'budget'} ? ' btn-primary' : ''">予実比較（予定 vs 累計実績）</a>
       </div>

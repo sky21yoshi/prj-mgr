@@ -1,6 +1,7 @@
 package org.parfait.prjmgr.backend.dto;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -25,4 +26,6 @@ public record IssueTemplateItemRequest(
     @NotBlank(message = "明細の題名は必須です") @Size(max = 255, message = "明細の題名は255文字以内で入力してください")
         String subject,
     String description,
-    @DecimalMin(value = "0.0", message = "予定工数は0以上で入力してください") BigDecimal estimatedHours) {}
+    @DecimalMin(value = "0.0", message = "予定工数は0以上で入力してください")
+        @Digits(integer = 6, fraction = 2, message = "予定工数は整数部6桁・小数部2桁以内で入力してください")
+        BigDecimal estimatedHours) {}

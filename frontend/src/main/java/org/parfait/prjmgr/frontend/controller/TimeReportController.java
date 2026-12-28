@@ -37,19 +37,10 @@ public class TimeReportController {
 
   private static final ZoneId JST_ZONE = ZoneId.of("Asia/Tokyo");
   private static final MediaType CSV_UTF8 = new MediaType("text", "csv", StandardCharsets.UTF_8);
-  private static final List<String> FILTER_PARAMS =
-      List.of(
-          "tab",
-          "projectId",
-          "userId",
-          "activityName",
-          "from",
-          "to",
-          "groupBy",
-          "granularity",
-          "versionId",
-          "overrunOnly",
-          "includeClosed");
+  private static final List<String> SUMMARY_FILTER_PARAMS =
+      List.of("projectId", "userId", "activityName", "from", "to", "groupBy", "granularity");
+  private static final List<String> BUDGET_FILTER_PARAMS =
+      List.of("projectId", "versionId", "overrunOnly", "includeClosed");
   private static final List<String> ACTIVITIES = List.of("開発", "設計", "調査", "レビュー", "テスト");
 
   private final BackendApiClient apiClient;
@@ -85,31 +76,51 @@ public class TimeReportController {
     String token = sessionAuthHelper.requireToken(session);
     if (SearchFilterSessionStore.isResetRequest(request)) {
       SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_TIME_REPORT);
+      SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_TIME_REPORT_SUMMARY);
+      SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_TIME_REPORT_BUDGET);
       return "redirect:/time-entries/report";
     }
 
-    boolean hasExplicitParams = SearchFilterSessionStore.hasAnyParam(request, FILTER_PARAMS);
-    boolean restored = false;
-    if (!hasExplicitParams) {
-      Map<String, List<String>> saved =
+    // タブ未指定時は直前のアクティブタブをセッションから復元する
+    boolean hasExplicitTab = tab != null && !tab.isBlank();
+    if (!hasExplicitTab) {
+      Map<String, List<String>> savedTab =
           SearchFilterSessionStore.load(session, SearchFilterSessionStore.SCREEN_TIME_REPORT);
-      if (!saved.isEmpty()) {
-        restored = true;
-        tab = SearchFilterSessionStore.getString(saved, "tab");
-        projectId = SearchFilterSessionStore.getLong(saved, "projectId");
-        userId = SearchFilterSessionStore.getLong(saved, "userId");
-        activityName = SearchFilterSessionStore.getString(saved, "activityName");
-        from = SearchFilterSessionStore.getLocalDate(saved, "from");
-        to = SearchFilterSessionStore.getLocalDate(saved, "to");
-        groupBy = SearchFilterSessionStore.getString(saved, "groupBy");
-        granularity = SearchFilterSessionStore.getString(saved, "granularity");
-        versionId = SearchFilterSessionStore.getLong(saved, "versionId");
-        overrunOnly = SearchFilterSessionStore.getBoolean(saved, "overrunOnly");
-        includeClosed = SearchFilterSessionStore.getBoolean(saved, "includeClosed");
+      if (!savedTab.isEmpty()) {
+        tab = SearchFilterSessionStore.getString(savedTab, "tab");
       }
     }
 
     String activeTab = "budget".equalsIgnoreCase(tab) ? "budget" : "summary";
+    boolean isBudgetTab = "budget".equals(activeTab);
+    String tabScreenKey =
+        isBudgetTab
+            ? SearchFilterSessionStore.SCREEN_TIME_REPORT_BUDGET
+            : SearchFilterSessionStore.SCREEN_TIME_REPORT_SUMMARY;
+    boolean hasExplicitTabFilters =
+        SearchFilterSessionStore.hasAnyParam(
+            request, isBudgetTab ? BUDGET_FILTER_PARAMS : SUMMARY_FILTER_PARAMS);
+    boolean restored = false;
+    if (!hasExplicitTabFilters) {
+      Map<String, List<String>> saved = SearchFilterSessionStore.load(session, tabScreenKey);
+      if (!saved.isEmpty()) {
+        restored = true;
+        projectId = SearchFilterSessionStore.getLong(saved, "projectId");
+        if (isBudgetTab) {
+          versionId = SearchFilterSessionStore.getLong(saved, "versionId");
+          overrunOnly = SearchFilterSessionStore.getBoolean(saved, "overrunOnly");
+          includeClosed = SearchFilterSessionStore.getBoolean(saved, "includeClosed");
+        } else {
+          userId = SearchFilterSessionStore.getLong(saved, "userId");
+          activityName = SearchFilterSessionStore.getString(saved, "activityName");
+          from = SearchFilterSessionStore.getLocalDate(saved, "from");
+          to = SearchFilterSessionStore.getLocalDate(saved, "to");
+          groupBy = SearchFilterSessionStore.getString(saved, "groupBy");
+          granularity = SearchFilterSessionStore.getString(saved, "granularity");
+        }
+      }
+    }
+
     String effectiveGroupBy = groupBy != null && !groupBy.isBlank() ? groupBy : "PROJECT";
     String effectiveGranularity =
         granularity != null && !granularity.isBlank() ? granularity : "MONTHLY";
@@ -118,7 +129,7 @@ public class TimeReportController {
 
     List<ProjectDto> projects = apiClient.listProjects(token);
     // PERF-M1: budget タブでは作業者フィルタを使わないため listUsers の不要呼び出しを省略する
-    List<UserDto> users = "budget".equals(activeTab) ? List.of() : apiClient.listUsers(token);
+    List<UserDto> users = isBudgetTab ? List.of() : apiClient.listUsers(token);
     List<VersionDto> versions =
         projectId != null ? apiClient.listVersions(token, projectId) : List.of();
 
@@ -126,7 +137,7 @@ public class TimeReportController {
     TimeBudgetReportDto budget = null;
     try {
       // 非アクティブなタブの重い集計 API 呼び出しを回避し、表示中タブのみ取得する
-      if ("budget".equals(activeTab)) {
+      if (isBudgetTab) {
         budget =
             apiClient.getTimeBudgetReport(
                 token, projectId, versionId, effectiveOverrunOnly, effectiveIncludeClosed);
@@ -142,24 +153,32 @@ public class TimeReportController {
                 effectiveGroupBy,
                 effectiveGranularity);
       }
-      if (hasExplicitParams) {
+      if (hasExplicitTab || hasExplicitTabFilters) {
+        Map<String, List<String>> tabState = new LinkedHashMap<>();
+        SearchFilterSessionStore.putSingle(tabState, "tab", activeTab);
+        SearchFilterSessionStore.save(
+            session, SearchFilterSessionStore.SCREEN_TIME_REPORT, tabState);
+      }
+      if (hasExplicitTabFilters) {
         Map<String, List<String>> toSave = new LinkedHashMap<>();
-        SearchFilterSessionStore.putSingle(toSave, "tab", activeTab);
         SearchFilterSessionStore.putSingle(toSave, "projectId", projectId);
-        SearchFilterSessionStore.putSingle(toSave, "userId", userId);
-        SearchFilterSessionStore.putSingle(toSave, "activityName", activityName);
-        SearchFilterSessionStore.putSingle(toSave, "from", from);
-        SearchFilterSessionStore.putSingle(toSave, "to", to);
-        SearchFilterSessionStore.putSingle(toSave, "groupBy", effectiveGroupBy);
-        SearchFilterSessionStore.putSingle(toSave, "granularity", effectiveGranularity);
-        SearchFilterSessionStore.putSingle(toSave, "versionId", versionId);
-        SearchFilterSessionStore.putSingle(toSave, "overrunOnly", effectiveOverrunOnly);
-        SearchFilterSessionStore.putSingle(toSave, "includeClosed", effectiveIncludeClosed);
-        SearchFilterSessionStore.save(session, SearchFilterSessionStore.SCREEN_TIME_REPORT, toSave);
+        if (isBudgetTab) {
+          SearchFilterSessionStore.putSingle(toSave, "versionId", versionId);
+          SearchFilterSessionStore.putSingle(toSave, "overrunOnly", effectiveOverrunOnly);
+          SearchFilterSessionStore.putSingle(toSave, "includeClosed", effectiveIncludeClosed);
+        } else {
+          SearchFilterSessionStore.putSingle(toSave, "userId", userId);
+          SearchFilterSessionStore.putSingle(toSave, "activityName", activityName);
+          SearchFilterSessionStore.putSingle(toSave, "from", from);
+          SearchFilterSessionStore.putSingle(toSave, "to", to);
+          SearchFilterSessionStore.putSingle(toSave, "groupBy", effectiveGroupBy);
+          SearchFilterSessionStore.putSingle(toSave, "granularity", effectiveGranularity);
+        }
+        SearchFilterSessionStore.save(session, tabScreenKey, toSave);
       }
     } catch (BackendApiException ex) {
       if (restored) {
-        SearchFilterSessionStore.clear(session, SearchFilterSessionStore.SCREEN_TIME_REPORT);
+        SearchFilterSessionStore.clear(session, tabScreenKey);
       }
       model.addAttribute("errorMessage", ex.getMessage());
     }
@@ -179,8 +198,10 @@ public class TimeReportController {
     model.addAttribute("selectedProjectId", projectId);
     model.addAttribute("selectedUserId", userId);
     model.addAttribute("selectedActivityName", activityName != null ? activityName : "");
-    model.addAttribute("fromDate", summary != null ? summary.fromDate() : nowYm.atDay(1));
-    model.addAttribute("toDate", summary != null ? summary.toDate() : nowYm.atEndOfMonth());
+    model.addAttribute(
+        "fromDate", summary != null ? summary.fromDate() : (from != null ? from : nowYm.atDay(1)));
+    model.addAttribute(
+        "toDate", summary != null ? summary.toDate() : (to != null ? to : nowYm.atEndOfMonth()));
     model.addAttribute("selectedGroupBy", summary != null ? summary.groupBy() : effectiveGroupBy);
     model.addAttribute(
         "selectedGranularity", summary != null ? summary.granularity() : effectiveGranularity);

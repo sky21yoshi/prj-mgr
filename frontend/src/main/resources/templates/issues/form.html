@@ -31,6 +31,7 @@
       </div>
 
       <form id="issueForm" th:action="${isEdit} ? @{/issues/{id}(id=${issue.id})} : @{/issues}" method="post">
+        <input type="hidden" name="lockVersion" th:if="${isEdit && issue != null}" th:value="${issue.lockVersion}">
         <div class="grid-2">
           <div class="form-group">
             <label for="projectId">プロジェクト *</label>
@@ -166,7 +167,8 @@
 
         <div class="form-group" th:if="${isEdit}">
           <label for="notes">更新コメント（履歴に記録されます）</label>
-          <textarea id="notes" name="notes" class="form-control" placeholder="変更理由や作業内容メモ"></textarea>
+          <textarea id="notes" name="notes" class="form-control" placeholder="変更理由や作業内容メモ"
+                    th:text="${notes}"></textarea>
         </div>
 
         <button type="submit" class="btn btn-primary" th:text="${isEdit} ? '更新する' : '作成する'">保存</button>

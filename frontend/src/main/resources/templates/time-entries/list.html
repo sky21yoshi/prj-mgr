@@ -71,14 +71,67 @@
             <td th:text="${e.hours} + ' h'">1.0 h</td>
             <td th:text="${e.comments != null} ? ${e.comments} : '-'">-</td>
             <td>
-              <form th:action="@{/time-entries/{id}/delete(id=${e.id})}" method="post" style="margin:0;">
-                <button type="submit" class="btn btn-danger btn-sm"
-                        data-confirm="この工数記録を削除しますか？">削除</button>
-              </form>
+              <div style="display:flex; gap:0.35rem; align-items:flex-start; flex-wrap:wrap;">
+                <details>
+                  <summary class="btn btn-sm" style="cursor:pointer;">編集</summary>
+                  <form th:action="@{/time-entries/{id}/edit(id=${e.id})}" method="post"
+                        style="margin-top:0.5rem; padding:0.6rem; border:1px solid var(--border); border-radius:6px; background:#f8fafc; min-width:260px;">
+                    <div class="form-group" style="margin-bottom:0.4rem;">
+                      <label>プロジェクト *</label>
+                      <select name="projectId" class="form-control" required>
+                        <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
+                                th:selected="${e.projectId == p.id}"></option>
+                      </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0.4rem;">
+                      <label>チケットID</label>
+                      <input name="issueId" type="number" min="1" class="form-control" th:value="${e.issueId}">
+                    </div>
+                    <div class="form-group" style="margin-bottom:0.4rem;">
+                      <label>作業分類 *</label>
+                      <select name="activityName" class="form-control" required>
+                        <option value="開発" th:selected="${e.activityName == '開発'}">開発</option>
+                        <option value="設計" th:selected="${e.activityName == '設計'}">設計</option>
+                        <option value="調査" th:selected="${e.activityName == '調査'}">調査</option>
+                        <option value="レビュー" th:selected="${e.activityName == 'レビュー'}">レビュー</option>
+                        <option value="テスト" th:selected="${e.activityName == 'テスト'}">テスト</option>
+                      </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0.4rem;">
+                      <label>作業日 *</label>
+                      <input name="spentOn" type="date" class="form-control" th:value="${e.spentOn}" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0.4rem;">
+                      <label>作業時間（時間） *</label>
+                      <input name="hours" type="number" step="0.25" min="0.01" class="form-control" th:value="${e.hours}" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0.5rem;">
+                      <label>メモ</label>
+                      <input name="comments" type="text" class="form-control" maxlength="512" th:value="${e.comments}">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">更新</button>
+                  </form>
+                </details>
+                <form th:action="@{/time-entries/{id}/delete(id=${e.id})}" method="post" style="margin:0;">
+                  <button type="submit" class="btn btn-danger btn-sm"
+                          data-confirm="この工数記録を削除しますか？">削除</button>
+                </form>
+              </div>
             </td>
           </tr>
         </tbody>
       </table>
+
+      <div class="pagination" th:if="${entryPage.totalPages > 1}"
+           style="display:flex; gap:0.5rem; align-items:center; justify-content:center; margin-top:1rem;">
+        <a th:if="${entryPage.number > 0}"
+           th:href="@{/time-entries(projectId=${projectId}, from=${from}, to=${to}, page=${entryPage.number - 1})}"
+           class="btn btn-sm">前へ</a>
+        <span class="muted" th:text="${(entryPage.number + 1) + ' / ' + entryPage.totalPages}">1 / 1</span>
+        <a th:if="${entryPage.number + 1 < entryPage.totalPages}"
+           th:href="@{/time-entries(projectId=${projectId}, from=${from}, to=${to}, page=${entryPage.number + 1})}"
+           class="btn btn-sm">次へ</a>
+      </div>
     </section>
 
     <section class="card">
@@ -88,34 +141,39 @@
           <div class="form-group">
             <label for="t-project">プロジェクト *</label>
             <select id="t-project" name="projectId" class="form-control" required>
-              <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"></option>
+              <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
+                      th:selected="${draftProjectId != null ? draftProjectId == p.id : (projectId != null && projectId == p.id)}"></option>
             </select>
           </div>
           <div class="form-group">
             <label for="t-issue">チケットID（任意）</label>
-            <input id="t-issue" name="issueId" type="number" min="1" class="form-control" placeholder="例: 1">
+            <input id="t-issue" name="issueId" type="number" min="1" class="form-control" placeholder="例: 1"
+                   th:value="${draftIssueId}">
           </div>
           <div class="form-group">
             <label for="t-activity">作業分類 *</label>
             <select id="t-activity" name="activityName" class="form-control" required>
-              <option value="開発">開発</option>
-              <option value="設計">設計</option>
-              <option value="調査">調査</option>
-              <option value="レビュー">レビュー</option>
-              <option value="テスト">テスト</option>
+              <option value="開発" th:selected="${draftActivityName == null || draftActivityName == '開発'}">開発</option>
+              <option value="設計" th:selected="${draftActivityName == '設計'}">設計</option>
+              <option value="調査" th:selected="${draftActivityName == '調査'}">調査</option>
+              <option value="レビュー" th:selected="${draftActivityName == 'レビュー'}">レビュー</option>
+              <option value="テスト" th:selected="${draftActivityName == 'テスト'}">テスト</option>
             </select>
           </div>
           <div class="form-group">
             <label for="t-date">作業日 *</label>
-            <input id="t-date" name="spentOn" type="date" class="form-control" th:value="${today}" required>
+            <input id="t-date" name="spentOn" type="date" class="form-control"
+                   th:value="${draftSpentOn != null ? draftSpentOn : today}" required>
           </div>
           <div class="form-group">
             <label for="t-hours">作業時間（時間） *</label>
-            <input id="t-hours" name="hours" type="number" step="0.25" min="0" class="form-control" required>
+            <input id="t-hours" name="hours" type="number" step="0.25" min="0.01" class="form-control"
+                   th:value="${draftHours}" required>
           </div>
           <div class="form-group">
             <label for="t-comments">メモ</label>
-            <input id="t-comments" name="comments" type="text" class="form-control" maxlength="512">
+            <input id="t-comments" name="comments" type="text" class="form-control" maxlength="512"
+                   th:value="${draftComments}">
           </div>
         </div>
         <button type="submit" class="btn btn-primary">記録する</button>

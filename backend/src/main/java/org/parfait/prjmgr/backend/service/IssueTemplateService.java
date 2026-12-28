@@ -294,6 +294,17 @@ public class IssueTemplateService {
       }
       BigDecimal resolvedEstimatedHours =
           override != null ? override.estimatedHours() : item.getEstimatedHours();
+      if (resolvedEstimatedHours != null) {
+        if (resolvedEstimatedHours.compareTo(BigDecimal.ZERO) < 0) {
+          throw new IllegalArgumentException("予定工数は0以上で指定してください");
+        }
+        BigDecimal normalized = resolvedEstimatedHours.stripTrailingZeros();
+        int integerDigits = Math.max(1, normalized.precision() - normalized.scale());
+        int fractionDigits = Math.max(0, normalized.scale());
+        if (integerDigits > 6 || fractionDigits > 2) {
+          throw new IllegalArgumentException("予定工数は整数部6桁・小数部2桁以内で指定してください");
+        }
+      }
       Long resolvedParentId =
           (createParentChildSet && firstCreatedIssueId != null)
               ? firstCreatedIssueId

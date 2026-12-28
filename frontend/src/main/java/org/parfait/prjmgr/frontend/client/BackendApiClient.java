@@ -720,6 +720,29 @@ public class BackendApiClient {
   }
 
   /**
+   * 指定プロジェクトの既存バージョンを更新します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param versionId バージョン ID
+   * @param request バージョン更新リクエスト
+   * @return 更新後のバージョン情報
+   */
+  public VersionDto updateVersion(
+      String token, Long projectId, Long versionId, VersionRequest request) {
+    return execute(
+        () ->
+            restClient
+                .put()
+                .uri("/api/projects/{projectId}/versions/{versionId}", projectId, versionId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(VersionDto.class));
+  }
+
+  /**
    * 指定条件でチケットをページング検索します。
    *
    * @param token JWT アクセストークン
@@ -1722,6 +1745,27 @@ public class BackendApiClient {
   }
 
   /**
+   * 指定 ID の作業時間記録を更新します。
+   *
+   * @param token JWT アクセストークン
+   * @param id 作業時間記録 ID
+   * @param request 作業時間記録更新リクエスト
+   * @return 更新後の作業時間記録
+   */
+  public TimeEntryDto updateTimeEntry(String token, Long id, TimeEntryRequest request) {
+    return execute(
+        () ->
+            restClient
+                .put()
+                .uri("/api/time-entries/{id}", id)
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(TimeEntryDto.class));
+  }
+
+  /**
    * 指定 ID の作業時間記録を削除します。
    *
    * @param token JWT アクセストークン
@@ -2406,15 +2450,35 @@ public class BackendApiClient {
    * @return 復元後の Wiki ページ詳細
    */
   public WikiPageDto restoreWikiRevision(String token, Long projectId, Long pageId, int version) {
+    return restoreWikiRevision(token, projectId, pageId, version, null);
+  }
+
+  /**
+   * Wiki ページを指定過去版の内容へ楽観ロック付きで復元します。
+   *
+   * @param token JWT アクセストークン
+   * @param projectId プロジェクト ID
+   * @param pageId Wiki ページ ID
+   * @param version 復元元の版番号
+   * @param expectedVersion 楽観ロック用の期待現在版番号（任意）
+   * @return 復元後の Wiki ページ詳細
+   */
+  public WikiPageDto restoreWikiRevision(
+      String token, Long projectId, Long pageId, int version, Integer expectedVersion) {
     return execute(
         () ->
             restClient
                 .post()
                 .uri(
-                    "/api/projects/{projectId}/wiki/{pageId}/revisions/{version}/restore",
-                    projectId,
-                    pageId,
-                    version)
+                    uriBuilder -> {
+                      var builder =
+                          uriBuilder.path(
+                              "/api/projects/{projectId}/wiki/{pageId}/revisions/{version}/restore");
+                      if (expectedVersion != null) {
+                        builder.queryParam("expectedVersion", expectedVersion);
+                      }
+                      return builder.build(projectId, pageId, version);
+                    })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(WikiPageDto.class));

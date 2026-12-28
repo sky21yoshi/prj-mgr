@@ -56,7 +56,8 @@
         <div class="form-group" th:if="${isEdit}">
           <label for="w-comment">変更コメント（任意）</label>
           <input id="w-comment" name="changeComment" type="text" class="form-control"
-                 maxlength="255" placeholder="例: 議事録の決定事項を追記">
+                 maxlength="255" placeholder="例: 議事録の決定事項を追記"
+                 th:value="${changeComment}">
         </div>
 
         <div style="display:flex; gap:0.5rem;">

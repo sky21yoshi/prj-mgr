@@ -664,10 +664,12 @@ public class IssueController {
       @RequestParam(required = false) BigDecimal estimatedHours,
       @RequestParam(defaultValue = "0") Short doneRatio,
       HttpSession session,
+      Model model,
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
+    ParsedAssignee resolved = null;
     try {
-      ParsedAssignee resolved = resolveFormAssignee(assignee, assigneeId, assigneeGroupId);
+      resolved = resolveFormAssignee(assignee, assigneeId, assigneeGroupId);
       IssueDto created =
           apiClient.createIssue(
               token,
@@ -688,13 +690,40 @@ public class IssueController {
                   actualEndDate,
                   estimatedHours,
                   doneRatio,
+                  null,
                   null));
       redirectAttributes.addFlashAttribute("successMessage", "チケット #" + created.id() + " を作成しました。");
       log.info("チケット起票画面から作成しました: issueId={}, projectId={}", created.id(), projectId);
       return "redirect:/issues/" + created.id();
     } catch (IllegalArgumentException | BackendApiException ex) {
-      redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-      return "redirect:/issues/new?projectId=" + projectId;
+      // BUG-M4: エラー時に入力内容を保持したままフォームを再描画する
+      populateFormModel(token, session, model, projectId);
+      model.addAttribute("templates", apiClient.listIssueTemplates(token, projectId, true));
+      model.addAttribute(
+          "issue",
+          buildDraftIssueDto(
+              null,
+              projectId,
+              trackerId,
+              statusId,
+              priorityId,
+              parentId,
+              versionId,
+              subject,
+              description,
+              resolved != null ? resolved.userId() : assigneeId,
+              resolved != null ? resolved.groupId() : assigneeGroupId,
+              startDate,
+              dueDate,
+              actualStartDate,
+              actualEndDate,
+              estimatedHours,
+              doneRatio,
+              0));
+      model.addAttribute("isEdit", false);
+      model.addAttribute("selectedProjectId", projectId);
+      model.addAttribute("errorMessage", ex.getMessage());
+      return "issues/form";
     }
   }
 
@@ -839,11 +868,14 @@ public class IssueController {
       @RequestParam(required = false) BigDecimal estimatedHours,
       @RequestParam(defaultValue = "0") Short doneRatio,
       @RequestParam(required = false) String notes,
+      @RequestParam(required = false) Integer lockVersion,
       HttpSession session,
+      Model model,
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
+    ParsedAssignee resolved = null;
     try {
-      ParsedAssignee resolved = resolveFormAssignee(assignee, assigneeId, assigneeGroupId);
+      resolved = resolveFormAssignee(assignee, assigneeId, assigneeGroupId);
       apiClient.updateIssue(
           token,
           id,
@@ -864,12 +896,39 @@ public class IssueController {
               actualEndDate,
               estimatedHours,
               doneRatio,
-              notes));
+              notes,
+              lockVersion));
       redirectAttributes.addFlashAttribute("successMessage", "チケットを更新しました。");
       return "redirect:/issues/" + id;
     } catch (IllegalArgumentException | BackendApiException ex) {
-      redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-      return "redirect:/issues/" + id + "/edit";
+      // BUG-M4: エラー時に入力内容を保持したままフォームを再描画する
+      populateFormModel(token, session, model, projectId);
+      model.addAttribute(
+          "issue",
+          buildDraftIssueDto(
+              id,
+              projectId,
+              trackerId,
+              statusId,
+              priorityId,
+              parentId,
+              versionId,
+              subject,
+              description,
+              resolved != null ? resolved.userId() : assigneeId,
+              resolved != null ? resolved.groupId() : assigneeGroupId,
+              startDate,
+              dueDate,
+              actualStartDate,
+              actualEndDate,
+              estimatedHours,
+              doneRatio,
+              lockVersion != null ? lockVersion : 0));
+      model.addAttribute("notes", notes);
+      model.addAttribute("isEdit", true);
+      model.addAttribute("selectedProjectId", projectId);
+      model.addAttribute("errorMessage", ex.getMessage());
+      return "issues/form";
     }
   }
 
@@ -1532,6 +1591,61 @@ public class IssueController {
     if (!singleProject) {
       model.addAttribute("versions", List.of());
     }
+  }
+
+  /** エラー再描画用に入力済みフォーム値を保持した一時 IssueDto を組み立てます。 */
+  private IssueDto buildDraftIssueDto(
+      Long id,
+      Long projectId,
+      Long trackerId,
+      Long statusId,
+      Long priorityId,
+      Long parentId,
+      Long versionId,
+      String subject,
+      String description,
+      Long assigneeId,
+      Long assigneeGroupId,
+      LocalDate startDate,
+      LocalDate dueDate,
+      LocalDate actualStartDate,
+      LocalDate actualEndDate,
+      BigDecimal estimatedHours,
+      Short doneRatio,
+      int lockVersion) {
+    return new IssueDto(
+        id,
+        projectId,
+        null,
+        trackerId,
+        null,
+        statusId,
+        null,
+        false,
+        priorityId,
+        null,
+        parentId,
+        versionId,
+        null,
+        subject,
+        description,
+        null,
+        null,
+        assigneeId,
+        null,
+        assigneeGroupId,
+        null,
+        startDate,
+        dueDate,
+        actualStartDate,
+        actualEndDate,
+        estimatedHours,
+        doneRatio != null ? doneRatio : (short) 0,
+        null,
+        null,
+        0,
+        false,
+        lockVersion);
   }
 
   /**

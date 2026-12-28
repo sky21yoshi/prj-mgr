@@ -45,6 +45,7 @@
               <th>バージョン名</th>
               <th>期日</th>
               <th>状態</th>
+              <th>操作</th>
             </tr>
           </thead>
           <tbody>
@@ -52,6 +53,36 @@
               <td th:text="${v.name}">v1.0</td>
               <td th:text="${v.dueDate != null} ? ${v.dueDate} : '-'">-</td>
               <td><span class="badge" th:text="${v.status}">OPEN</span></td>
+              <td>
+                <details>
+                  <summary class="btn btn-sm" style="cursor:pointer;">編集</summary>
+                  <form th:action="@{/projects/{id}/versions/{vid}/edit(id=${project.id}, vid=${v.id})}"
+                        method="post"
+                        style="margin-top:0.5rem; padding:0.6rem; border:1px solid var(--border); border-radius:6px; background:#f8fafc; min-width:220px;">
+                    <div class="form-group" style="margin-bottom:0.4rem;">
+                      <label>バージョン名 *</label>
+                      <input name="name" type="text" class="form-control" th:value="${v.name}" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0.4rem;">
+                      <label>期日</label>
+                      <input name="dueDate" type="date" class="form-control" th:value="${v.dueDate}">
+                    </div>
+                    <div class="form-group" style="margin-bottom:0.4rem;">
+                      <label>説明</label>
+                      <input name="description" type="text" class="form-control" th:value="${v.description}">
+                    </div>
+                    <div class="form-group" style="margin-bottom:0.5rem;">
+                      <label>状態</label>
+                      <select name="status" class="form-control">
+                        <option value="OPEN" th:selected="${v.status == 'OPEN'}">OPEN（進行中）</option>
+                        <option value="LOCKED" th:selected="${v.status == 'LOCKED'}">LOCKED（ロック）</option>
+                        <option value="CLOSED" th:selected="${v.status == 'CLOSED'}">CLOSED（完了）</option>
+                      </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">保存</button>
+                  </form>
+                </details>
+              </td>
             </tr>
           </tbody>
         </table>

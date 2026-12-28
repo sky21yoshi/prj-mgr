@@ -11,7 +11,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -134,7 +134,7 @@ class IssueUnifiedAssigneeControllerTest {
     assertThat(captor.getValue().assigneeId()).isNull();
     assertThat(captor.getValue().assigneeGroupId()).isEqualTo(2L);
 
-    // 不正形式はエラーリダイレクト
+    // BUG-M4: 不正形式時は入力内容を保持したままフォームを再描画する
     mockMvc
         .perform(
             post("/issues")
@@ -146,8 +146,10 @@ class IssueUnifiedAssigneeControllerTest {
                 .param("priorityId", "1")
                 .param("subject", "不正形式")
                 .param("assignee", "invalid:99"))
-        .andExpect(status().is3xxRedirection())
-        .andExpect(flash().attributeExists("errorMessage"));
+        .andExpect(status().isOk())
+        .andExpect(view().name("issues/form"))
+        .andExpect(model().attributeExists("errorMessage"))
+        .andExpect(content().string(containsString("不正形式")));
   }
 
   @Test

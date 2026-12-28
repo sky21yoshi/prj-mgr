@@ -189,6 +189,15 @@ class TimeReportControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("超過チケット")));
 
+    // BUG-M5: summary タブへ切り替えても budget タブの条件で上書きされず、summary 側の保存条件（groupBy=ACTIVITY）が復元されること
+    clearInvocations(apiClient);
+    mockMvc
+        .perform(get("/time-entries/report").session(s).param("tab", "summary"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("12.50")));
+    verify(apiClient)
+        .getTimeReportSummary("jwt", null, null, null, null, null, "ACTIVITY", "MONTHLY");
+
     // リセット
     mockMvc
         .perform(get("/time-entries/report").session(s).param("reset", "1"))

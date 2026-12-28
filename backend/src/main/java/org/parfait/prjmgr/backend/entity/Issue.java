@@ -248,6 +248,14 @@ public class Issue {
     this.doneRatio = doneRatio;
   }
 
+  public int getLockVersion() {
+    return lockVersion;
+  }
+
+  public void setLockVersion(int lockVersion) {
+    this.lockVersion = lockVersion;
+  }
+
   public OffsetDateTime getCreatedAt() {
     return createdAt;
   }

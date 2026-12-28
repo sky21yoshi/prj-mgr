@@ -534,6 +534,10 @@ public class IssueService {
       authorizationService.requireProjectPermission(
           request.projectId(), editorUserId, "ISSUE_EDIT");
     }
+    // BUG-H1: クライアントから lockVersion が指定された場合は楽観ロック競合を検証する
+    if (request.lockVersion() != null && !request.lockVersion().equals(issue.getLockVersion())) {
+      throw new ConflictException("他のユーザーによって既に更新されています。最新の内容を確認してから再度実行してください。");
+    }
     User editor = getUserEntity(editorUserId);
     // 親子関係の循環を防ぐため、自分自身を親チケットには設定不可とする
     if (request.parentId() != null && request.parentId().equals(id)) {

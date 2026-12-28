@@ -112,11 +112,22 @@ public class WikiController {
       @RequestParam(required = false) Long parentId,
       @RequestParam(required = false) String changeComment,
       HttpSession session,
+      Model model,
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     if (title.isBlank()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "タイトルは必須です。");
-      return "redirect:/projects/" + projectId + "/wiki/new";
+      populateWikiFormOnError(
+          token,
+          projectId,
+          null,
+          title,
+          content,
+          parentId,
+          changeComment,
+          null,
+          "タイトルは必須です。",
+          model);
+      return "wiki/form";
     }
     try {
       WikiPageDto created =
@@ -125,8 +136,18 @@ public class WikiController {
       redirectAttributes.addFlashAttribute("successMessage", "Wiki ページを作成しました。");
       return "redirect:/projects/" + projectId + "/wiki/" + created.id();
     } catch (BackendApiException ex) {
-      redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-      return "redirect:/projects/" + projectId + "/wiki/new";
+      populateWikiFormOnError(
+          token,
+          projectId,
+          null,
+          title,
+          content,
+          parentId,
+          changeComment,
+          null,
+          ex.getMessage(),
+          model);
+      return "wiki/form";
     }
   }
 
@@ -186,11 +207,22 @@ public class WikiController {
       @RequestParam(required = false) String changeComment,
       @RequestParam(required = false) Integer expectedVersion,
       HttpSession session,
+      Model model,
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     if (title.isBlank()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "タイトルは必須です。");
-      return "redirect:/projects/" + projectId + "/wiki/" + pageId + "/edit";
+      populateWikiFormOnError(
+          token,
+          projectId,
+          pageId,
+          title,
+          content,
+          parentId,
+          changeComment,
+          expectedVersion,
+          "タイトルは必須です。",
+          model);
+      return "wiki/form";
     }
     try {
       WikiPageDto updated =
@@ -203,8 +235,18 @@ public class WikiController {
       redirectAttributes.addFlashAttribute("successMessage", message);
       return "redirect:/projects/" + projectId + "/wiki/" + pageId;
     } catch (BackendApiException ex) {
-      redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-      return "redirect:/projects/" + projectId + "/wiki/" + pageId + "/edit";
+      populateWikiFormOnError(
+          token,
+          projectId,
+          pageId,
+          title,
+          content,
+          parentId,
+          changeComment,
+          expectedVersion,
+          ex.getMessage(),
+          model);
+      return "wiki/form";
     }
   }
 
@@ -288,12 +330,18 @@ public class WikiController {
       @PathVariable Long projectId,
       @PathVariable Long pageId,
       @PathVariable int version,
+      @RequestParam(required = false) Integer expectedVersion,
       HttpSession session,
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     try {
-      apiClient.restoreWikiRevision(token, projectId, pageId, version);
-      redirectAttributes.addFlashAttribute("successMessage", "版 v" + version + " の内容へ復元しました。");
+      WikiPageDto restored =
+          apiClient.restoreWikiRevision(token, projectId, pageId, version, expectedVersion);
+      String message =
+          (restored != null && restored.unchanged())
+              ? "変更はありませんでした。"
+              : "版 v" + version + " の内容へ復元しました。";
+      redirectAttributes.addFlashAttribute("successMessage", message);
       return "redirect:/projects/" + projectId + "/wiki/" + pageId;
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
@@ -320,6 +368,33 @@ public class WikiController {
         .contentType(MARKDOWN_UTF8)
         .header(HttpHeaders.CONTENT_DISPOSITION, disposition)
         .body(upstream.getBody());
+  }
+
+  private void populateWikiFormOnError(
+      String token,
+      Long projectId,
+      Long pageId,
+      String title,
+      String content,
+      Long parentId,
+      String changeComment,
+      Integer expectedVersion,
+      String errorMessage,
+      Model model) {
+    ProjectDto project = apiClient.getProject(token, projectId);
+    List<WikiPageListItemDto> allPages = apiClient.listWikiPages(token, projectId, null);
+    List<WikiPageListItemDto> candidates =
+        pageId != null ? excludeSelfAndDescendants(allPages, pageId) : allPages;
+    model.addAttribute("project", project);
+    model.addAttribute("isEdit", pageId != null);
+    model.addAttribute("pageId", pageId);
+    model.addAttribute("title", title);
+    model.addAttribute("content", content);
+    model.addAttribute("parentId", parentId);
+    model.addAttribute("changeComment", changeComment);
+    model.addAttribute("expectedVersion", expectedVersion);
+    model.addAttribute("parentCandidates", candidates);
+    model.addAttribute("errorMessage", errorMessage);
   }
 
   private Map<String, Long> buildTitleToIdMap(List<WikiPageListItemDto> pages) {

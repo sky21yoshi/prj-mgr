@@ -596,6 +596,25 @@ public class IssueBulkCsvService {
         preloadedIssues.put(loaded.getId(), loaded);
       }
     }
+    // BUG-M3: 同一 UPSERT CSV 内で相互に親を書き換える循環（例: #1->#2, #2->#1）を検知するための予定親マップ
+    Map<Long, Long> plannedParentById = new HashMap<>();
+    if (upsertMode && presentColumns.contains("parentId")) {
+      for (IssueCsvImportRow row : request.rows()) {
+        if (!isBlank(row.id())) {
+          Long rowId = parsePositiveLong(row.id());
+          if (rowId != null) {
+            if (isBlank(row.parentId())) {
+              plannedParentById.put(rowId, null);
+            } else {
+              Long pId = parsePositiveLong(row.parentId());
+              if (pId != null) {
+                plannedParentById.put(rowId, pId);
+              }
+            }
+          }
+        }
+      }
+    }
 
     List<String> errors = new ArrayList<>();
     Set<Long> seenUpdateIds = new HashSet<>();
@@ -821,7 +840,9 @@ public class IssueBulkCsvService {
             parent = preloadedIssues.get(parentId);
             if (parent == null) {
               errors.add(prefix + " [親チケットID]: 指定された親チケットが見つかりません (ID=" + parentId + ")");
-            } else if (existingIssue != null && hasIssueCycle(existingIssue.getId(), parent)) {
+            } else if (existingIssue != null
+                && hasIssueCycle(
+                    existingIssue.getId(), parent, plannedParentById, preloadedIssues)) {
               errors.add(prefix + " [親チケットID]: 循環参照となる親チケットは設定できません");
             } else {
               Long existingParentId =
@@ -944,6 +965,14 @@ public class IssueBulkCsvService {
             estimatedHours = new BigDecimal(row.estimatedHours().trim());
             if (estimatedHours.compareTo(BigDecimal.ZERO) < 0) {
               errors.add(prefix + " [予定工数]: 0以上の数値で指定してください (" + row.estimatedHours() + ")");
+            } else {
+              BigDecimal normalized = estimatedHours.stripTrailingZeros();
+              int integerDigits = Math.max(1, normalized.precision() - normalized.scale());
+              int fractionDigits = Math.max(0, normalized.scale());
+              if (integerDigits > 6 || fractionDigits > 2) {
+                errors.add(
+                    prefix + " [予定工数]: 整数部6桁・小数部2桁以内で指定してください (" + row.estimatedHours() + ")");
+              }
             }
           } catch (NumberFormatException ex) {
             errors.add(prefix + " [予定工数]: 数値で指定してください (" + row.estimatedHours() + ")");
@@ -1277,18 +1306,32 @@ public class IssueBulkCsvService {
     return authorizationService.hasProjectPermission(projectId, userId, permission);
   }
 
-  private boolean hasIssueCycle(Long issueId, Issue candidateParent) {
+  private boolean hasIssueCycle(
+      Long issueId,
+      Issue candidateParent,
+      Map<Long, Long> plannedParentById,
+      Map<Long, Issue> preloadedIssues) {
     Set<Long> visited = new HashSet<>();
-    Issue cursor = candidateParent;
-    while (cursor != null) {
-      Long cursorId = cursor.getId();
+    Long cursorId = candidateParent != null ? candidateParent.getId() : null;
+    while (cursorId != null) {
       if (issueId.equals(cursorId)) {
         return true;
       }
       if (!visited.add(cursorId)) {
         break;
       }
-      cursor = cursor.getParent();
+      if (plannedParentById.containsKey(cursorId)) {
+        cursorId = plannedParentById.get(cursorId);
+        continue;
+      }
+      Issue cursorIssue = preloadedIssues.get(cursorId);
+      if (cursorIssue == null) {
+        cursorIssue = issueRepository.findById(cursorId).orElse(null);
+      }
+      cursorId =
+          cursorIssue != null && cursorIssue.getParent() != null
+              ? cursorIssue.getParent().getId()
+              : null;
     }
     return false;
   }

@@ -1,5 +1,7 @@
 package org.parfait.prjmgr.backend.dto;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 
@@ -21,7 +23,9 @@ public record BulkIssueItemOverride(
     Long assigneeId,
     Long assigneeGroupId,
     Boolean clearAssignee,
-    BigDecimal estimatedHours) {
+    @DecimalMin(value = "0.0", message = "予定工数は0以上で指定してください")
+        @Digits(integer = 6, fraction = 2, message = "予定工数は整数部6桁・小数部2桁以内で指定してください")
+        BigDecimal estimatedHours) {
 
   /** 既存呼び出し元との後方互換用コンストラクタ。 */
   public BulkIssueItemOverride(

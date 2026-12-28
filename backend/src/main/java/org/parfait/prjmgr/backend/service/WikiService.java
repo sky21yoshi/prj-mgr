@@ -326,15 +326,42 @@ public class WikiService {
    */
   @Transactional
   public WikiPageResponse restoreRevision(Long projectId, Long pageId, int version, Long userId) {
+    return restoreRevision(projectId, pageId, version, null, userId);
+  }
+
+  /**
+   * 指定過去版の内容で新しい版を作成して復元します（楽観ロック検証および同一内容復元時の無変更返却対応）。
+   *
+   * @param projectId プロジェクト ID
+   * @param pageId Wiki ページ ID
+   * @param version 復元元の版番号
+   * @param expectedVersion 呼び出し側が認識している現在版番号（任意）
+   * @param userId 実行ユーザー ID
+   * @return 復元後の Wiki ページ詳細レスポンス
+   */
+  @Transactional
+  public WikiPageResponse restoreRevision(
+      Long projectId, Long pageId, int version, Integer expectedVersion, Long userId) {
     getProjectEntity(projectId);
     authorizationService.requireProjectPermission(projectId, userId, "ISSUE_EDIT");
     WikiPage page = getPageEntity(projectId, pageId);
+    if (expectedVersion != null && !expectedVersion.equals(page.getVersion())) {
+      throw new ConflictException(
+          "他のユーザーによって既に更新されています（現在の版: v" + page.getVersion() + "）。最新の内容を確認してください。");
+    }
     WikiPageRevision target = getRevisionEntity(pageId, version);
 
     String restoredTitle = target.getTitle();
     if (!Objects.equals(page.getTitle(), restoredTitle)
         && wikiPageRepository.existsByProjectIdAndTitleAndIdNot(projectId, restoredTitle, pageId)) {
       throw new ConflictException("復元先のタイトルが別ページと重複しているため復元できません: " + restoredTitle);
+    }
+
+    // BUG-H1: 復元先の内容が現在版と完全一致する場合は UPDATE が発行されず @Version 非加算で
+    // 一意制約違反になるため、無変更（unchanged=true）として安全に返却する
+    if (Objects.equals(page.getTitle(), restoredTitle)
+        && Objects.equals(page.getContent(), target.getContent())) {
+      return toDetailResponse(page, userId, true);
     }
 
     User operator = getUserEntity(userId);

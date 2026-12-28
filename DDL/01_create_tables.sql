@@ -161,7 +161,7 @@ CREATE TABLE issues (
   due_date DATE,
   actual_start_date DATE,
   actual_end_date DATE,
-  estimated_hours NUMERIC(8, 2),
+  estimated_hours NUMERIC(8, 2) CHECK (estimated_hours >= 0),
   done_ratio SMALLINT NOT NULL DEFAULT 0 CHECK (done_ratio BETWEEN 0 AND 100),
   version INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
