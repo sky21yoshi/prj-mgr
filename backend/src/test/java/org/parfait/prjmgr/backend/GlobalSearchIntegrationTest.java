@@ -235,6 +235,7 @@ class GlobalSearchIntegrationTest {
   }
 
   private void seedSixTypes(Project project, User author, String kw1, String kw2) {
+    ensureMastersExist();
     Tracker tracker = trackerRepository.findAll().get(0);
     IssueStatus status = statusRepository.findAll().get(0);
     Priority priority = priorityRepository.findAll().get(0);
@@ -336,6 +337,24 @@ class GlobalSearchIntegrationTest {
     user.setAdmin(true);
     userRepository.save(user);
     return info;
+  }
+
+  private void ensureMastersExist() {
+    if (trackerRepository.count() == 0) {
+      Tracker t = new Tracker();
+      t.setName("Feature");
+      trackerRepository.save(t);
+    }
+    if (statusRepository.count() == 0) {
+      IssueStatus s = new IssueStatus();
+      s.setName("新規");
+      statusRepository.save(s);
+    }
+    if (priorityRepository.count() == 0) {
+      Priority p = new Priority();
+      p.setName("通常");
+      priorityRepository.save(p);
+    }
   }
 
   private record AuthInfo(Long userId, String token) {}

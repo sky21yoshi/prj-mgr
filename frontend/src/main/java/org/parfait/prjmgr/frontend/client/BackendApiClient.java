@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -90,6 +91,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.util.UriBuilder;
 
 /** バックエンド REST API を呼び出すクライアント。 */
 @Component
@@ -932,11 +934,11 @@ public class BackendApiClient {
                       if (Boolean.TRUE.equals(hierarchical)) {
                         builder.queryParam("hierarchical", true);
                       }
+                      Map<String, Object> uriVars = new LinkedHashMap<>();
                       if (keyword != null && !keyword.isBlank()) {
-                        builder.queryParam("keyword", "{keyword}");
-                        return builder.build(Map.of("keyword", keyword));
+                        addEncodedQueryParam(builder, uriVars, "keyword", keyword);
                       }
-                      return builder.build();
+                      return builder.build(uriVars);
                     })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
@@ -1053,11 +1055,11 @@ public class BackendApiClient {
                       Optional.ofNullable(versionId)
                           .ifPresent(v -> builder.queryParam("versionId", v));
                       Optional.ofNullable(limit).ifPresent(v -> builder.queryParam("limit", v));
+                      Map<String, Object> uriVars = new LinkedHashMap<>();
                       if (keyword != null && !keyword.isBlank()) {
-                        builder.queryParam("keyword", "{keyword}");
-                        return builder.build(Map.of("keyword", keyword));
+                        addEncodedQueryParam(builder, uriVars, "keyword", keyword);
                       }
-                      return builder.build();
+                      return builder.build(uriVars);
                     })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
@@ -1136,19 +1138,20 @@ public class BackendApiClient {
                 .uri(
                     uriBuilder -> {
                       var builder = uriBuilder.path("/api/activities");
+                      Map<String, Object> uriVars = new LinkedHashMap<>();
                       Optional.ofNullable(projectId)
                           .ifPresent(v -> builder.queryParam("projectId", v));
                       if (types != null) {
                         for (String t : types) {
                           if (t != null && !t.isBlank()) {
-                            builder.queryParam("types", t.trim());
+                            addEncodedQueryParam(builder, uriVars, "types", t.trim());
                           }
                         }
                       }
                       Optional.ofNullable(from).ifPresent(v -> builder.queryParam("from", v));
                       Optional.ofNullable(to).ifPresent(v -> builder.queryParam("to", v));
                       Optional.ofNullable(limit).ifPresent(v -> builder.queryParam("limit", v));
-                      return builder.build();
+                      return builder.build(uriVars);
                     })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
@@ -2034,8 +2037,9 @@ public class BackendApiClient {
                 .uri(
                     uriBuilder -> {
                       var builder = uriBuilder.path("/api/calendar");
+                      Map<String, Object> uriVars = new LinkedHashMap<>();
                       if (view != null && !view.isBlank()) {
-                        builder.queryParam("view", view.trim());
+                        addEncodedQueryParam(builder, uriVars, "view", view.trim());
                       }
                       if (year != null) {
                         builder.queryParam("year", year);
@@ -2074,12 +2078,12 @@ public class BackendApiClient {
                         builder.queryParam("versionId", versionId);
                       }
                       if (keyword != null && !keyword.isBlank()) {
-                        builder.queryParam("keyword", keyword.trim());
+                        addEncodedQueryParam(builder, uriVars, "keyword", keyword.trim());
                       }
                       if (limit != null) {
                         builder.queryParam("limit", limit);
                       }
-                      return builder.build();
+                      return builder.build(uriVars);
                     })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
@@ -2121,6 +2125,7 @@ public class BackendApiClient {
                 .uri(
                     uriBuilder -> {
                       var builder = uriBuilder.path("/api/kanban");
+                      Map<String, Object> uriVars = new LinkedHashMap<>();
                       if (projectId != null) {
                         builder.queryParam("projectId", projectId);
                       }
@@ -2143,7 +2148,7 @@ public class BackendApiClient {
                         builder.queryParam("versionId", versionId);
                       }
                       if (keyword != null && !keyword.isBlank()) {
-                        builder.queryParam("keyword", keyword.trim());
+                        addEncodedQueryParam(builder, uriVars, "keyword", keyword.trim());
                       }
                       if (includeClosed != null) {
                         builder.queryParam("includeClosed", includeClosed);
@@ -2151,7 +2156,7 @@ public class BackendApiClient {
                       if (limit != null) {
                         builder.queryParam("limit", limit);
                       }
-                      return builder.build();
+                      return builder.build(uriVars);
                     })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
@@ -2213,10 +2218,12 @@ public class BackendApiClient {
                 .uri(
                     uriBuilder -> {
                       var builder = uriBuilder.path("/api/projects/{projectId}/wiki");
+                      Map<String, Object> uriVars = new LinkedHashMap<>();
+                      uriVars.put("projectId", projectId);
                       if (q != null && !q.isBlank()) {
-                        builder.queryParam("q", q);
+                        addEncodedQueryParam(builder, uriVars, "q", q);
                       }
-                      return builder.build(projectId);
+                      return builder.build(uriVars);
                     })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
@@ -2487,6 +2494,7 @@ public class BackendApiClient {
                 .uri(
                     uriBuilder -> {
                       var builder = uriBuilder.path("/api/time-entries/report/summary");
+                      Map<String, Object> uriVars = new LinkedHashMap<>();
                       if (projectId != null) {
                         builder.queryParam("projectId", projectId);
                       }
@@ -2494,7 +2502,7 @@ public class BackendApiClient {
                         builder.queryParam("userId", userId);
                       }
                       if (activityName != null && !activityName.isBlank()) {
-                        builder.queryParam("activityName", activityName);
+                        addEncodedQueryParam(builder, uriVars, "activityName", activityName);
                       }
                       if (from != null) {
                         builder.queryParam("from", from);
@@ -2503,12 +2511,12 @@ public class BackendApiClient {
                         builder.queryParam("to", to);
                       }
                       if (groupBy != null && !groupBy.isBlank()) {
-                        builder.queryParam("groupBy", groupBy);
+                        addEncodedQueryParam(builder, uriVars, "groupBy", groupBy);
                       }
                       if (granularity != null && !granularity.isBlank()) {
-                        builder.queryParam("granularity", granularity);
+                        addEncodedQueryParam(builder, uriVars, "granularity", granularity);
                       }
-                      return builder.build();
+                      return builder.build(uriVars);
                     })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
@@ -2575,16 +2583,17 @@ public class BackendApiClient {
                               .path("/api/news")
                               .queryParam("page", page)
                               .queryParam("size", size);
+                      Map<String, Object> uriVars = new LinkedHashMap<>();
                       if (scope != null && !scope.isBlank()) {
-                        builder.queryParam("scope", scope);
+                        addEncodedQueryParam(builder, uriVars, "scope", scope);
                       }
                       if (projectId != null) {
                         builder.queryParam("projectId", projectId);
                       }
                       if (keyword != null && !keyword.isBlank()) {
-                        builder.queryParam("q", keyword);
+                        addEncodedQueryParam(builder, uriVars, "q", keyword);
                       }
-                      return builder.build();
+                      return builder.build(uriVars);
                     })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
@@ -2786,24 +2795,33 @@ public class BackendApiClient {
                               .queryParam("titleOnly", titleOnly)
                               .queryParam("page", page)
                               .queryParam("size", size);
+                      Map<String, Object> uriVars = new LinkedHashMap<>();
                       if (query != null && !query.isBlank()) {
-                        builder.queryParam("q", query);
+                        addEncodedQueryParam(builder, uriVars, "q", query);
                       }
                       if (types != null && !types.isEmpty()) {
                         for (String t : types) {
                           if (t != null && !t.isBlank()) {
-                            builder.queryParam("types", t);
+                            addEncodedQueryParam(builder, uriVars, "types", t);
                           }
                         }
                       }
                       if (projectId != null) {
                         builder.queryParam("projectId", projectId);
                       }
-                      return builder.build();
+                      return builder.build(uriVars);
                     })
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .body(GlobalSearchResponseDto.class));
+  }
+
+  /** 自由入力を含むクエリパラメータをテンプレート変数として安全にバインドします。 */
+  private static void addEncodedQueryParam(
+      UriBuilder builder, Map<String, Object> uriVars, String name, String value) {
+    String varKey = "qp" + uriVars.size();
+    builder.queryParam(name, "{" + varKey + "}");
+    uriVars.put(varKey, value);
   }
 
   private <T> T execute(RestClientExecutor.ApiCall<T> call) {

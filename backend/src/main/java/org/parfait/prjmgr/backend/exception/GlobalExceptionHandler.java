@@ -12,12 +12,18 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** アプリケーション全体の例外を統一的な JSON レスポンスへ変換するハンドラ。 */
 @RestControllerAdvice
@@ -156,6 +162,46 @@ public class GlobalExceptionHandler {
   public ResponseEntity<ErrorResponse> handleDataIntegrity(DataIntegrityViolationException ex) {
     log.warn("データ整合性制約違反が発生しました: {}", ex.getMostSpecificCause().getMessage());
     return build(HttpStatus.CONFLICT, "データの整合性制約に違反しました。入力内容を確認してください。", List.of());
+  }
+
+  /** 許可されていない HTTP メソッドを HTTP 405 レスポンスへ変換します。 */
+  @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+  public ResponseEntity<ErrorResponse> handleMethodNotSupported(
+      HttpRequestMethodNotSupportedException ex) {
+    return build(HttpStatus.METHOD_NOT_ALLOWED, "許可されていない HTTP メソッドです", List.of());
+  }
+
+  /** サポートされていない Content-Type を HTTP 415 レスポンスへ変換します。 */
+  @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+  public ResponseEntity<ErrorResponse> handleMediaTypeNotSupported(
+      HttpMediaTypeNotSupportedException ex) {
+    return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "サポートされていない Content-Type です", List.of());
+  }
+
+  /** サポートされていない Accept ヘッダーを HTTP 406 レスポンスへ変換します。 */
+  @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+  public ResponseEntity<ErrorResponse> handleMediaTypeNotAcceptable(
+      HttpMediaTypeNotAcceptableException ex) {
+    return build(HttpStatus.NOT_ACCEPTABLE, "サポートされていない Accept ヘッダーです", List.of());
+  }
+
+  /** 存在しないエンドポイント／静的リソース要求を HTTP 404 レスポンスへ変換します。 */
+  @ExceptionHandler(NoResourceFoundException.class)
+  public ResponseEntity<ErrorResponse> handleNoResourceFound(NoResourceFoundException ex) {
+    return build(HttpStatus.NOT_FOUND, "指定されたエンドポイントまたはリソースが見つかりません", List.of());
+  }
+
+  /** 必須マルチパートの欠落を HTTP 400 レスポンスへ変換します。 */
+  @ExceptionHandler(MissingServletRequestPartException.class)
+  public ResponseEntity<ErrorResponse> handleMissingPart(MissingServletRequestPartException ex) {
+    return build(
+        HttpStatus.BAD_REQUEST, "必須のリクエストパートが不足しています: " + ex.getRequestPartName(), List.of());
+  }
+
+  /** リクエストバインディングエラーを HTTP 400 レスポンスへ変換します。 */
+  @ExceptionHandler(ServletRequestBindingException.class)
+  public ResponseEntity<ErrorResponse> handleServletBinding(ServletRequestBindingException ex) {
+    return build(HttpStatus.BAD_REQUEST, "リクエストパラメータの形式が正しくありません", List.of());
   }
 
   /** 想定外の例外を統一形式の HTTP 500 レスポンスへ変換します。 */

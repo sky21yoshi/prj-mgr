@@ -9,6 +9,9 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueDto;
@@ -142,10 +145,94 @@ class BackendApiClientTest {
   }
 
   @Test
+  void remainingSevenMethodsEncodeTemplateBracesAndAmpersandSafely() throws Exception {
+    Map<String, String> capturedQueries = new ConcurrentHashMap<>();
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    Map<String, String> responses =
+        Map.of(
+            "/api/search",
+            "{\"query\":\"x\",\"titleOnly\":false,\"types\":[],\"totalCount\":0,"
+                + "\"facetCounts\":{},\"page\":0,\"size\":20,\"totalPages\":0,\"items\":[]}",
+            "/api/news",
+            "{\"content\":[],\"page\":0,\"size\":20,\"totalElements\":0,\"totalPages\":0}",
+            "/api/projects/10/wiki",
+            "[]",
+            "/api/calendar",
+            "{\"view\":\"month\",\"year\":2026,\"month\":12,\"startDate\":\"2026-12-01\","
+                + "\"endDate\":\"2026-12-31\",\"today\":\"2026-12-28\",\"totalCount\":0,"
+                + "\"truncated\":false,\"limit\":500,\"issues\":[],\"versions\":[],\"holidays\":[]}",
+            "/api/kanban",
+            "{\"totalCount\":0,\"truncated\":false,\"limit\":500,\"includeClosed\":false,"
+                + "\"columns\":[]}",
+            "/api/time-entries/report/summary",
+            "{\"fromDate\":\"2026-12-01\",\"toDate\":\"2026-12-31\",\"groupBy\":\"USER\","
+                + "\"granularity\":\"MONTH\",\"totalHours\":0,\"totalCount\":0,"
+                + "\"groups\":[],\"series\":[]}",
+            "/api/activities",
+            "{\"fromDate\":\"2026-12-01\",\"toDate\":\"2026-12-31\",\"totalCount\":0,"
+                + "\"truncated\":false,\"limit\":50,\"days\":[]}");
+    responses.forEach(
+        (path, json) ->
+            server.createContext(
+                path,
+                exchange -> {
+                  capturedQueries.put(path, exchange.getRequestURI().getRawQuery());
+                  byte[] body = json.getBytes(StandardCharsets.UTF_8);
+                  exchange.getResponseHeaders().set("Content-Type", "application/json");
+                  exchange.sendResponseHeaders(200, body.length);
+                  try (OutputStream os = exchange.getResponseBody()) {
+                    os.write(body);
+                  }
+                }));
+    server.start();
+    try {
+      String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+      BackendApiClient client = new BackendApiClient(new ObjectMapper(), baseUrl);
+      String malicious = "{test}&size=9999";
+
+      client.globalSearch("test-jwt", malicious, List.of(malicious), null, false, 0, 20);
+      client.listNews("test-jwt", malicious, null, malicious, 0, 20);
+      client.listWikiPages("test-jwt", 10L, malicious);
+      client.getCalendar(
+          "test-jwt",
+          malicious,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          malicious,
+          null);
+      client.getKanban("test-jwt", null, null, null, null, null, null, null, malicious, null, null);
+      client.getTimeReportSummary(
+          "test-jwt", null, null, malicious, null, null, malicious, malicious);
+      client.getActivities("test-jwt", null, List.of(malicious), null, null, null);
+
+      for (String path : responses.keySet()) {
+        assertThat(capturedQueries.get(path))
+            .as("rawQuery for %s", path)
+            .isNotNull()
+            .contains("%7Btest%7D%26size%3D9999")
+            .doesNotContain("&size=9999");
+      }
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
   void loggingInterceptorMasksSensitiveJsonFieldsAndOmitsBinary() {
     String json =
         "{\"currentPassword\":\"OldPass!123\",\"accessToken\":\"ghp_Secret999\","
-            + "\"webhookSecret\":\"whsec_111\",\"owner\":\"octocat\"}";
+            + "\"webhookSecret\":\"whsec_111\",\"webhookPath\":\"/webhooks/github/wh-secret-token-123\","
+            + "\"note\":\"path=/webhooks/github/raw-token-999\",\"owner\":\"octocat\"}";
     String masked =
         RestClientLoggingInterceptor.formatPayload(
             json.getBytes(StandardCharsets.UTF_8),
@@ -155,10 +242,14 @@ class BackendApiClientTest {
         .doesNotContain("OldPass!123")
         .doesNotContain("ghp_Secret999")
         .doesNotContain("whsec_111")
+        .doesNotContain("wh-secret-token-123")
+        .doesNotContain("raw-token-999")
         .contains("\"owner\":\"octocat\"")
         .contains("\"currentPassword\":\"***\"")
         .contains("\"accessToken\":\"***\"")
-        .contains("\"webhookSecret\":\"***\"");
+        .contains("\"webhookSecret\":\"***\"")
+        .contains("\"webhookPath\":\"***\"")
+        .contains("/webhooks/github/***");
 
     byte[] binary = new byte[] {1, 2, 3};
     assertThat(

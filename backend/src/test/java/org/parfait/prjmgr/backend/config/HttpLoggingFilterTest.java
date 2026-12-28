@@ -23,17 +23,24 @@ class HttpLoggingFilterTest {
 
     String repoJson =
         "{\"owner\":\"octocat\",\"accessToken\":\"ghp_Secret123\","
-            + "\"webhookSecret\":\"whsec_999\",\"hasAccessToken\":true}";
+            + "\"webhookSecret\":\"whsec_999\",\"webhookPath\":\"/webhooks/github/wh-secret-token-123\","
+            + "\"note\":\"path=/webhooks/github/raw-token-999\",\"hasAccessToken\":true}";
     String maskedRepo =
         HttpLoggingFilter.extractPayload(
             repoJson.getBytes(StandardCharsets.UTF_8),
             "/api/projects/1/repository",
             "application/json");
-    assertThat(maskedRepo).doesNotContain("ghp_Secret123").doesNotContain("whsec_999");
+    assertThat(maskedRepo)
+        .doesNotContain("ghp_Secret123")
+        .doesNotContain("whsec_999")
+        .doesNotContain("wh-secret-token-123")
+        .doesNotContain("raw-token-999");
     assertThat(maskedRepo).contains("\"owner\":\"octocat\"");
     assertThat(maskedRepo).contains("\"hasAccessToken\":true");
     assertThat(maskedRepo).contains("\"accessToken\":\"***\"");
     assertThat(maskedRepo).contains("\"webhookSecret\":\"***\"");
+    assertThat(maskedRepo).contains("\"webhookPath\":\"***\"");
+    assertThat(maskedRepo).contains("/webhooks/github/***");
   }
 
   @Test

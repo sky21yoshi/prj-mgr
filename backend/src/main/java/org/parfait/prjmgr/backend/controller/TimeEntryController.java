@@ -2,13 +2,13 @@ package org.parfait.prjmgr.backend.controller;
 
 import jakarta.validation.Valid;
 import java.time.LocalDate;
+import java.util.Set;
 import org.parfait.prjmgr.backend.dto.TimeEntryRequest;
 import org.parfait.prjmgr.backend.dto.TimeEntryResponse;
 import org.parfait.prjmgr.backend.dto.TimeSummaryResponse;
 import org.parfait.prjmgr.backend.security.UserPrincipal;
 import org.parfait.prjmgr.backend.service.TimeEntryService;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
@@ -28,6 +28,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/time-entries")
 public class TimeEntryController {
+
+  private static final Set<String> ALLOWED_SORT_PROPERTIES =
+      Set.of(
+          "id",
+          "spentOn",
+          "hours",
+          "activityName",
+          "createdAt",
+          "updatedAt",
+          "project.id",
+          "issue.id");
 
   private final TimeEntryService timeEntryService;
 
@@ -57,12 +68,7 @@ public class TimeEntryController {
       @PageableDefault(size = 20) Pageable pageable,
       @AuthenticationPrincipal UserPrincipal principal) {
     Pageable safePageable =
-        pageable == null || pageable.isUnpaged()
-            ? PageRequest.of(0, 20)
-            : PageRequest.of(
-                Math.max(0, pageable.getPageNumber()),
-                Math.min(Math.max(1, pageable.getPageSize()), 500),
-                pageable.getSort());
+        PageableUtils.clampAndValidateSort(pageable, 20, 500, ALLOWED_SORT_PROPERTIES);
     return ResponseEntity.ok(
         timeEntryService.searchTimeEntries(
             projectId, issueId, userId, from, to, principal.getId(), safePageable));

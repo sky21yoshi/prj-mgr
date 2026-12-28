@@ -41,6 +41,8 @@ CREATE TABLE user_group_members (
 
 COMMENT ON TABLE user_group_members IS 'グループ所属メンバー';
 
+CREATE INDEX idx_user_group_members_user_id ON user_group_members (user_id);
+
 CREATE TABLE roles (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name VARCHAR(64) NOT NULL UNIQUE,
@@ -82,6 +84,8 @@ CREATE TABLE project_members (
 );
 
 COMMENT ON TABLE project_members IS 'プロジェクトメンバー';
+
+CREATE INDEX idx_project_members_user_id ON project_members (user_id);
 
 CREATE TABLE project_member_roles (
   project_member_id BIGINT NOT NULL REFERENCES project_members (id) ON DELETE CASCADE,
@@ -174,6 +178,11 @@ CREATE INDEX idx_issues_status_id ON issues (status_id);
 CREATE INDEX idx_issues_assignee_id ON issues (assignee_id);
 CREATE INDEX idx_issues_assignee_group_id ON issues (assignee_group_id);
 CREATE INDEX idx_issues_parent_id ON issues (parent_id);
+CREATE INDEX idx_issues_project_created_at_desc ON issues (project_id, created_at DESC);
+CREATE INDEX idx_issues_updated_at_desc ON issues (updated_at DESC);
+CREATE INDEX idx_issues_version_id ON issues (version_id);
+CREATE INDEX idx_issues_start_date ON issues (start_date);
+CREATE INDEX idx_issues_due_date ON issues (due_date);
 
 CREATE TABLE issue_relations (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -195,6 +204,8 @@ CREATE TABLE issue_watchers (
 
 COMMENT ON TABLE issue_watchers IS 'チケットウォッチャー';
 
+CREATE INDEX idx_issue_watchers_user_id ON issue_watchers (user_id);
+
 CREATE TABLE issue_journals (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   issue_id BIGINT NOT NULL REFERENCES issues (id) ON DELETE CASCADE,
@@ -208,6 +219,7 @@ CREATE TABLE issue_journals (
 COMMENT ON TABLE issue_journals IS 'チケット変更履歴・コメント';
 
 CREATE INDEX idx_issue_journals_issue_id ON issue_journals (issue_id);
+CREATE INDEX idx_issue_journals_created_at_desc ON issue_journals (created_at DESC);
 
 -- -----------------------------------------------------------------------------
 -- 5. 工数管理
@@ -231,6 +243,8 @@ COMMENT ON TABLE time_entries IS '作業時間（工数）記録';
 CREATE INDEX idx_time_entries_project_id ON time_entries (project_id);
 CREATE INDEX idx_time_entries_issue_id ON time_entries (issue_id);
 CREATE INDEX idx_time_entries_user_id ON time_entries (user_id);
+CREATE INDEX idx_time_entries_project_spent_on ON time_entries (project_id, spent_on);
+CREATE INDEX idx_time_entries_created_at_desc ON time_entries (created_at DESC);
 
 -- チケットテンプレート
 CREATE TABLE issue_templates (

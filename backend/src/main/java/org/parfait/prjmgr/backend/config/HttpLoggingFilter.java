@@ -31,7 +31,9 @@ public class HttpLoggingFilter extends OncePerRequestFilter {
   private static final int MAX_PAYLOAD_LENGTH = 2000;
   private static final Pattern SENSITIVE_JSON_FIELD_PATTERN =
       Pattern.compile(
-          "(?i)(\"(?:[^\"]*(?:password|secret|token)[^\"]*)\"\\s*:\\s*\")(?:\\\\.|[^\"\\\\])*(\")");
+          "(?i)(\"(?:[^\"]*(?:password|secret|token|webhookPath)[^\"]*)\"\\s*:\\s*\")(?:\\\\.|[^\"\\\\])*(\")");
+  private static final Pattern WEBHOOK_PATH_PATTERN =
+      Pattern.compile("/webhooks/github/[A-Za-z0-9_-]+");
 
   /**
    * ログ出力対象外とするリクエストを判定します。
@@ -127,9 +129,10 @@ public class HttpLoggingFilter extends OncePerRequestFilter {
     return text;
   }
 
-  /** JSON ペイロード内の機密キー（password / secret / token を含むキー）の値をマスクします。 */
+  /** JSON ペイロード内の機密キー（password / secret / token / webhookPath）および Webhook パスをマスクします。 */
   static String maskSensitiveJsonFields(String text) {
-    return SENSITIVE_JSON_FIELD_PATTERN.matcher(text).replaceAll("$1***$2");
+    String masked = SENSITIVE_JSON_FIELD_PATTERN.matcher(text).replaceAll("$1***$2");
+    return WEBHOOK_PATH_PATTERN.matcher(masked).replaceAll("/webhooks/github/***");
   }
 
   private static boolean isBinaryPath(String uri) {

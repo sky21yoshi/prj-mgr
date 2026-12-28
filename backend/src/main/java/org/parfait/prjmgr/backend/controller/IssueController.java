@@ -2,6 +2,7 @@ package org.parfait.prjmgr.backend.controller;
 
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Set;
 import org.parfait.prjmgr.backend.dto.IssueBulkEditRequest;
 import org.parfait.prjmgr.backend.dto.IssueBulkEditResponse;
 import org.parfait.prjmgr.backend.dto.IssueCsvImportRequest;
@@ -19,7 +20,6 @@ import org.parfait.prjmgr.backend.security.UserPrincipal;
 import org.parfait.prjmgr.backend.service.IssueBulkCsvService;
 import org.parfait.prjmgr.backend.service.IssueService;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
@@ -39,6 +39,29 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/issues")
 public class IssueController {
+
+  private static final Set<String> ALLOWED_SORT_PROPERTIES =
+      Set.of(
+          "id",
+          "subject",
+          "createdAt",
+          "updatedAt",
+          "startDate",
+          "dueDate",
+          "actualStartDate",
+          "actualEndDate",
+          "estimatedHours",
+          "doneRatio",
+          "project.id",
+          "project.name",
+          "tracker.id",
+          "tracker.displayOrder",
+          "status.id",
+          "status.displayOrder",
+          "priority.id",
+          "priority.displayOrder",
+          "version.id",
+          "version.dueDate");
 
   private final IssueService issueService;
   private final IssueBulkCsvService issueBulkCsvService;
@@ -83,7 +106,8 @@ public class IssueController {
       @RequestParam(required = false) Boolean hierarchical,
       @PageableDefault(size = 20) Pageable pageable,
       @AuthenticationPrincipal UserPrincipal principal) {
-    Pageable safePageable = clampPageable(pageable, 500);
+    Pageable safePageable =
+        PageableUtils.clampAndValidateSort(pageable, 20, 500, ALLOWED_SORT_PROPERTIES);
     return ResponseEntity.ok(
         issueService.searchIssues(
             projectId,
@@ -113,15 +137,6 @@ public class IssueController {
   public ResponseEntity<List<IssueResponse>> batchGetIssues(
       @RequestBody List<Long> ids, @AuthenticationPrincipal UserPrincipal principal) {
     return ResponseEntity.ok(issueService.getIssuesByIds(ids, principal.getId()));
-  }
-
-  private Pageable clampPageable(Pageable pageable, int maxSize) {
-    if (pageable == null || pageable.isUnpaged()) {
-      return PageRequest.of(0, 20);
-    }
-    int safePage = Math.max(0, pageable.getPageNumber());
-    int safeSize = Math.min(Math.max(1, pageable.getPageSize()), maxSize);
-    return PageRequest.of(safePage, safeSize, pageable.getSort());
   }
 
   /**
