@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('差分比較 - ' + ${page.title})}"></head>
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{wiki.diff.title} + ' - ' + ${page.title})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
 
@@ -15,18 +15,18 @@
             <a th:href="@{/projects/{pid}/wiki/{wid}(pid=${page.projectId}, wid=${page.id})}"
                th:text="${page.title}">ページタイトル</a> /
           </span>
-          <h1 th:text="'差分比較: v' + ${diff.fromVersion} + ' → v' + ${diff.toVersion}">差分比較</h1>
+          <h1 th:text="#{wiki.diff.heading(${diff.fromVersion}, ${diff.toVersion})}">差分比較</h1>
         </div>
         <div style="display:flex; gap:0.5rem;">
           <a th:href="@{/projects/{pid}/wiki/{wid}/revisions(pid=${page.projectId}, wid=${page.id})}"
-             class="btn">版履歴へ戻る</a>
+             class="btn" th:text="#{wiki.diff.backToRevisions}">版履歴へ戻る</a>
           <a th:href="@{/projects/{pid}/wiki/{wid}(pid=${page.projectId}, wid=${page.id})}"
-             class="btn">最新版へ</a>
+             class="btn" th:text="#{wiki.diff.toLatest}">最新版へ</a>
         </div>
       </div>
 
       <p th:if="${diff.fromTitle != diff.toTitle}" class="muted" style="margin-top:0.5rem;">
-        タイトル変更:
+        <span th:text="#{wiki.diff.titleChanged}">タイトル変更:</span>
         <span style="text-decoration:line-through; color:#b91c1c;" th:text="${diff.fromTitle}">旧タイトル</span>
         →
         <strong style="color:#15803d;" th:text="${diff.toTitle}">新タイトル</strong>
@@ -34,15 +34,15 @@
     </section>
 
     <section class="card">
-      <p class="muted" th:if="${diff.lines == null || diff.lines.isEmpty()}">比較する本文はどちらも空です。</p>
+      <p class="muted" th:if="${diff.lines == null || diff.lines.isEmpty()}" th:text="#{wiki.diff.empty}">比較する本文はどちらも空です。</p>
       <div th:if="${diff.lines != null && !diff.lines.isEmpty()}" style="overflow-x:auto;">
         <table style="font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:0.875rem; border-collapse:collapse; width:100%;">
           <thead>
             <tr>
-              <th style="width:3.5rem; text-align:right;">旧行</th>
-              <th style="width:3.5rem; text-align:right;">新行</th>
-              <th style="width:2rem; text-align:center;">種別</th>
-              <th>内容</th>
+              <th style="width:3.5rem; text-align:right;" th:text="#{wiki.diff.col.oldLine}">旧行</th>
+              <th style="width:3.5rem; text-align:right;" th:text="#{wiki.diff.col.newLine}">新行</th>
+              <th style="width:2rem; text-align:center;" th:text="#{wiki.diff.col.type}">種別</th>
+              <th th:text="#{wiki.diff.col.content}">内容</th>
             </tr>
           </thead>
           <tbody>

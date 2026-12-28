@@ -12,7 +12,8 @@ import java.util.List;
 
 /** チケット一括編集リクエスト DTO。 */
 public record IssueBulkEditRequest(
-    @NotEmpty(message = "対象チケットIDを1件以上指定してください") @Size(max = 100, message = "一括編集は1回あたり最大100件までです")
+    @NotEmpty(message = "{validation.issue.bulkEdit.issueIds.required}")
+        @Size(max = 100, message = "{validation.issue.bulkEdit.maxSize}")
         List<Long> issueIds,
     Long trackerId,
     Long statusId,
@@ -31,11 +32,12 @@ public record IssueBulkEditRequest(
     boolean clearActualStartDate,
     LocalDate actualEndDate,
     boolean clearActualEndDate,
-    @DecimalMin(value = "0.0", message = "予定工数は0以上で指定してください")
-        @Digits(integer = 6, fraction = 2, message = "予定工数は整数部6桁・小数部2桁以内で指定してください")
+    @DecimalMin(value = "0.0", message = "{validation.issue.estimatedHours.min}")
+        @Digits(integer = 6, fraction = 2, message = "{validation.issue.estimatedHours.digits}")
         BigDecimal estimatedHours,
     boolean clearEstimatedHours,
-    @Min(value = 0, message = "進捗率は0以上で指定してください") @Max(value = 100, message = "進捗率は100以下で指定してください")
+    @Min(value = 0, message = "{validation.issue.doneRatio.min}")
+        @Max(value = 100, message = "{validation.issue.doneRatio.max}")
         Short doneRatio,
     String notes) {
 

@@ -29,6 +29,7 @@ import org.parfait.prjmgr.backend.exception.ResourceNotFoundException;
 import org.parfait.prjmgr.backend.repository.IssueRepository;
 import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.TimeEntryRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -130,7 +131,7 @@ public class TimeReportService {
         count = toLong(row[2]);
       } else if (GROUP_TRACKER.equals(groupBy) && row[0] == null) {
         key = "UNASSIGNED";
-        label = "チケット未指定";
+        label = MessageResolver.msg("timeReport.label.noIssue");
         hours = toBigDecimal(row[2]);
         count = toLong(row[3]);
       } else {
@@ -357,7 +358,10 @@ public class TimeReportService {
       Project project =
           projectRepository
               .findById(projectId)
-              .orElseThrow(() -> new ResourceNotFoundException("プロジェクトが見つかりません: " + projectId));
+              .orElseThrow(
+                  () ->
+                      new ResourceNotFoundException(
+                          MessageResolver.msg("project.error.notFound", projectId)));
       authorizationService.requireProjectView(project, userId);
       Map<Long, Project> single = new LinkedHashMap<>();
       single.put(project.getId(), project);

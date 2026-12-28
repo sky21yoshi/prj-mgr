@@ -2,6 +2,7 @@ package org.parfait.prjmgr.backend.dto;
 
 import java.time.LocalDate;
 import org.parfait.prjmgr.backend.entity.Issue;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 
 /** カレンダー画面に表示するチケット予定 1 件分の DTO。 */
 public record CalendarIssueItem(
@@ -34,7 +35,8 @@ public record CalendarIssueItem(
     if (issue.getAssignee() != null) {
       assigneeName = issue.getAssignee().getDisplayName();
     } else if (issue.getAssigneeGroup() != null) {
-      assigneeName = issue.getAssigneeGroup().getName() + "（グループ）";
+      assigneeName =
+          issue.getAssigneeGroup().getName() + MessageResolver.msg("journal.label.groupSuffix");
     }
 
     return new CalendarIssueItem(

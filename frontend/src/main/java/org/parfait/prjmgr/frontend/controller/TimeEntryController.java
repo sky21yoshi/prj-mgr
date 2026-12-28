@@ -13,6 +13,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeEntryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeEntryRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeSummaryDto;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SearchFilterSessionStore;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.slf4j.Logger;
@@ -156,7 +157,8 @@ public class TimeEntryController {
       apiClient.createTimeEntry(
           token, new TimeEntryRequest(projectId, issueId, activityName, spentOn, hours, comments));
       log.info("工数画面から作業時間を記録しました: projectId={}, hours={}", projectId, hours);
-      redirectAttributes.addFlashAttribute("successMessage", "作業時間を記録しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("timeEntry.msg.created"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
       // BUG-M4: エラー時も新規登録フォームの入力値をフラッシュ属性で引き継ぎ入力消失を防止する
@@ -202,7 +204,8 @@ public class TimeEntryController {
           id,
           new TimeEntryRequest(projectId, issueId, activityName, spentOn, hours, comments));
       log.info("工数画面から作業時間を更新しました: timeEntryId={}, hours={}", id, hours);
-      redirectAttributes.addFlashAttribute("successMessage", "作業時間記録を更新しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("timeEntry.msg.updated"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -222,7 +225,8 @@ public class TimeEntryController {
       @PathVariable Long id, HttpSession session, RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     apiClient.deleteTimeEntry(token, id);
-    redirectAttributes.addFlashAttribute("successMessage", "作業時間記録を削除しました。");
+    redirectAttributes.addFlashAttribute(
+        "successMessage", MessageResolver.msg("timeEntry.msg.deleted"));
     return "redirect:/time-entries";
   }
 }

@@ -12,13 +12,13 @@ import java.time.LocalDate;
 
 /** チケット作成・更新リクエスト DTO。 */
 public record IssueRequest(
-    @NotNull(message = "プロジェクトIDは必須です") Long projectId,
-    @NotNull(message = "トラッカーIDは必須です") Long trackerId,
-    @NotNull(message = "ステータスIDは必須です") Long statusId,
-    @NotNull(message = "優先度IDは必須です") Long priorityId,
+    @NotNull(message = "{validation.project.id.required}") Long projectId,
+    @NotNull(message = "{validation.issue.trackerId.required}") Long trackerId,
+    @NotNull(message = "{validation.issue.statusId.required}") Long statusId,
+    @NotNull(message = "{validation.issue.priorityId.required}") Long priorityId,
     Long parentId,
     Long versionId,
-    @NotBlank(message = "題名は必須です") @Size(max = 255) String subject,
+    @NotBlank(message = "{validation.issue.subject.required}") @Size(max = 255) String subject,
     String description,
     Long assigneeId,
     Long assigneeGroupId,
@@ -26,10 +26,11 @@ public record IssueRequest(
     LocalDate dueDate,
     LocalDate actualStartDate,
     LocalDate actualEndDate,
-    @DecimalMin(value = "0.0", message = "予定工数は0以上で指定してください")
-        @Digits(integer = 6, fraction = 2, message = "予定工数は整数部6桁・小数部2桁以内で指定してください")
+    @DecimalMin(value = "0.0", message = "{validation.issue.estimatedHours.min}")
+        @Digits(integer = 6, fraction = 2, message = "{validation.issue.estimatedHours.digits}")
         BigDecimal estimatedHours,
-    @Min(value = 0, message = "進捗率は0以上で指定してください") @Max(value = 100, message = "進捗率は100以下で指定してください")
+    @Min(value = 0, message = "{validation.issue.doneRatio.min}")
+        @Max(value = 100, message = "{validation.issue.doneRatio.max}")
         Short doneRatio,
     String notes,
     Integer lockVersion) {
@@ -88,8 +89,8 @@ public record IssueRequest(
       Long assigneeGroupId,
       LocalDate startDate,
       LocalDate dueDate,
-      @DecimalMin(value = "0.0", message = "予定工数は0以上で指定してください")
-          @Digits(integer = 6, fraction = 2, message = "予定工数は整数部6桁・小数部2桁以内で指定してください")
+      @DecimalMin(value = "0.0", message = "{validation.issue.estimatedHours.min}")
+          @Digits(integer = 6, fraction = 2, message = "{validation.issue.estimatedHours.digits}")
           BigDecimal estimatedHours,
       Short doneRatio,
       String notes) {

@@ -2,8 +2,10 @@ package org.parfait.prjmgr.backend.exception;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.MessageSource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
@@ -30,6 +32,17 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 public class GlobalExceptionHandler {
 
   private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+  private final MessageResolver messages;
+
+  /**
+   * コンストラクタ。
+   *
+   * @param messageSource Spring 管理の {@link MessageSource}
+   */
+  public GlobalExceptionHandler(MessageSource messageSource) {
+    this.messages = MessageResolver.of(messageSource);
+  }
 
   /**
    * リソース未検出例外を HTTP 404 レスポンスへ変換します。
@@ -84,7 +97,7 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(BadCredentialsException.class)
   public ResponseEntity<ErrorResponse> handleBadCredentials(BadCredentialsException ex) {
     // ユーザーの存在有無を推測されないよう、ユーザー名・パスワードどちらの誤りでも同一メッセージを返す
-    return build(HttpStatus.UNAUTHORIZED, "ユーザー名またはパスワードが違います。", List.of());
+    return build(HttpStatus.UNAUTHORIZED, messages.get("error.auth.badCredentials"), List.of());
   }
 
   /**
@@ -96,7 +109,7 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(AccessDeniedException.class)
   public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
     // 認証済みユーザーの権限不足（@PreAuthorize 等）を 403 として返却する（未認証の 401 は SecurityConfig 側で処理）
-    return build(HttpStatus.FORBIDDEN, "アクセス権限がありません", List.of());
+    return build(HttpStatus.FORBIDDEN, messages.get("error.auth.accessDenied"), List.of());
   }
 
   /**
@@ -111,7 +124,7 @@ public class GlobalExceptionHandler {
         ex.getBindingResult().getFieldErrors().stream()
             .map(err -> err.getField() + ": " + err.getDefaultMessage())
             .toList();
-    return build(HttpStatus.BAD_REQUEST, "入力内容に誤りがあります", details);
+    return build(HttpStatus.BAD_REQUEST, messages.get("error.validation.failed"), details);
   }
 
   /**
@@ -122,86 +135,102 @@ public class GlobalExceptionHandler {
    */
   @ExceptionHandler(MaxUploadSizeExceededException.class)
   public ResponseEntity<ErrorResponse> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
-    return build(HttpStatus.BAD_REQUEST, "アップロード可能なファイルサイズ上限を超えています", List.of());
+    return build(HttpStatus.BAD_REQUEST, messages.get("error.upload.maxSize"), List.of());
   }
 
   /** リクエスト JSON の構文不正・型変換失敗を HTTP 400 レスポンスへ変換します。 */
   @ExceptionHandler(HttpMessageNotReadableException.class)
   public ResponseEntity<ErrorResponse> handleNotReadable(HttpMessageNotReadableException ex) {
-    return build(HttpStatus.BAD_REQUEST, "リクエスト本文の形式が正しくありません", List.of());
+    return build(HttpStatus.BAD_REQUEST, messages.get("error.request.notReadable"), List.of());
   }
 
   /** パス・クエリパラメータの型不一致を HTTP 400 レスポンスへ変換します。 */
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
   public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
-    return build(HttpStatus.BAD_REQUEST, "パラメータの形式が正しくありません: " + ex.getName(), List.of());
+    return build(
+        HttpStatus.BAD_REQUEST,
+        messages.get("error.request.typeMismatch", ex.getName()),
+        List.of());
   }
 
   /** 必須クエリパラメータの欠落を HTTP 400 レスポンスへ変換します。 */
   @ExceptionHandler(MissingServletRequestParameterException.class)
   public ResponseEntity<ErrorResponse> handleMissingParam(
       MissingServletRequestParameterException ex) {
-    return build(HttpStatus.BAD_REQUEST, "必須パラメータが不足しています: " + ex.getParameterName(), List.of());
+    return build(
+        HttpStatus.BAD_REQUEST,
+        messages.get("error.request.missingParam", ex.getParameterName()),
+        List.of());
   }
 
   /** 不正なソート項目指定を HTTP 400 レスポンスへ変換します。 */
   @ExceptionHandler(PropertyReferenceException.class)
   public ResponseEntity<ErrorResponse> handleInvalidSortProperty(PropertyReferenceException ex) {
-    return build(HttpStatus.BAD_REQUEST, "ソート指定が不正です: " + ex.getPropertyName(), List.of());
+    return build(
+        HttpStatus.BAD_REQUEST,
+        messages.get("error.request.invalidSort", ex.getPropertyName()),
+        List.of());
   }
 
   /** 楽観ロック競合例外を HTTP 409 レスポンスへ変換します。 */
   @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
   public ResponseEntity<ErrorResponse> handleOptimisticLock(
       ObjectOptimisticLockingFailureException ex) {
-    return build(HttpStatus.CONFLICT, "他のユーザーによって既に更新されています。最新の内容を確認してから再度実行してください。", List.of());
+    return build(HttpStatus.CONFLICT, messages.get("error.conflict.optimisticLock"), List.of());
   }
 
   /** DB 一意制約違反等の整合性エラーを HTTP 409 レスポンスへ変換します。 */
   @ExceptionHandler(DataIntegrityViolationException.class)
   public ResponseEntity<ErrorResponse> handleDataIntegrity(DataIntegrityViolationException ex) {
     log.warn("データ整合性制約違反が発生しました: {}", ex.getMostSpecificCause().getMessage());
-    return build(HttpStatus.CONFLICT, "データの整合性制約に違反しました。入力内容を確認してください。", List.of());
+    return build(HttpStatus.CONFLICT, messages.get("error.conflict.dataIntegrity"), List.of());
   }
 
   /** 許可されていない HTTP メソッドを HTTP 405 レスポンスへ変換します。 */
   @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
   public ResponseEntity<ErrorResponse> handleMethodNotSupported(
       HttpRequestMethodNotSupportedException ex) {
-    return build(HttpStatus.METHOD_NOT_ALLOWED, "許可されていない HTTP メソッドです", List.of());
+    return build(
+        HttpStatus.METHOD_NOT_ALLOWED, messages.get("error.request.methodNotAllowed"), List.of());
   }
 
   /** サポートされていない Content-Type を HTTP 415 レスポンスへ変換します。 */
   @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
   public ResponseEntity<ErrorResponse> handleMediaTypeNotSupported(
       HttpMediaTypeNotSupportedException ex) {
-    return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "サポートされていない Content-Type です", List.of());
+    return build(
+        HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+        messages.get("error.request.mediaTypeNotSupported"),
+        List.of());
   }
 
   /** サポートされていない Accept ヘッダーを HTTP 406 レスポンスへ変換します。 */
   @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
   public ResponseEntity<ErrorResponse> handleMediaTypeNotAcceptable(
       HttpMediaTypeNotAcceptableException ex) {
-    return build(HttpStatus.NOT_ACCEPTABLE, "サポートされていない Accept ヘッダーです", List.of());
+    return build(
+        HttpStatus.NOT_ACCEPTABLE, messages.get("error.request.mediaTypeNotAcceptable"), List.of());
   }
 
   /** 存在しないエンドポイント／静的リソース要求を HTTP 404 レスポンスへ変換します。 */
   @ExceptionHandler(NoResourceFoundException.class)
   public ResponseEntity<ErrorResponse> handleNoResourceFound(NoResourceFoundException ex) {
-    return build(HttpStatus.NOT_FOUND, "指定されたエンドポイントまたはリソースが見つかりません", List.of());
+    return build(HttpStatus.NOT_FOUND, messages.get("error.resource.notFound"), List.of());
   }
 
   /** 必須マルチパートの欠落を HTTP 400 レスポンスへ変換します。 */
   @ExceptionHandler(MissingServletRequestPartException.class)
   public ResponseEntity<ErrorResponse> handleMissingPart(MissingServletRequestPartException ex) {
     return build(
-        HttpStatus.BAD_REQUEST, "必須のリクエストパートが不足しています: " + ex.getRequestPartName(), List.of());
+        HttpStatus.BAD_REQUEST,
+        messages.get("error.request.missingPart", ex.getRequestPartName()),
+        List.of());
   }
 
   /** リクエストバインディングエラーを HTTP 400 レスポンスへ変換します。 */
   @ExceptionHandler(ServletRequestBindingException.class)
   public ResponseEntity<ErrorResponse> handleServletBinding(ServletRequestBindingException ex) {
-    return build(HttpStatus.BAD_REQUEST, "リクエストパラメータの形式が正しくありません", List.of());
+    return build(HttpStatus.BAD_REQUEST, messages.get("error.request.binding"), List.of());
   }
 
   /** 想定外の例外を統一形式の HTTP 500 レスポンスへ変換します。 */
@@ -209,7 +238,7 @@ public class GlobalExceptionHandler {
   public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex) {
     log.error("予期しないエラーが発生しました", ex);
     return build(
-        HttpStatus.INTERNAL_SERVER_ERROR, "サーバー内部でエラーが発生しました。しばらくしてから再度お試しください。", List.of());
+        HttpStatus.INTERNAL_SERVER_ERROR, messages.get("error.internal.unexpected"), List.of());
   }
 
   /**

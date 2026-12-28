@@ -6,6 +6,6 @@ import java.util.List;
 
 /** チケット CSV エクスポートリクエスト DTO。 */
 public record IssueExportRequest(
-    @NotEmpty(message = "エクスポート対象チケットIDを1件以上指定してください")
-        @Size(max = 500, message = "CSVエクスポートは1回あたり最大500件までです")
+    @NotEmpty(message = "{validation.csv.export.issueIds.required}")
+        @Size(max = 500, message = "{validation.csv.export.maxRows}")
         List<Long> issueIds) {}

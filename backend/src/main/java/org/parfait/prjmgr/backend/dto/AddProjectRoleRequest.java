@@ -7,4 +7,5 @@ import jakarta.validation.constraints.NotNull;
  *
  * @param roleId 追加するロールID
  */
-public record AddProjectRoleRequest(@NotNull(message = "ロールIDは必須です") Long roleId) {}
+public record AddProjectRoleRequest(
+    @NotNull(message = "{validation.role.id.required}") Long roleId) {}

@@ -9,6 +9,7 @@ import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.RoadmapResponseDto;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SearchFilterSessionStore;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.stereotype.Controller;
@@ -127,7 +128,8 @@ public class RoadmapController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.updateVersionStatus(token, projectId, versionId, status);
-      redirectAttributes.addFlashAttribute("successMessage", "マイルストーンのステータスを更新しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("project.milestone.msg.statusUpdated"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }

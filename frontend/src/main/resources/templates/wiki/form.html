@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head((${isEdit} ? 'Wiki 編集' : 'Wiki 新規作成') + ' - ' + ${project.name})}"></head>
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head((${isEdit} ? #{wiki.form.editTitle} : #{wiki.form.newTitle}) + ' - ' + ${project.name})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
 
@@ -14,7 +14,7 @@
             <a th:href="@{/projects/{id}(id=${project.id})}" th:text="${project.name}">Project</a> /
             <a th:href="@{/projects/{id}/wiki(id=${project.id})}">Wiki</a> /
           </span>
-          <h1 th:text="${isEdit} ? 'Wiki ページを編集' : '新規 Wiki ページ作成'">Wiki フォーム</h1>
+          <h1 th:text="${isEdit} ? #{wiki.form.editHeading} : #{wiki.form.newHeading}">Wiki フォーム</h1>
         </div>
       </div>
 
@@ -23,15 +23,15 @@
         <input type="hidden" name="expectedVersion" th:if="${isEdit}" th:value="${expectedVersion}">
 
         <div class="form-group">
-          <label for="w-title">タイトル *</label>
+          <label for="w-title" th:text="#{wiki.form.titleLabel}">タイトル *</label>
           <input id="w-title" name="title" type="text" class="form-control"
                  maxlength="200" required th:value="${title}">
         </div>
 
         <div class="form-group">
-          <label for="w-parent">親ページ（任意）</label>
+          <label for="w-parent" th:text="#{wiki.form.parentLabel}">親ページ（任意）</label>
           <select id="w-parent" name="parentId" class="form-control">
-            <option value="">（なし / ルート階層）</option>
+            <option value="" th:text="#{wiki.form.parentNone}">（なし / ルート階層）</option>
             <option th:each="cand : ${parentCandidates}"
                     th:value="${cand.id}"
                     th:selected="${parentId != null && parentId.equals(cand.id)}"
@@ -40,30 +40,30 @@
         </div>
 
         <div class="form-group">
-          <label for="w-content">本文（マークダウン記法・<code>[[ページタイトル]]</code> リンク対応）</label>
+          <label for="w-content" th:text="#{wiki.form.contentLabel}">本文（マークダウン記法・[[ページタイトル]] リンク対応）</label>
           <div class="md-editor" data-markdown-editor>
             <div class="md-tabs" role="tablist">
-              <button type="button" class="md-tab is-active" data-md-tab="write" role="tab" aria-selected="true">編集</button>
-              <button type="button" class="md-tab" data-md-tab="preview" role="tab" aria-selected="false">プレビュー</button>
+              <button type="button" class="md-tab is-active" data-md-tab="write" role="tab" aria-selected="true" th:text="#{common.edit}">編集</button>
+              <button type="button" class="md-tab" data-md-tab="preview" role="tab" aria-selected="false" th:text="#{markdown.tab.preview}">プレビュー</button>
             </div>
             <textarea id="w-content" name="content" class="form-control" data-md-input
-                      rows="14" placeholder="マークダウン記法で記述できます（空のまま下書き作成も可）"
+                      rows="14" th:placeholder="#{wiki.form.contentPlaceholder}"
                       th:text="${content}"></textarea>
             <div class="md-preview-pane markdown-body" data-md-preview hidden></div>
           </div>
         </div>
 
         <div class="form-group" th:if="${isEdit}">
-          <label for="w-comment">変更コメント（任意）</label>
+          <label for="w-comment" th:text="#{wiki.form.changeCommentLabel}">変更コメント（任意）</label>
           <input id="w-comment" name="changeComment" type="text" class="form-control"
-                 maxlength="255" placeholder="例: 議事録の決定事項を追記"
+                 maxlength="255" th:placeholder="#{wiki.form.changeCommentPlaceholder}"
                  th:value="${changeComment}">
         </div>
 
         <div style="display:flex; gap:0.5rem;">
-          <button type="submit" class="btn btn-primary" th:text="${isEdit} ? '更新する' : '作成する'">保存</button>
+          <button type="submit" class="btn btn-primary" th:text="${isEdit} ? #{common.updateBtn} : #{common.createBtn}">保存</button>
           <a th:href="${isEdit} ? @{/projects/{pid}/wiki/{wid}(pid=${project.id}, wid=${pageId})} : @{/projects/{pid}/wiki(pid=${project.id})}"
-             class="btn">キャンセル</a>
+             class="btn" th:text="#{common.cancel}">キャンセル</a>
         </div>
       </form>
     </section>

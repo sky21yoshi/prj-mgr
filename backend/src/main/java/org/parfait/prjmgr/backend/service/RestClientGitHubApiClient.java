@@ -1,6 +1,7 @@
 package org.parfait.prjmgr.backend.service;
 
 import java.time.Duration;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -41,45 +42,39 @@ public class RestClientGitHubApiClient implements GitHubApiClient {
     try {
       executeGet("/repos/{owner}/{repo}", accessToken, owner, repoName);
     } catch (HttpClientErrorException.Unauthorized ex) {
-      return new ConnectionResult(false, "GitHub 認証に失敗しました。Personal Access Token を確認してください。");
+      return new ConnectionResult(false, MessageResolver.msg("github.error.authFailed"));
     } catch (HttpClientErrorException.Forbidden ex) {
       if (isRateLimitExceeded(ex)) {
-        return new ConnectionResult(false, "GitHub API のレート制限を超過しました。時間をおいて再試行してください。");
+        return new ConnectionResult(false, MessageResolver.msg("github.error.rateLimit"));
       }
-      return new ConnectionResult(false, "GitHub リポジトリへのアクセス権限がありません。トークン権限を確認してください。");
+      return new ConnectionResult(false, MessageResolver.msg("github.error.forbidden"));
     } catch (HttpClientErrorException.NotFound ex) {
       return new ConnectionResult(
-          false,
-          "GitHub リポジトリ ("
-              + owner
-              + "/"
-              + repoName
-              + ") が見つかりません。プライベートリポジトリの場合は Personal Access Token を設定してください。");
+          false, MessageResolver.msg("github.error.notFound", owner, repoName));
     } catch (HttpClientErrorException.TooManyRequests ex) {
-      return new ConnectionResult(false, "GitHub API のレート制限を超過しました。時間をおいて再試行してください。");
+      return new ConnectionResult(false, MessageResolver.msg("github.error.rateLimit"));
     } catch (ResourceAccessException ex) {
       log.warn("GitHub API 接続タイムアウト／通信エラー: {}/{}", owner, repoName);
-      return new ConnectionResult(false, "GitHub への接続に失敗しました（ネットワークエラーまたはタイムアウト）。");
+      return new ConnectionResult(false, MessageResolver.msg("github.error.connectFailed"));
     } catch (RestClientException ex) {
       log.warn("GitHub API 呼び出しエラー: {}/{}, message={}", owner, repoName, ex.getMessage());
-      return new ConnectionResult(false, "GitHub との通信中にエラーが発生しました。");
+      return new ConnectionResult(false, MessageResolver.msg("github.error.commFailed"));
     }
 
     try {
       executeGet(
           "/repos/{owner}/{repo}/branches/{branch}", accessToken, owner, repoName, targetBranch);
       return new ConnectionResult(
-          true,
-          "GitHub リポジトリ (" + owner + "/" + repoName + ", ブランチ: " + targetBranch + ") への接続に成功しました。");
+          true, MessageResolver.msg("github.msg.connectSuccess", owner, repoName, targetBranch));
     } catch (HttpClientErrorException.NotFound ex) {
       return new ConnectionResult(
-          false, "リポジトリ (" + owner + "/" + repoName + ") に対象ブランチ (" + targetBranch + ") が見つかりません。");
+          false, MessageResolver.msg("github.error.branchNotFound", owner, repoName, targetBranch));
     } catch (HttpClientErrorException.Forbidden | HttpClientErrorException.TooManyRequests ex) {
-      return new ConnectionResult(false, "GitHub API のレート制限または権限エラーによりブランチ確認に失敗しました。");
+      return new ConnectionResult(false, MessageResolver.msg("github.error.branchRateOrAuth"));
     } catch (ResourceAccessException ex) {
-      return new ConnectionResult(false, "ブランチ確認中に GitHub への接続がタイムアウトしました。");
+      return new ConnectionResult(false, MessageResolver.msg("github.error.branchTimeout"));
     } catch (RestClientException ex) {
-      return new ConnectionResult(false, "ブランチ確認中に GitHub との通信エラーが発生しました。");
+      return new ConnectionResult(false, MessageResolver.msg("github.error.branchCommFailed"));
     }
   }
 

@@ -10,6 +10,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectMemberRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionRequest;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -107,7 +108,8 @@ public class ProjectController {
               token,
               new ProjectRequest(parentId, identifier, name, description, status, publicProject));
       log.info("プロジェクト作成画面から作成しました: projectId={}, identifier={}", created.id(), identifier);
-      redirectAttributes.addFlashAttribute("successMessage", "プロジェクトを作成しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("project.msg.created"));
       return "redirect:/projects/" + created.id();
     } catch (BackendApiException ex) {
       // バリデーションエラー等を画面上に即時表示し、送信済み入力値を保持したままフォームを再描画する
@@ -194,7 +196,8 @@ public class ProjectController {
           token,
           id,
           new ProjectRequest(parentId, identifier, name, description, status, publicProject));
-      redirectAttributes.addFlashAttribute("successMessage", "プロジェクトを更新しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("project.msg.updated"));
       return "redirect:/projects/" + id;
     } catch (BackendApiException ex) {
       // BUG-M4: エラー時にリダイレクトすると入力内容が失われるため、送信値を保持してフォームを再描画する
@@ -223,7 +226,8 @@ public class ProjectController {
       @PathVariable Long id, HttpSession session, RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     apiClient.deleteProject(token, id);
-    redirectAttributes.addFlashAttribute("successMessage", "プロジェクトを削除しました。");
+    redirectAttributes.addFlashAttribute(
+        "successMessage", MessageResolver.msg("project.msg.deleted"));
     return "redirect:/projects";
   }
 
@@ -252,7 +256,8 @@ public class ProjectController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.createVersion(token, id, new VersionRequest(name, description, dueDate, status));
-      redirectAttributes.addFlashAttribute("successMessage", "バージョンを追加しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("project.version.msg.created"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -287,7 +292,8 @@ public class ProjectController {
     try {
       apiClient.updateVersion(
           token, id, versionId, new VersionRequest(name, description, dueDate, status));
-      redirectAttributes.addFlashAttribute("successMessage", "バージョンを更新しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("project.version.msg.updated"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -314,7 +320,8 @@ public class ProjectController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.updateVersionStatus(token, id, versionId, status);
-      redirectAttributes.addFlashAttribute("successMessage", "マイルストーンのステータスを更新しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("project.milestone.msg.statusUpdated"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -341,12 +348,14 @@ public class ProjectController {
     String token = sessionAuthHelper.requireToken(session);
     // チェックボックス未選択時はバックエンド呼び出し前にフロントエンド側でエラーを返す
     if (roleIds == null || roleIds.isEmpty()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "ロールを1つ以上選択してください。");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("project.member.error.roleRequired"));
       return "redirect:/projects/" + id;
     }
     try {
       apiClient.upsertProjectMember(token, id, new ProjectMemberRequest(userId, roleIds));
-      redirectAttributes.addFlashAttribute("successMessage", "メンバーを更新しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("project.member.msg.updated"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -370,7 +379,8 @@ public class ProjectController {
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     apiClient.removeProjectMember(token, id, userId);
-    redirectAttributes.addFlashAttribute("successMessage", "メンバーを削除しました。");
+    redirectAttributes.addFlashAttribute(
+        "successMessage", MessageResolver.msg("project.member.msg.deleted"));
     return "redirect:/projects/" + id;
   }
 }

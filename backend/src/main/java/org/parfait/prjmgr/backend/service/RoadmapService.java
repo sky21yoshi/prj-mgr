@@ -23,6 +23,7 @@ import org.parfait.prjmgr.backend.repository.IssueRepository;
 import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.TimeEntryRepository;
 import org.parfait.prjmgr.backend.repository.VersionRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -128,7 +129,10 @@ public class RoadmapService {
     Project project =
         projectRepository
             .findById(projectId)
-            .orElseThrow(() -> new ResourceNotFoundException("プロジェクトが見つかりません: " + projectId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("project.error.notFound", projectId)));
     authorizationService.requireProjectView(project, userId);
 
     LocalDate today = LocalDate.now(clock.withZone(JST_ZONE));

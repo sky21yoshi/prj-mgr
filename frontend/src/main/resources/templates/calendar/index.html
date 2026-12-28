@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('カレンダー')}"></head>
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{calendar.title})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
 
@@ -8,12 +8,12 @@
     <div th:replace="~{fragments/layout :: alerts}"></div>
 
     <div class="page-header">
-      <h1>カレンダー</h1>
+      <h1 th:text="#{calendar.title}">カレンダー</h1>
       <div class="calendar-mode-switch">
         <a th:href="@{/calendar(view='month', year=${calendarData.year}, month=${calendarData.month}, projectId=${selectedProjectId}, statusId=${selectedStatusId}, trackerId=${selectedTrackerId}, priorityId=${selectedPriorityId}, assignee=${selectedAssignee}, versionId=${selectedVersionId}, keyword=${keyword})}"
-           th:class="'btn btn-sm ' + (${!isWeekView} ? 'btn-primary' : '')">月表示</a>
+           th:class="'btn btn-sm ' + (${!isWeekView} ? 'btn-primary' : '')" th:text="#{calendar.mode.month}">月表示</a>
         <a th:href="@{/calendar(view='week', date=${switchToWeekDate}, projectId=${selectedProjectId}, statusId=${selectedStatusId}, trackerId=${selectedTrackerId}, priorityId=${selectedPriorityId}, assignee=${selectedAssignee}, versionId=${selectedVersionId}, keyword=${keyword})}"
-           th:class="'btn btn-sm ' + (${isWeekView} ? 'btn-primary' : '')">週表示</a>
+           th:class="'btn btn-sm ' + (${isWeekView} ? 'btn-primary' : '')" th:text="#{calendar.mode.week}">週表示</a>
       </div>
     </div>
 
@@ -26,72 +26,72 @@
         <input th:if="${isWeekView}" type="hidden" name="date" th:value="${calendarData.baseDate}">
 
         <div class="form-group">
-          <label for="f-project">プロジェクト</label>
+          <label for="f-project" th:text="#{common.project}">プロジェクト</label>
           <select id="f-project" name="projectId" class="form-control">
-            <option value="">すべて</option>
+            <option value="" th:text="#{common.all}">すべて</option>
             <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
                     th:selected="${selectedProjectId != null && selectedProjectId == p.id}"></option>
           </select>
         </div>
         <div class="form-group">
-          <label for="f-tracker">トラッカー</label>
+          <label for="f-tracker" th:text="#{issue.col.tracker}">トラッカー</label>
           <select id="f-tracker" name="trackerId" class="form-control">
-            <option value="">すべて</option>
+            <option value="" th:text="#{common.all}">すべて</option>
             <option th:each="t : ${masters.trackers}" th:value="${t.id}" th:text="${t.name}"
                     th:selected="${selectedTrackerId != null && selectedTrackerId == t.id}"></option>
           </select>
         </div>
         <div class="form-group">
-          <label for="f-status">ステータス</label>
+          <label for="f-status" th:text="#{issue.col.status}">ステータス</label>
           <select id="f-status" name="statusId" class="form-control">
-            <option value="open" th:selected="${selectedStatusId == 'open'}">未クローズ</option>
-            <option value="all" th:selected="${selectedStatusId == 'all'}">すべて</option>
+            <option value="open" th:selected="${selectedStatusId == 'open'}" th:text="#{common.filter.open}">未クローズ</option>
+            <option value="all" th:selected="${selectedStatusId == 'all'}" th:text="#{common.all}">すべて</option>
             <option th:each="s : ${masters.statuses}" th:value="${s.id}" th:text="${s.name}"
                     th:selected="${selectedStatusId == '' + s.id}"></option>
           </select>
         </div>
         <div class="form-group">
-          <label for="f-priority">優先度</label>
+          <label for="f-priority" th:text="#{issue.col.priority}">優先度</label>
           <select id="f-priority" name="priorityId" class="form-control">
-            <option value="">すべて</option>
+            <option value="" th:text="#{common.all}">すべて</option>
             <option th:each="pr : ${masters.priorities}" th:value="${pr.id}" th:text="${pr.name}"
                     th:selected="${selectedPriorityId != null && selectedPriorityId == pr.id}"></option>
           </select>
         </div>
         <div class="form-group">
-          <label for="f-assignee">担当者</label>
+          <label for="f-assignee" th:text="#{issue.col.assignee}">担当者</label>
           <select id="f-assignee" name="assignee" class="form-control">
-            <option value="" th:selected="${selectedAssignee == ''}">すべて</option>
-            <option value="unassigned" th:selected="${selectedAssignee == 'unassigned'}">未割り当て</option>
-            <optgroup label="ユーザー">
+            <option value="" th:selected="${selectedAssignee == ''}" th:text="#{common.all}">すべて</option>
+            <option value="unassigned" th:selected="${selectedAssignee == 'unassigned'}" th:text="#{common.unassigned}">未割り当て</option>
+            <optgroup th:label="#{common.user}">
               <option th:each="u : ${users}" th:value="'user:' + ${u.id}"
                       th:text="${u.displayName} + ' (@' + ${u.username} + ')'"
                       th:selected="${selectedAssignee == 'user:' + u.id}"></option>
             </optgroup>
-            <optgroup label="グループ">
+            <optgroup th:label="#{common.group}">
               <option th:each="g : ${groups}" th:value="'group:' + ${g.id}"
-                      th:text="${g.name} + '（グループ）'"
+                      th:text="${g.name} + #{gantt.js.groupSuffix}"
                       th:selected="${selectedAssignee == 'group:' + g.id}"></option>
             </optgroup>
           </select>
         </div>
         <div class="form-group">
-          <label for="f-version">対象バージョン</label>
+          <label for="f-version" th:text="#{issue.form.version}">対象バージョン</label>
           <select id="f-version" name="versionId" class="form-control"
                   th:disabled="${selectedProjectId == null}">
-            <option value="">すべて</option>
+            <option value="" th:text="#{common.all}">すべて</option>
             <option th:each="v : ${versions}" th:value="${v.id}" th:text="${v.name}"
                     th:selected="${selectedVersionId != null && selectedVersionId == v.id}"></option>
           </select>
         </div>
         <div class="form-group">
-          <label for="f-keyword">キーワード</label>
+          <label for="f-keyword" th:text="#{common.filter.keyword}">キーワード</label>
           <input id="f-keyword" name="keyword" type="text" class="form-control"
-                 placeholder="題名・説明を検索" th:value="${keyword}">
+                 th:placeholder="#{common.filter.keywordSearchPlaceholder}" th:value="${keyword}">
         </div>
         <div class="form-group" style="display:flex; gap:0.5rem; align-items:flex-end;">
-          <button type="submit" class="btn btn-primary">絞り込み</button>
-          <a th:href="@{/calendar(reset=1, view=${calendarData.view})}" class="btn">リセット</a>
+          <button type="submit" class="btn btn-primary" th:text="#{common.filter.submit}">絞り込み</button>
+          <a th:href="@{/calendar(reset=1, view=${calendarData.view})}" class="btn" th:text="#{common.reset}">リセット</a>
         </div>
       </form>
     </section>
@@ -102,19 +102,19 @@
         <div class="calendar-nav-group">
           <th:block th:if="${!isWeekView}">
             <a th:href="@{/calendar(view='month', year=${prevYear}, month=${prevMonth}, projectId=${selectedProjectId}, statusId=${selectedStatusId}, trackerId=${selectedTrackerId}, priorityId=${selectedPriorityId}, assignee=${selectedAssignee}, versionId=${selectedVersionId}, keyword=${keyword})}"
-               class="btn btn-sm">◀ 前月</a>
+               class="btn btn-sm" th:text="#{calendar.nav.prevMonth}">◀ 前月</a>
             <a th:href="@{/calendar(view='month', year=${todayYear}, month=${todayMonth}, projectId=${selectedProjectId}, statusId=${selectedStatusId}, trackerId=${selectedTrackerId}, priorityId=${selectedPriorityId}, assignee=${selectedAssignee}, versionId=${selectedVersionId}, keyword=${keyword})}"
-               class="btn btn-sm">今月</a>
+               class="btn btn-sm" th:text="#{calendar.nav.thisMonth}">今月</a>
             <a th:href="@{/calendar(view='month', year=${nextYear}, month=${nextMonth}, projectId=${selectedProjectId}, statusId=${selectedStatusId}, trackerId=${selectedTrackerId}, priorityId=${selectedPriorityId}, assignee=${selectedAssignee}, versionId=${selectedVersionId}, keyword=${keyword})}"
-               class="btn btn-sm">翌月 ▶</a>
+               class="btn btn-sm" th:text="#{calendar.nav.nextMonth}">翌月 ▶</a>
           </th:block>
           <th:block th:if="${isWeekView}">
             <a th:href="@{/calendar(view='week', date=${prevWeekDate}, projectId=${selectedProjectId}, statusId=${selectedStatusId}, trackerId=${selectedTrackerId}, priorityId=${selectedPriorityId}, assignee=${selectedAssignee}, versionId=${selectedVersionId}, keyword=${keyword})}"
-               class="btn btn-sm">◀ 前週</a>
+               class="btn btn-sm" th:text="#{calendar.nav.prevWeek}">◀ 前週</a>
             <a th:href="@{/calendar(view='week', date=${todayDate}, projectId=${selectedProjectId}, statusId=${selectedStatusId}, trackerId=${selectedTrackerId}, priorityId=${selectedPriorityId}, assignee=${selectedAssignee}, versionId=${selectedVersionId}, keyword=${keyword})}"
-               class="btn btn-sm">今週</a>
+               class="btn btn-sm" th:text="#{calendar.nav.thisWeek}">今週</a>
             <a th:href="@{/calendar(view='week', date=${nextWeekDate}, projectId=${selectedProjectId}, statusId=${selectedStatusId}, trackerId=${selectedTrackerId}, priorityId=${selectedPriorityId}, assignee=${selectedAssignee}, versionId=${selectedVersionId}, keyword=${keyword})}"
-               class="btn btn-sm">次週 ▶</a>
+               class="btn btn-sm" th:text="#{calendar.nav.nextWeek}">次週 ▶</a>
           </th:block>
           <h2 class="calendar-period-title" th:text="${periodLabel}">2026年12月</h2>
         </div>
@@ -129,36 +129,36 @@
           <input th:if="${selectedAssignee != null && !selectedAssignee.isBlank()}" type="hidden" name="assignee" th:value="${selectedAssignee}">
           <input th:if="${selectedVersionId != null}" type="hidden" name="versionId" th:value="${selectedVersionId}">
           <input th:if="${keyword != null && !keyword.isBlank()}" type="hidden" name="keyword" th:value="${keyword}">
-          <label for="jump-year" class="muted">年月移動:</label>
+          <label for="jump-year" class="muted" th:text="#{calendar.jump.label}">年月移動:</label>
           <input id="jump-year" name="year" type="number" min="1900" max="2100"
                  class="form-control calendar-year-input" th:value="${calendarData.year}">
-          <span>年</span>
+          <span th:text="#{calendar.jump.yearUnit}">年</span>
           <select id="jump-month" name="month" class="form-control calendar-month-select">
             <option th:each="m : ${#numbers.sequence(1, 12)}" th:value="${m}"
-                    th:text="${m} + '月'" th:selected="${calendarData.month == m}"></option>
+                    th:text="#{calendar.jump.monthOption(${m})}" th:selected="${calendarData.month == m}"></option>
           </select>
-          <button type="submit" class="btn btn-sm">移動</button>
+          <button type="submit" class="btn btn-sm" th:text="#{calendar.jump.submit}">移動</button>
         </form>
       </div>
 
       <!-- 凡例 -->
       <div class="calendar-legend">
-        <span class="calendar-legend-item"><span class="cal-tag cal-tag-milestone">マイルストーン</span> バージョン期日</span>
-        <span class="calendar-legend-item"><span class="cal-tag cal-tag-due">期日</span> チケット期日</span>
-        <span class="calendar-legend-item"><span class="cal-tag cal-tag-single">単日</span> 開始・期日同日</span>
-        <span class="calendar-legend-item"><span class="cal-tag cal-tag-start">開始</span> 開始予定日</span>
-        <span class="calendar-legend-item"><span class="cal-tag cal-tag-overdue">期限超過</span> 未クローズ・期日超過</span>
-        <span class="calendar-legend-item muted">※ 開始予定日・期日のどちらも未設定のチケットは表示されません</span>
+        <span class="calendar-legend-item"><span class="cal-tag cal-tag-milestone" th:text="#{calendar.entry.milestone}">マイルストーン</span> <span th:text="#{calendar.legend.milestone}">バージョン期日</span></span>
+        <span class="calendar-legend-item"><span class="cal-tag cal-tag-due" th:text="#{calendar.entry.due}">期日</span> <span th:text="#{calendar.legend.due}">チケット期日</span></span>
+        <span class="calendar-legend-item"><span class="cal-tag cal-tag-single" th:text="#{calendar.entry.single}">単日</span> <span th:text="#{calendar.legend.single}">開始・期日同日</span></span>
+        <span class="calendar-legend-item"><span class="cal-tag cal-tag-start" th:text="#{calendar.entry.start}">開始</span> <span th:text="#{issue.col.startDate}">開始予定日</span></span>
+        <span class="calendar-legend-item"><span class="cal-tag cal-tag-overdue" th:text="#{home.due.overdue}">期限超過</span> <span th:text="#{calendar.legend.overdue}">未クローズ・期日超過</span></span>
+        <span class="calendar-legend-item muted" th:text="#{calendar.legend.noDateNote}">※ 開始予定日・期日のどちらも未設定のチケットは表示されません</span>
       </div>
 
       <!-- 上限超過警告バナー -->
       <div class="alert alert-error" th:if="${calendarData.truncated}"
-           th:text="'表示対象チケットが上限（' + ${calendarData.limit} + ' 件）を超えているため、一部のみ表示しています（全 ' + ${calendarData.totalCount} + ' 件）。絞り込み条件を指定してください。'">
+           th:text="#{calendar.truncated(${calendarData.limit}, ${calendarData.totalCount})}">
       </div>
 
       <!-- 0 件案内 -->
       <p class="muted" th:if="${calendarData.items.isEmpty() && calendarData.milestones.isEmpty()}"
-         style="margin:0.5rem 0 0.75rem;">
+         style="margin:0.5rem 0 0.75rem;" th:text="#{calendar.empty}">
         この期間に該当するチケット・マイルストーンはありません。
       </p>
 
@@ -183,7 +183,7 @@
                     + (${!cell.holidays.isEmpty()} ? ' cal-holiday' : '')">
                 <div class="calendar-cell-header">
                   <span class="calendar-day-number" th:text="${cell.date.dayOfMonth}">1</span>
-                  <span class="calendar-today-badge" th:if="${cell.today}">今日</span>
+                  <span class="calendar-today-badge" th:if="${cell.today}" th:text="#{calendar.today}">今日</span>
                   <div class="calendar-holiday-names" th:if="${!cell.holidays.isEmpty()}">
                     <span class="calendar-holiday-label"
                           th:each="h : ${cell.holidays}"
@@ -213,7 +213,7 @@
                         class="calendar-more-btn"
                         th:if="${cell.overflowCount > 0}"
                         th:attr="data-date=${cell.date}"
-                        th:text="'他 ' + ${cell.overflowCount} + ' 件'">他 2 件</button>
+                        th:text="#{calendar.moreCount(${cell.overflowCount})}">他 2 件</button>
               </td>
             </tr>
           </tbody>
@@ -228,8 +228,8 @@
     <div class="calendar-modal-backdrop" data-modal-close="true"></div>
     <div class="calendar-modal-dialog">
       <div class="calendar-modal-header">
-        <h3 id="calendar-modal-title">2026-12-23 の予定一覧</h3>
-        <button type="button" class="btn btn-sm" data-modal-close="true" aria-label="閉じる">閉じる</button>
+        <h3 id="calendar-modal-title">2026-12-23</h3>
+        <button type="button" class="btn btn-sm" data-modal-close="true" th:aria-label="#{common.close}" th:text="#{common.close}">閉じる</button>
       </div>
       <div id="calendar-modal-holidays" class="calendar-modal-holidays"></div>
       <ul id="calendar-modal-list" class="calendar-modal-list"></ul>
@@ -237,8 +237,9 @@
   </div>
 
   <script id="calendar-day-details" type="application/json" th:utext="${dayDetailsJson}">{}</script>
-  <script>
+  <script th:inline="javascript">
     (function () {
+      const I18N_MODAL_TITLE = /*[[#{calendar.modal.titleTemplate}]]*/ '{0} の予定一覧（全 {1} 件）';
       const dataEl = document.getElementById('calendar-day-details');
       const modal = document.getElementById('calendar-day-modal');
       const titleEl = document.getElementById('calendar-modal-title');
@@ -260,7 +261,9 @@
       function openModal(dateStr) {
         const payload = dayDetails[dateStr];
         if (!payload) return;
-        titleEl.textContent = dateStr + ' の予定一覧（全 ' + payload.entries.length + ' 件）';
+        titleEl.textContent = I18N_MODAL_TITLE
+          .replace('{0}', dateStr)
+          .replace('{1}', String(payload.entries.length));
         holidaysEl.innerHTML = '';
         if (payload.holidays && payload.holidays.length > 0) {
           payload.holidays.forEach(function (name) {

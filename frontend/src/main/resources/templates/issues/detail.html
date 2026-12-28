@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('#' + ${issue.id} + ' ' + ${issue.subject})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
@@ -14,19 +14,19 @@
           <span class="badge" th:text="${issue.statusName}">新規</span>
           <h1 th:text="'#' + ${issue.id} + ' ' + ${issue.subject}" style="margin-top:0.35rem;">Subject</h1>
           <p class="muted" style="margin:0;">
-            プロジェクト: <a th:href="@{/projects/{id}(id=${issue.projectId})}" th:text="${issue.projectName}">Project</a>
-            / 作成者: <span th:text="${issue.authorName}">Author</span>
+            <span th:text="#{common.project}">プロジェクト</span>: <a th:href="@{/projects/{id}(id=${issue.projectId})}" th:text="${issue.projectName}">Project</a>
+            / <span th:text="#{issue.detail.author}">作成者</span>: <span th:text="${issue.authorName}">Author</span>
             <th:block th:if="${issue.parentId != null}">
-              / 親チケット: <a th:href="@{/issues/{id}(id=${issue.parentId})}" th:text="'#' + ${issue.parentId}">#1</a>
+              / <span th:text="#{issue.detail.parent}">親チケット</span>: <a th:href="@{/issues/{id}(id=${issue.parentId})}" th:text="'#' + ${issue.parentId}">#1</a>
             </th:block>
           </p>
         </div>
         <div style="display:flex; gap:0.5rem;">
-          <a th:href="@{/issues/{id}/edit(id=${issue.id})}" class="btn btn-primary">編集</a>
-          <a th:href="@{/issues(projectId=${issue.projectId})}" class="btn">一覧へ</a>
+          <a th:href="@{/issues/{id}/edit(id=${issue.id})}" class="btn btn-primary" th:text="#{common.edit}">編集</a>
+          <a th:href="@{/issues(projectId=${issue.projectId})}" class="btn" th:text="#{common.backToListShort}">一覧へ</a>
           <form th:action="@{/issues/{id}/delete(id=${issue.id})}" method="post" style="margin:0;">
             <button type="submit" class="btn btn-danger"
-                    data-confirm="このチケットを削除しますか？">削除</button>
+                    th:data-confirm="#{issue.confirm.delete}" th:text="#{common.delete}">削除</button>
           </form>
         </div>
       </div>
@@ -34,29 +34,29 @@
       <table style="margin-bottom:1rem;">
         <tbody>
           <tr>
-            <th>優先度</th>
+            <th th:text="#{issue.col.priority}">優先度</th>
             <td th:text="${issue.priorityName}">通常</td>
-            <th>担当者</th>
+            <th th:text="#{issue.col.assignee}">担当者</th>
             <td>
               <span th:if="${issue.assigneeName != null}" th:text="${issue.assigneeName}">User</span>
-              <span class="badge" th:if="${issue.assigneeName == null && issue.assigneeGroupName != null}" th:text="'グループ: ' + ${issue.assigneeGroupName}">Group</span>
-              <span th:if="${issue.assigneeName == null && issue.assigneeGroupName == null}">未割り当て</span>
+              <span class="badge" th:if="${issue.assigneeName == null && issue.assigneeGroupName != null}" th:text="#{common.groupPrefix(${issue.assigneeGroupName})}">Group</span>
+              <span th:if="${issue.assigneeName == null && issue.assigneeGroupName == null}" th:text="#{common.unassigned}">未割り当て</span>
             </td>
           </tr>
           <tr>
-            <th>開始予定日 / 期日</th>
+            <th th:text="#{issue.detail.plannedDates}">開始予定日 / 期日</th>
             <td th:text="(${issue.startDate != null} ? ${issue.startDate} : '-') + ' 〜 ' + (${issue.dueDate != null} ? ${issue.dueDate} : '-')">-</td>
-            <th>開始日 / 完了日</th>
+            <th th:text="#{issue.detail.actualDates}">開始日 / 完了日</th>
             <td th:text="(${issue.actualStartDate != null} ? ${issue.actualStartDate} : '-') + ' 〜 ' + (${issue.actualEndDate != null} ? ${issue.actualEndDate} : '-')">-</td>
           </tr>
           <tr>
-            <th>バージョン</th>
+            <th th:text="#{common.version}">バージョン</th>
             <td th:text="${issue.versionName != null} ? ${issue.versionName} : '-'">-</td>
-            <th>予定工数</th>
-            <td th:text="${issue.estimatedHours != null} ? ${issue.estimatedHours} + ' 時間' : '-'">-</td>
+            <th th:text="#{issue.col.estimatedHours}">予定工数</th>
+            <td th:text="${issue.estimatedHours != null} ? #{common.hoursValue(${issue.estimatedHours})} : '-'">-</td>
           </tr>
           <tr>
-            <th>進捗率</th>
+            <th th:text="#{issue.col.doneRatio}">進捗率</th>
             <td colspan="3">
               <div style="display:flex; align-items:center; gap:0.5rem;">
                 <div class="progress-bar" style="max-width:160px;">
@@ -69,18 +69,18 @@
         </tbody>
       </table>
 
-      <h3>説明</h3>
+      <h3 th:text="#{common.description}">説明</h3>
       <div class="markdown-body"
            th:if="${renderedDescription != null && !renderedDescription.isEmpty()}"
            th:utext="${renderedDescription}"></div>
       <p class="muted"
-         th:if="${renderedDescription == null || renderedDescription.isEmpty()}">説明はありません。</p>
+         th:if="${renderedDescription == null || renderedDescription.isEmpty()}" th:text="#{common.noDescription}">説明はありません。</p>
     </section>
 
     <div class="grid-2">
       <section class="card">
-        <h2>関連チケット</h2>
-        <p class="muted" th:if="${relations == null || relations.isEmpty()}">関連チケットはありません。</p>
+        <h2 th:text="#{issue.relation.heading}">関連チケット</h2>
+        <p class="muted" th:if="${relations == null || relations.isEmpty()}" th:text="#{issue.relation.empty}">関連チケットはありません。</p>
         <ul th:if="${relations != null && !relations.isEmpty()}">
           <li th:each="r : ${relations}" style="margin-bottom:0.4rem;">
             <span class="badge" th:text="${r.relationType}">relates</span>
@@ -88,47 +88,47 @@
                th:text="'#' + ${r.issueFromId == issue.id ? r.issueToId : r.issueFromId}">#2</a>
             <form th:action="@{/issues/{id}/relations/{rid}/delete(id=${issue.id}, rid=${r.id})}"
                   method="post" style="display:inline;">
-              <button type="submit" class="btn btn-sm">解除</button>
+              <button type="submit" class="btn btn-sm" th:text="#{issue.relation.unlink}">解除</button>
             </form>
           </li>
         </ul>
         <form th:action="@{/issues/{id}/relations(id=${issue.id})}" method="post" class="form-inline" style="margin-top:0.75rem;">
           <div class="form-group">
-            <label for="rel-type">種別</label>
+            <label for="rel-type" th:text="#{issue.relation.typeLabel}">種別</label>
             <select id="rel-type" name="relationType" class="form-control">
-              <option value="relates">関連 (relates)</option>
-              <option value="blocks">ブロック (blocks)</option>
-              <option value="duplicates">重複 (duplicates)</option>
+              <option value="relates" th:text="#{issue.relation.relates}">関連 (relates)</option>
+              <option value="blocks" th:text="#{issue.relation.blocks}">ブロック (blocks)</option>
+              <option value="duplicates" th:text="#{issue.relation.duplicates}">重複 (duplicates)</option>
             </select>
           </div>
           <div class="form-group">
-            <label for="rel-to">チケットID</label>
+            <label for="rel-to" th:text="#{issue.relation.issueIdLabel}">チケットID</label>
             <input id="rel-to" name="issueToId" type="number" min="1" class="form-control" required>
           </div>
-          <button type="submit" class="btn btn-primary btn-sm">追加</button>
+          <button type="submit" class="btn btn-primary btn-sm" th:text="#{common.add}">追加</button>
         </form>
       </section>
 
       <section class="card">
-        <h2>ウォッチャー</h2>
-        <p class="muted" th:if="${watchers == null || watchers.isEmpty()}">ウォッチャーはいません。</p>
+        <h2 th:text="#{issue.watcher.heading}">ウォッチャー</h2>
+        <p class="muted" th:if="${watchers == null || watchers.isEmpty()}" th:text="#{issue.watcher.empty}">ウォッチャーはいません。</p>
         <ul th:if="${watchers != null && !watchers.isEmpty()}">
           <li th:each="w : ${watchers}" style="margin-bottom:0.4rem;">
             <span th:text="${w.displayName} + ' (@' + ${w.username} + ')'">User</span>
             <form th:action="@{/issues/{id}/watchers/{uid}/delete(id=${issue.id}, uid=${w.userId})}"
                   method="post" style="display:inline;">
-              <button type="submit" class="btn btn-sm">削除</button>
+              <button type="submit" class="btn btn-sm" th:text="#{common.delete}">削除</button>
             </form>
           </li>
         </ul>
         <form th:action="@{/issues/{id}/watchers(id=${issue.id})}" method="post" class="form-inline" style="margin-top:0.75rem;">
           <div class="form-group">
-            <label for="w-user">ユーザー</label>
+            <label for="w-user" th:text="#{common.user}">ユーザー</label>
             <select id="w-user" name="userId" class="form-control" required>
               <option th:each="u : ${users}" th:value="${u.id}" th:text="${u.displayName}"></option>
             </select>
           </div>
-          <button type="submit" class="btn btn-primary btn-sm">追加</button>
+          <button type="submit" class="btn btn-primary btn-sm" th:text="#{common.add}">追加</button>
         </form>
       </section>
     </div>
@@ -136,13 +136,13 @@
     <section class="card">
       <div class="page-header" style="margin-bottom:0.5rem;">
         <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-          <h2 style="margin:0;">添付ファイル</h2>
+          <h2 style="margin:0;" th:text="#{issue.attachment.heading}">添付ファイル</h2>
           <span class="badge"
-                th:text="(${attachments != null ? attachments.size() : 0}) + ' / 20 件'">0 / 20 件</span>
+                th:text="#{issue.attachment.countBadge(${attachments != null ? attachments.size() : 0})}">0 / 20 件</span>
         </div>
       </div>
 
-      <p class="muted" th:if="${attachments == null || attachments.isEmpty()}">
+      <p class="muted" th:if="${attachments == null || attachments.isEmpty()}" th:text="#{issue.attachment.empty}">
         添付ファイルはまだありません。
       </p>
 
@@ -150,7 +150,7 @@
         <li class="attachment-item" th:each="att : ${attachments}">
           <a th:if="${att.imagePreviewable}"
              th:href="@{/issues/{id}/attachments/{attId}/preview(id=${issue.id}, attId=${att.id})}"
-             target="_blank" rel="noopener noreferrer" title="別タブで原寸表示">
+             target="_blank" rel="noopener noreferrer" th:title="#{issue.attachment.openNewTab}">
             <img class="attachment-thumb"
                  th:src="@{/issues/{id}/attachments/{attId}/preview(id=${issue.id}, attId=${att.id})}"
                  th:alt="${att.fileName}">
@@ -169,11 +169,11 @@
           </div>
           <div style="display:flex; gap:0.4rem; flex-shrink:0;">
             <a th:href="@{/issues/{id}/attachments/{attId}/download(id=${issue.id}, attId=${att.id})}"
-               class="btn btn-sm">ダウンロード</a>
+               class="btn btn-sm" th:text="#{common.download}">ダウンロード</a>
             <form th:action="@{/issues/{id}/attachments/{attId}/delete(id=${issue.id}, attId=${att.id})}"
                   method="post" style="margin:0;">
               <button type="submit" class="btn btn-sm btn-danger"
-                      data-confirm="この添付ファイルを削除しますか？">削除</button>
+                      th:data-confirm="#{issue.attachment.confirm.delete}" th:text="#{common.delete}">削除</button>
             </form>
           </div>
         </li>
@@ -183,24 +183,24 @@
             enctype="multipart/form-data"
             style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end; margin-top:0.5rem;">
         <div class="form-group" style="margin-bottom:0;">
-          <label for="att-file">ファイル *</label>
+          <label for="att-file" th:text="#{issue.attachment.field.file}">ファイル *</label>
           <input id="att-file" name="file" type="file" class="form-control" required>
         </div>
         <div class="form-group" style="flex:1; min-width:200px; margin-bottom:0;">
-          <label for="att-desc">説明（任意）</label>
+          <label for="att-desc" th:text="#{issue.attachment.field.description}">説明（任意）</label>
           <input id="att-desc" name="description" type="text" class="form-control" maxlength="500"
-                 placeholder="画面キャプチャ・仕様資料の説明など">
+                 th:placeholder="#{issue.attachment.placeholder.description}">
         </div>
-        <button type="submit" class="btn btn-primary btn-sm">添付する</button>
+        <button type="submit" class="btn btn-primary btn-sm" th:text="#{issue.attachment.submit}">添付する</button>
       </form>
-      <p class="muted" style="margin:0.4rem 0 0; font-size:0.82rem;">
+      <p class="muted" style="margin:0.4rem 0 0; font-size:0.82rem;" th:text="#{issue.attachment.hint}">
         ※ 1 ファイル最大 10MB・1 チケット最大 20 件まで（許可形式: PNG, JPEG, GIF, WebP, PDF, TXT, MD, CSV, JSON, XML, LOG, Office, ZIP）
       </p>
     </section>
 
     <section class="card">
-      <h2>関連コミット</h2>
-      <p class="muted" th:if="${relatedCommits == null || relatedCommits.isEmpty()}">関連コミットはありません。</p>
+      <h2 th:text="#{issue.commits.heading}">関連コミット</h2>
+      <p class="muted" th:if="${relatedCommits == null || relatedCommits.isEmpty()}" th:text="#{issue.commits.empty}">関連コミットはありません。</p>
       <ul th:if="${relatedCommits != null && !relatedCommits.isEmpty()}" style="list-style:none; padding-left:0; margin:0;">
         <li th:each="c : ${relatedCommits}" style="border-bottom:1px solid var(--border); padding:0.5rem 0;">
           <a th:href="${c.htmlUrl}" target="_blank" rel="noopener noreferrer">
@@ -214,25 +214,25 @@
     </section>
 
     <section class="card">
-      <h2>履歴・コメント</h2>
-      <p class="muted" th:if="${journals == null || journals.isEmpty()}">履歴やコメントはまだありません。</p>
+      <h2 th:text="#{issue.journal.heading}">履歴・コメント</h2>
+      <p class="muted" th:if="${journals == null || journals.isEmpty()}" th:text="#{issue.journal.empty}">履歴やコメントはまだありません。</p>
       <div th:each="j : ${journals}" th:id="'journal-' + ${j.id}" style="border-bottom:1px solid var(--border); padding:0.75rem 0;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
           <div>
             <strong th:text="${j.userName}">User</strong>
             <span class="muted" th:text="${j.createdAt}">timestamp</span>
             <span class="muted" th:if="${j.updatedAt != null}"
-                  th:text="'（編集済み: ' + ${j.updatedAt} + '）'"
+                  th:text="#{common.editedAt(${j.updatedAt})}"
                   style="font-size:0.85rem; margin-left:0.25rem;">（編集済み）</span>
           </div>
           <div th:if="${j.editable}" style="display:flex; gap:0.35rem; align-items:center;">
             <button type="button" class="btn btn-sm btn-secondary"
                     data-journal-edit-toggle
-                    th:attr="data-journal-id=${j.id}">編集</button>
+                    th:attr="data-journal-id=${j.id}" th:text="#{common.edit}">編集</button>
             <form th:action="@{/issues/{id}/journals/{journalId}/delete(id=${issue.id}, journalId=${j.id})}"
                   method="post" style="display:inline; margin:0;"
-                  data-confirm="このコメントを削除しますか？">
-              <button type="submit" class="btn btn-sm btn-danger">削除</button>
+                  th:data-confirm="#{common.confirm.deleteComment}">
+              <button type="submit" class="btn btn-sm btn-danger" th:text="#{common.delete}">削除</button>
             </form>
           </div>
         </div>
@@ -256,38 +256,38 @@
           <div class="form-group" style="margin-bottom:0.5rem;">
             <div class="md-editor" data-markdown-editor>
               <div class="md-tabs" role="tablist">
-                <button type="button" class="md-tab is-active" data-md-tab="write" role="tab" aria-selected="true">編集</button>
-                <button type="button" class="md-tab" data-md-tab="preview" role="tab" aria-selected="false">プレビュー</button>
+                <button type="button" class="md-tab is-active" data-md-tab="write" role="tab" aria-selected="true" th:text="#{common.edit}">編集</button>
+                <button type="button" class="md-tab" data-md-tab="preview" role="tab" aria-selected="false" th:text="#{markdown.tab.preview}">プレビュー</button>
               </div>
               <textarea name="notes" class="form-control" data-md-input
-                        placeholder="マークダウン記法で記述できます" required
+                        th:placeholder="#{markdown.placeholder}" required
                         th:text="${j.notes}"></textarea>
               <div class="md-preview-pane markdown-body" data-md-preview hidden></div>
             </div>
           </div>
           <div style="display:flex; gap:0.5rem;">
-            <button type="submit" class="btn btn-primary btn-sm">保存</button>
+            <button type="submit" class="btn btn-primary btn-sm" th:text="#{common.save}">保存</button>
             <button type="button" class="btn btn-secondary btn-sm"
                     data-journal-edit-cancel
-                    th:attr="data-journal-id=${j.id}">キャンセル</button>
+                    th:attr="data-journal-id=${j.id}" th:text="#{common.cancel}">キャンセル</button>
           </div>
         </form>
       </div>
 
       <form th:action="@{/issues/{id}/journals(id=${issue.id})}" method="post" style="margin-top:1rem;">
         <div class="form-group">
-          <label for="j-notes">コメントを投稿</label>
+          <label for="j-notes" th:text="#{issue.journal.addLabel}">コメントを投稿</label>
           <div class="md-editor" data-markdown-editor>
             <div class="md-tabs" role="tablist">
-              <button type="button" class="md-tab is-active" data-md-tab="write" role="tab" aria-selected="true">編集</button>
-              <button type="button" class="md-tab" data-md-tab="preview" role="tab" aria-selected="false">プレビュー</button>
+              <button type="button" class="md-tab is-active" data-md-tab="write" role="tab" aria-selected="true" th:text="#{common.edit}">編集</button>
+              <button type="button" class="md-tab" data-md-tab="preview" role="tab" aria-selected="false" th:text="#{markdown.tab.preview}">プレビュー</button>
             </div>
             <textarea id="j-notes" name="notes" class="form-control" data-md-input
-                      placeholder="マークダウン記法で記述できます" required></textarea>
+                      th:placeholder="#{markdown.placeholder}" required></textarea>
             <div class="md-preview-pane markdown-body" data-md-preview hidden></div>
           </div>
         </div>
-        <button type="submit" class="btn btn-primary">投稿する</button>
+        <button type="submit" class="btn btn-primary" th:text="#{common.postBtn}">投稿する</button>
       </form>
     </section>
   </main>

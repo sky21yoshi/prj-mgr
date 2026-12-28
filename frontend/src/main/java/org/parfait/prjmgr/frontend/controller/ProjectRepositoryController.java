@@ -10,6 +10,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectRepositoryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectRepositoryRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.RepositoryCommitDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.RepositoryConnectionTestDto;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
@@ -112,7 +113,7 @@ public class ProjectRepositoryController {
           projectId,
           new ProjectRepositoryRequest(
               owner, repoName, targetBranch, accessToken, clearAccessToken, webhookSecret));
-      redirectAttributes.addFlashAttribute("successMessage", "GitHub リポジトリ連携設定を保存しました。");
+      redirectAttributes.addFlashAttribute("successMessage", MessageResolver.msg("repo.msg.saved"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -137,7 +138,8 @@ public class ProjectRepositoryController {
         redirectAttributes.addFlashAttribute("successMessage", result.message());
       } else {
         redirectAttributes.addFlashAttribute(
-            "errorMessage", result != null ? result.message() : "GitHub への接続テストに失敗しました。");
+            "errorMessage",
+            result != null ? result.message() : MessageResolver.msg("repo.error.testFailed"));
       }
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
@@ -159,7 +161,8 @@ public class ProjectRepositoryController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.deleteProjectRepository(token, projectId);
-      redirectAttributes.addFlashAttribute("successMessage", "GitHub リポジトリ連携を解除しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("repo.msg.disconnected"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }

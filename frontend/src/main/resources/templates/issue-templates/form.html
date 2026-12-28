@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${template != null && template.id != null ? 'テンプレート編集' : '新規テンプレート登録'})}"></head>
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${template != null && template.id != null ? #messages.msg('issueTemplate.form.editTitle') : #messages.msg('issueTemplate.form.newTitle')})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
 
@@ -9,22 +9,22 @@
 
     <section class="card">
       <div class="page-header">
-        <h1 th:text="${template != null && template.id != null ? 'チケットテンプレート編集' : '新規チケットテンプレート登録'}">テンプレート登録</h1>
-        <a th:href="@{/issue-templates}" class="btn">一覧へ戻る</a>
+        <h1 th:text="${template != null && template.id != null ? #messages.msg('issueTemplate.form.editHeading') : #messages.msg('issueTemplate.form.newHeading')}">テンプレート登録</h1>
+        <a th:href="@{/issue-templates}" class="btn" th:text="#{common.backToList}">一覧へ戻る</a>
       </div>
 
       <form th:action="${template != null && template.id != null} ? @{/issue-templates/{id}(id=${template.id})} : @{/issue-templates}" method="post">
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
           <div class="form-group">
-            <label for="t-name">テンプレート名 *</label>
+            <label for="t-name" th:text="#{issueTemplate.form.nameLabel}">テンプレート名 *</label>
             <input id="t-name" name="name" type="text" class="form-control" required maxlength="255"
                    th:value="${template != null ? template.name : ''}">
           </div>
           <div class="form-group">
-            <label for="t-project">対象プロジェクト</label>
+            <label for="t-project" th:text="#{issueTemplate.filter.project}">対象プロジェクト</label>
             <select id="t-project" name="projectId" class="form-control">
               <option value="" th:if="${currentUser != null && currentUser.admin}"
-                      th:selected="${selectedProjectId == null}">全プロジェクト共通（システム管理者のみ）</option>
+                      th:selected="${selectedProjectId == null}" th:text="#{issueTemplate.scope.globalAdminOnly}">全プロジェクト共通（システム管理者のみ）</option>
               <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
                       th:selected="${selectedProjectId == p.id}"></option>
             </select>
@@ -32,7 +32,7 @@
         </div>
 
         <div class="form-group">
-          <label for="t-desc">説明</label>
+          <label for="t-desc" th:text="#{common.description}">説明</label>
           <textarea id="t-desc" name="description" class="form-control" rows="2"
                     th:text="${template != null ? template.description : ''}"></textarea>
         </div>
@@ -41,25 +41,25 @@
           <label style="display:inline-flex; align-items:center; gap:0.4rem;">
             <input type="checkbox" name="active" value="true"
                    th:checked="${template == null || template.active}">
-            有効（一括登録の選択肢に表示する）
+            <span th:text="#{issueTemplate.form.activeLabel}">有効（一括登録の選択肢に表示する）</span>
           </label>
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
-          <h2 style="margin:0;">定型チケット明細 *</h2>
-          <button type="button" class="btn btn-sm" onclick="addTemplateRow()">＋ 明細行を追加</button>
+          <h2 style="margin:0;" th:text="#{issueTemplate.form.itemsHeading}">定型チケット明細 *</h2>
+          <button type="button" class="btn btn-sm" onclick="addTemplateRow()" th:text="#{issueTemplate.form.addRow}">＋ 明細行を追加</button>
         </div>
 
         <table id="template-items-table">
           <thead>
             <tr>
-              <th>トラッカー *</th>
-              <th>ステータス *</th>
-              <th>優先度 *</th>
-              <th>題名 *</th>
-              <th>説明</th>
-              <th>予定工数</th>
-              <th>操作</th>
+              <th th:text="#{issue.form.trackerRequired}">トラッカー *</th>
+              <th th:text="#{issue.form.statusRequired}">ステータス *</th>
+              <th th:text="#{issue.form.priorityRequired}">優先度 *</th>
+              <th th:text="#{issue.form.subjectRequired}">題名 *</th>
+              <th th:text="#{common.description}">説明</th>
+              <th th:text="#{issue.col.estimatedHours}">予定工数</th>
+              <th th:text="#{common.actions}">操作</th>
             </tr>
           </thead>
           <tbody id="template-items-body">
@@ -80,19 +80,19 @@
                 </select>
               </td>
               <td>
-                <input name="itemSubject" type="text" class="form-control" required maxlength="255" placeholder="チケット題名">
+                <input name="itemSubject" type="text" class="form-control" required maxlength="255" th:placeholder="#{issueTemplate.form.itemSubjectPlaceholder}">
               </td>
               <td>
-                <textarea name="itemDescription" class="form-control" rows="2" placeholder="説明（任意・複数行可）"></textarea>
+                <textarea name="itemDescription" class="form-control" rows="2" th:placeholder="#{issueTemplate.form.itemDescPlaceholder}"></textarea>
               </td>
               <td>
                 <input name="itemEstimatedHours" type="number" step="0.25" min="0" class="form-control" style="width:90px;">
               </td>
               <td>
                 <div style="display:flex; gap:0.25rem; flex-wrap:nowrap;">
-                  <button type="button" class="btn btn-sm move-up-btn" onclick="moveTemplateRow(this, -1)" title="上へ移動">↑</button>
-                  <button type="button" class="btn btn-sm move-down-btn" onclick="moveTemplateRow(this, 1)" title="下へ移動">↓</button>
-                  <button type="button" class="btn btn-sm" onclick="removeTemplateRow(this)">削除</button>
+                  <button type="button" class="btn btn-sm move-up-btn" onclick="moveTemplateRow(this, -1)" th:title="#{issueTemplate.form.moveUp}">↑</button>
+                  <button type="button" class="btn btn-sm move-down-btn" onclick="moveTemplateRow(this, 1)" th:title="#{issueTemplate.form.moveDown}">↓</button>
+                  <button type="button" class="btn btn-sm" onclick="removeTemplateRow(this)" th:text="#{common.delete}">削除</button>
                 </div>
               </td>
             </tr>
@@ -127,9 +127,9 @@
               </td>
               <td>
                 <div style="display:flex; gap:0.25rem; flex-wrap:nowrap;">
-                  <button type="button" class="btn btn-sm move-up-btn" onclick="moveTemplateRow(this, -1)" title="上へ移動">↑</button>
-                  <button type="button" class="btn btn-sm move-down-btn" onclick="moveTemplateRow(this, 1)" title="下へ移動">↓</button>
-                  <button type="button" class="btn btn-sm" onclick="removeTemplateRow(this)">削除</button>
+                  <button type="button" class="btn btn-sm move-up-btn" onclick="moveTemplateRow(this, -1)" th:title="#{issueTemplate.form.moveUp}">↑</button>
+                  <button type="button" class="btn btn-sm move-down-btn" onclick="moveTemplateRow(this, 1)" th:title="#{issueTemplate.form.moveDown}">↓</button>
+                  <button type="button" class="btn btn-sm" onclick="removeTemplateRow(this)" th:text="#{common.delete}">削除</button>
                 </div>
               </td>
             </tr>
@@ -137,14 +137,16 @@
         </table>
 
         <div style="margin-top:1.25rem; display:flex; gap:0.5rem;">
-          <button type="submit" class="btn btn-primary">保存する</button>
-          <a th:href="@{/issue-templates}" class="btn">キャンセル</a>
+          <button type="submit" class="btn btn-primary" th:text="#{common.saveBtn}">保存する</button>
+          <a th:href="@{/issue-templates}" class="btn" th:text="#{common.cancel}">キャンセル</a>
         </div>
       </form>
     </section>
   </main>
 
-  <script>
+  <script th:inline="javascript">
+    const I18N_MIN_ONE_ITEM = /*[[#{issueTemplate.js.minOneItem}]]*/ '明細は1件以上必要です。';
+
     function updateMoveButtons() {
       const rows = document.querySelectorAll('#template-items-body .template-item-row');
       rows.forEach((row, index) => {
@@ -180,7 +182,7 @@
     function removeTemplateRow(btn) {
       const tbody = document.getElementById('template-items-body');
       if (tbody.querySelectorAll('.template-item-row').length <= 1) {
-        alert('明細は1件以上必要です。');
+        alert(I18N_MIN_ONE_ITEM);
         return;
       }
       btn.closest('tr').remove();

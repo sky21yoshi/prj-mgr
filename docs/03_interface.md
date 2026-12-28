@@ -26,9 +26,14 @@ Authorization: Bearer <accessToken>
   - `GET /actuator/health`, `GET /actuator/info`
 - 上記以外の `/api/**` はすべて認証必須です。未認証の場合は `401 Unauthorized` が返却されます。
 
-### 1.3 コンテンツタイプ
+### 1.3 コンテンツタイプ・言語指定（多言語対応）
 
 - リクエスト／レスポンスともに `application/json`（UTF-8）を使用します。
+- **言語指定ヘッダー（`Accept-Language`）**:
+  - 対応言語: 日本語（`ja`、既定）および英語（`en`）。
+  - `Accept-Language: en` 指定時は、エラーメッセージ・Bean Validation 詳細・活動種別ラベル・履歴差分ラベル等を英語メッセージカタログ（`messages_en.properties`）で返却します。
+  - ヘッダー未指定または未対応言語（例: `fr`）の場合は、OS 既定ロケールに依存せず日本語（`ja`、`messages.properties`）へフォールバックします。
+  - Frontend の `BackendApiClient` は、HTTP リクエストコンテキスト上の現在ロケールが `en` の場合のみ `Accept-Language: en` を付与し、それ以外およびリクエスト外スレッドでは `Accept-Language: ja` を自動付与します。
 
 ### 1.4 共通エラーレスポンス
 

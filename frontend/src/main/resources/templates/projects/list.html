@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('プロジェクト一覧')}"></head>
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{project.list.title})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
 
@@ -9,11 +9,11 @@
 
     <section class="card">
       <div class="page-header">
-        <h1>プロジェクト一覧</h1>
-        <a th:href="@{/projects/new}" class="btn btn-primary">新規プロジェクト作成</a>
+        <h1 th:text="#{project.list.title}">プロジェクト一覧</h1>
+        <a th:href="@{/projects/new}" class="btn btn-primary" th:text="#{project.form.createHeading}">新規プロジェクト作成</a>
       </div>
 
-      <p class="muted" th:if="${projects == null || projects.isEmpty()}">
+      <p class="muted" th:if="${projects == null || projects.isEmpty()}" th:text="#{project.list.empty}">
         登録されているプロジェクトはありません。
       </p>
 
@@ -21,11 +21,11 @@
         <thead>
           <tr>
             <th>ID</th>
-            <th>識別子</th>
-            <th>プロジェクト名</th>
-            <th>ステータス</th>
-            <th>公開</th>
-            <th>操作</th>
+            <th th:text="#{project.col.identifier}">識別子</th>
+            <th th:text="#{project.col.name}">プロジェクト名</th>
+            <th th:text="#{issue.col.status}">ステータス</th>
+            <th th:text="#{project.col.public}">公開</th>
+            <th th:text="#{common.actions}">操作</th>
           </tr>
         </thead>
         <tbody>
@@ -34,10 +34,10 @@
             <td th:text="${p.identifier}">prj-1</td>
             <td><a th:href="@{/projects/{id}(id=${p.id})}" th:text="${p.name}">Project</a></td>
             <td><span class="badge" th:text="${p.status}">ACTIVE</span></td>
-            <td th:text="${p.publicProject ? '公開' : '非公開'}">公開</td>
+            <td th:text="${p.publicProject ? #messages.msg('project.public.yes') : #messages.msg('project.public.no')}">公開</td>
             <td>
-              <a th:href="@{/issues(projectId=${p.id})}" class="btn btn-sm">チケット</a>
-              <a th:href="@{/projects/{id}/edit(id=${p.id})}" class="btn btn-sm">編集</a>
+              <a th:href="@{/issues(projectId=${p.id})}" class="btn btn-sm" th:text="#{nav.issues}">チケット</a>
+              <a th:href="@{/projects/{id}/edit(id=${p.id})}" class="btn btn-sm" th:text="#{common.edit}">編集</a>
             </td>
           </tr>
         </tbody>

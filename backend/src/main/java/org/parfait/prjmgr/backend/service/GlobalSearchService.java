@@ -29,6 +29,7 @@ import org.parfait.prjmgr.backend.repository.NewsRepository;
 import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.RepositoryCommitRepository;
 import org.parfait.prjmgr.backend.repository.WikiPageRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -144,7 +145,8 @@ public class GlobalSearchService {
 
     String trimmedQuery = query != null ? query.trim() : "";
     if (trimmedQuery.length() > MAX_QUERY_LENGTH) {
-      throw new IllegalArgumentException("検索キーワードは" + MAX_QUERY_LENGTH + "文字以内で入力してください");
+      throw new IllegalArgumentException(
+          MessageResolver.msg("search.error.queryMax", MAX_QUERY_LENGTH));
     }
 
     Map<String, Long> emptyFacets = createEmptyFacets();
@@ -497,7 +499,7 @@ public class GlobalSearchService {
     OffsetDateTime dt = issue.getUpdatedAt() != null ? issue.getUpdatedAt() : issue.getCreatedAt();
     return new GlobalSearchItemResponse(
         TYPE_ISSUE,
-        "チケット",
+        MessageResolver.msg("search.type.issue"),
         issue.getId(),
         null,
         issue.getProject().getId(),
@@ -531,7 +533,7 @@ public class GlobalSearchService {
     Issue issue = journal.getIssue();
     return new GlobalSearchItemResponse(
         TYPE_COMMENT,
-        "チケットコメント",
+        MessageResolver.msg("search.type.issueComment"),
         journal.getId(),
         issue.getId(),
         issue.getProject().getId(),
@@ -551,7 +553,7 @@ public class GlobalSearchService {
     String firstLine = extractFirstLine(commit.getMessage());
     return new GlobalSearchItemResponse(
         TYPE_COMMIT,
-        "コミット",
+        MessageResolver.msg("search.type.commit"),
         commit.getId(),
         null,
         project.getId(),
@@ -570,11 +572,11 @@ public class GlobalSearchService {
             : news.getContent();
     return new GlobalSearchItemResponse(
         TYPE_NEWS,
-        "お知らせ",
+        MessageResolver.msg("search.type.news"),
         news.getId(),
         null,
         project != null ? project.getId() : null,
-        project != null ? project.getName() : "システム全体",
+        project != null ? project.getName() : MessageResolver.msg("activity.label.systemGlobal"),
         news.getTitle(),
         buildSnippet(sourceText, terms),
         news.getAuthor().getDisplayName(),
@@ -586,11 +588,11 @@ public class GlobalSearchService {
     Project project = news.getProject();
     return new GlobalSearchItemResponse(
         TYPE_NEWS_COMMENT,
-        "お知らせコメント",
+        MessageResolver.msg("search.type.newsComment"),
         comment.getId(),
         news.getId(),
         project != null ? project.getId() : null,
-        project != null ? project.getName() : "システム全体",
+        project != null ? project.getName() : MessageResolver.msg("activity.label.systemGlobal"),
         news.getTitle(),
         buildSnippet(comment.getContent(), terms),
         comment.getUser().getDisplayName(),
@@ -602,7 +604,10 @@ public class GlobalSearchService {
       Project project =
           projectRepository
               .findById(projectId)
-              .orElseThrow(() -> new ResourceNotFoundException("プロジェクトが見つかりません: " + projectId));
+              .orElseThrow(
+                  () ->
+                      new ResourceNotFoundException(
+                          MessageResolver.msg("project.error.notFound", projectId)));
       authorizationService.requireProjectView(project, userId);
       return Set.of(project.getId());
     }
@@ -650,7 +655,7 @@ public class GlobalSearchService {
 
   private String extractFirstLine(String text) {
     if (text == null || text.isBlank()) {
-      return "(メッセージなし)";
+      return MessageResolver.msg("activity.label.noMessage");
     }
     String first = text.split("\\R", 2)[0].trim();
     return first.length() > 80 ? first.substring(0, 80) + "..." : first;

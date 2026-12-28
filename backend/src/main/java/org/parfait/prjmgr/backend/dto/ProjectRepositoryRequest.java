@@ -15,16 +15,18 @@ import jakarta.validation.constraints.Size;
  * @param webhookSecret Webhook 署名検証シークレット（新規登録時必須、更新時空欄は既存値維持）
  */
 public record ProjectRepositoryRequest(
-    @NotBlank(message = "オーナー名は必須です")
-        @Size(max = 100, message = "オーナー名は100文字以内で指定してください")
-        @Pattern(regexp = "^[A-Za-z0-9._-]+$", message = "オーナー名は半角英数字・ドット・ハイフン・アンダースコアのみ使用できます")
+    @NotBlank(message = "{validation.repository.owner.required}")
+        @Size(max = 100, message = "{validation.repository.owner.size}")
+        @Pattern(regexp = "^[A-Za-z0-9._-]+$", message = "{validation.repository.owner.pattern}")
         String owner,
-    @NotBlank(message = "リポジトリ名は必須です")
-        @Size(max = 100, message = "リポジトリ名は100文字以内で指定してください")
-        @Pattern(regexp = "^[A-Za-z0-9._-]+$", message = "リポジトリ名は半角英数字・ドット・ハイフン・アンダースコアのみ使用できます")
+    @NotBlank(message = "{validation.repository.name.required}")
+        @Size(max = 100, message = "{validation.repository.name.size}")
+        @Pattern(regexp = "^[A-Za-z0-9._-]+$", message = "{validation.repository.name.pattern}")
         String repoName,
-    @NotBlank(message = "対象ブランチは必須です") @Size(max = 255, message = "対象ブランチは255文字以内で指定してください")
+    @NotBlank(message = "{validation.repository.branch.required}")
+        @Size(max = 255, message = "{validation.repository.branch.size}")
         String targetBranch,
-    @Size(max = 500, message = "Personal Access Token が長すぎます") String accessToken,
+    @Size(max = 500, message = "{validation.repository.token.size}") String accessToken,
     boolean clearAccessToken,
-    @Size(max = 255, message = "Webhook シークレットは255文字以内で指定してください") String webhookSecret) {}
+    @Size(max = 255, message = "{validation.repository.webhookSecret.size}")
+        String webhookSecret) {}

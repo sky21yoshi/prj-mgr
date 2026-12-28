@@ -14,6 +14,7 @@ import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HolidayDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HolidayRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SearchFilterSessionStore;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -60,7 +61,8 @@ public class AdminHolidayController {
     String token = sessionAuthHelper.requireToken(session);
     UserDto currentUser = sessionAuthHelper.getCurrentUser(session);
     if (currentUser == null || !currentUser.admin()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "システム管理者権限が必要です");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("admin.error.required"));
       return "redirect:/";
     }
     if (SearchFilterSessionStore.isResetRequest(request)) {
@@ -146,18 +148,21 @@ public class AdminHolidayController {
     String token = sessionAuthHelper.requireToken(session);
     UserDto currentUser = sessionAuthHelper.getCurrentUser(session);
     if (currentUser == null || !currentUser.admin()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "システム管理者権限が必要です");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("admin.error.required"));
       return "redirect:/";
     }
     if (holidayDate == null || name == null || name.isBlank()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "日付と名称は必須です。");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("admin.holiday.error.required"));
       return redirectPath(year);
     }
     try {
       HolidayDto created =
           apiClient.createHoliday(token, new HolidayRequest(holidayDate, name.trim(), holidayType));
       redirectAttributes.addFlashAttribute(
-          "successMessage", "祝日・休日「" + created.holidayDate() + " " + created.name() + "」を登録しました。");
+          "successMessage",
+          MessageResolver.msg("admin.holiday.msg.created", created.holidayDate(), created.name()));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -189,11 +194,13 @@ public class AdminHolidayController {
     String token = sessionAuthHelper.requireToken(session);
     UserDto currentUser = sessionAuthHelper.getCurrentUser(session);
     if (currentUser == null || !currentUser.admin()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "システム管理者権限が必要です");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("admin.error.required"));
       return "redirect:/";
     }
     if (holidayDate == null || name == null || name.isBlank()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "日付と名称は必須です。");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("admin.holiday.error.required"));
       return redirectPath(year);
     }
     try {
@@ -201,7 +208,8 @@ public class AdminHolidayController {
           apiClient.updateHoliday(
               token, id, new HolidayRequest(holidayDate, name.trim(), holidayType));
       redirectAttributes.addFlashAttribute(
-          "successMessage", "祝日・休日「" + updated.holidayDate() + " " + updated.name() + "」を更新しました。");
+          "successMessage",
+          MessageResolver.msg("admin.holiday.msg.updated", updated.holidayDate(), updated.name()));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -226,12 +234,14 @@ public class AdminHolidayController {
     String token = sessionAuthHelper.requireToken(session);
     UserDto currentUser = sessionAuthHelper.getCurrentUser(session);
     if (currentUser == null || !currentUser.admin()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "システム管理者権限が必要です");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("admin.error.required"));
       return "redirect:/";
     }
     try {
       apiClient.deleteHoliday(token, id);
-      redirectAttributes.addFlashAttribute("successMessage", "祝日・休日を削除しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("admin.holiday.msg.deleted"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }

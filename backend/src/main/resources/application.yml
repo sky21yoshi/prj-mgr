@@ -4,6 +4,11 @@ server:
 spring:
   application:
     name: prj-mgr-backend
+  messages:
+    basename: messages
+    encoding: UTF-8
+    fallback-to-system-locale: false
+    use-code-as-default-message: true
   servlet:
     multipart:
       max-file-size: 12MB

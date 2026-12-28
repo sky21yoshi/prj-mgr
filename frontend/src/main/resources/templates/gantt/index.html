@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('ガントチャート')}"></head>
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{gantt.title})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
   <link rel="stylesheet" th:href="@{/css/gantt.css}">
@@ -11,139 +11,140 @@
     <section class="card">
       <div class="page-header">
         <div>
-          <h1>ガントチャート</h1>
+          <h1 th:text="#{gantt.title}">ガントチャート</h1>
           <span class="muted"
-                th:text="'表示件数: ' + ${ganttData.items.size()} + ' 件（全一致: ' + ${ganttData.totalCount} + ' 件）'">
+                th:text="#{gantt.countSummary(${ganttData.items.size()}, ${ganttData.totalCount})}">
             表示件数: 0 件
           </span>
         </div>
         <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-          <a th:href="@{/issues(projectId=${selectedProjectId})}" class="btn">チケット一覧</a>
-          <a th:href="@{/issues/new(projectId=${selectedProjectId})}" class="btn btn-primary">新規チケット起票</a>
+          <a th:href="@{/issues(projectId=${selectedProjectId})}" class="btn" th:text="#{project.nav.issues}">チケット一覧</a>
+          <a th:href="@{/issues/new(projectId=${selectedProjectId})}" class="btn btn-primary" th:text="#{issue.list.new}">新規チケット起票</a>
         </div>
       </div>
 
       <form th:action="@{/gantt}" method="get" class="form-inline" style="margin-bottom:1rem;">
         <div class="form-group">
-          <label for="g-project">プロジェクト</label>
+          <label for="g-project" th:text="#{common.project}">プロジェクト</label>
           <select id="g-project" name="projectId" class="form-control">
-            <option value="">すべて</option>
+            <option value="" th:text="#{common.all}">すべて</option>
             <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
                     th:selected="${selectedProjectId == p.id}"></option>
           </select>
         </div>
         <div class="form-group">
-          <label for="g-tracker">トラッカー</label>
+          <label for="g-tracker" th:text="#{issue.col.tracker}">トラッカー</label>
           <select id="g-tracker" name="trackerId" class="form-control">
-            <option value="">すべて</option>
+            <option value="" th:text="#{common.all}">すべて</option>
             <option th:each="t : ${masters.trackers}" th:value="${t.id}" th:text="${t.name}"
                     th:selected="${selectedTrackerId == t.id}"></option>
           </select>
         </div>
         <div class="form-group">
-          <label for="g-status">ステータス</label>
+          <label for="g-status" th:text="#{issue.col.status}">ステータス</label>
           <select id="g-status" name="statusId" class="form-control">
-            <option value="open" th:selected="${selectedStatusId == 'open'}">未クローズ</option>
-            <option value="all" th:selected="${selectedStatusId == 'all'}">すべて</option>
+            <option value="open" th:selected="${selectedStatusId == 'open'}" th:text="#{common.filter.open}">未クローズ</option>
+            <option value="all" th:selected="${selectedStatusId == 'all'}" th:text="#{common.all}">すべて</option>
             <option th:each="s : ${masters.statuses}" th:value="${s.id}" th:text="${s.name}"
                     th:selected="${selectedStatusId != null && selectedStatusId == s.id.toString()}"></option>
           </select>
         </div>
         <div class="form-group">
-          <label for="g-priority">優先度</label>
+          <label for="g-priority" th:text="#{issue.col.priority}">優先度</label>
           <select id="g-priority" name="priorityId" class="form-control">
-            <option value="">すべて</option>
+            <option value="" th:text="#{common.all}">すべて</option>
             <option th:each="pr : ${masters.priorities}" th:value="${pr.id}" th:text="${pr.name}"
                     th:selected="${selectedPriorityId == pr.id}"></option>
           </select>
         </div>
         <div class="form-group">
-          <label for="g-assignee">担当者</label>
+          <label for="g-assignee" th:text="#{issue.col.assignee}">担当者</label>
           <select id="g-assignee" name="assignee" class="form-control">
-            <option value="">すべて</option>
-            <option value="unassigned" th:selected="${selectedAssignee == 'unassigned'}">未割り当て</option>
-            <optgroup label="ユーザー" th:if="${users != null && !users.isEmpty()}">
+            <option value="" th:text="#{common.all}">すべて</option>
+            <option value="unassigned" th:selected="${selectedAssignee == 'unassigned'}" th:text="#{common.unassigned}">未割り当て</option>
+            <optgroup th:label="#{common.user}" th:if="${users != null && !users.isEmpty()}">
               <option th:each="u : ${users}" th:value="'user:' + ${u.id}"
                       th:text="${u.displayName} + ' (@' + ${u.username} + ')'"
                       th:selected="${selectedAssignee == 'user:' + u.id}"></option>
             </optgroup>
-            <optgroup label="グループ" th:if="${groups != null && !groups.isEmpty()}">
+            <optgroup th:label="#{common.group}" th:if="${groups != null && !groups.isEmpty()}">
               <option th:each="g : ${groups}" th:value="'group:' + ${g.id}" th:text="${g.name}"
                       th:selected="${selectedAssignee == 'group:' + g.id}"></option>
             </optgroup>
           </select>
         </div>
         <div class="form-group">
-          <label for="g-version">対象バージョン</label>
+          <label for="g-version" th:text="#{issue.form.version}">対象バージョン</label>
           <select id="g-version" name="versionId" class="form-control"
                   th:disabled="${selectedProjectId == null}">
-            <option value="" th:text="${selectedProjectId == null} ? 'プロジェクトを選択' : 'すべて'">すべて</option>
+            <option value="" th:text="${selectedProjectId == null} ? #{gantt.filter.selectProject} : #{common.all}">すべて</option>
             <option th:each="v : ${versions}" th:value="${v.id}" th:text="${v.name}"
                     th:selected="${selectedVersionId == v.id}"></option>
           </select>
         </div>
         <div class="form-group">
-          <label for="g-kw">キーワード</label>
+          <label for="g-kw" th:text="#{common.filter.keyword}">キーワード</label>
           <input id="g-kw" name="keyword" type="text" class="form-control"
-                 th:value="${keyword}" placeholder="題名・説明">
+                 th:value="${keyword}" th:placeholder="#{issue.filter.keywordPlaceholder}">
         </div>
         <div class="form-group">
-          <label for="g-limit">表示件数</label>
+          <label for="g-limit" th:text="#{common.filter.pageSize}">表示件数</label>
           <select id="g-limit" name="limit" class="form-control">
-            <option th:each="l : ${allowedLimits}" th:value="${l}" th:text="${l} + '件'"
+            <option th:each="l : ${allowedLimits}" th:value="${l}" th:text="#{common.pageSizeOption(${l})}"
                     th:selected="${selectedLimit == l}"></option>
           </select>
         </div>
-        <button type="submit" class="btn btn-primary">絞り込み</button>
-        <a th:href="@{/gantt(reset=1)}" class="btn">リセット</a>
+        <button type="submit" class="btn btn-primary" th:text="#{common.filter.submit}">絞り込み</button>
+        <a th:href="@{/gantt(reset=1)}" class="btn" th:text="#{common.reset}">リセット</a>
       </form>
 
       <div id="gantt-truncated-warning" class="gantt-warning" th:if="${ganttData.truncated}"
-           th:text="'条件に一致するチケットが ' + ${ganttData.totalCount} + ' 件あるため、先頭 ' + ${ganttData.maxItems} + ' 件のみ表示しています。絞り込み条件または表示件数を調整してください。'">
+           th:text="#{gantt.truncated(${ganttData.totalCount}, ${ganttData.maxItems})}">
       </div>
 
       <div class="gantt-toolbar">
-        <div class="gantt-toolbar-group" role="group" aria-label="表示粒度切替">
-          <button type="button" class="btn btn-sm gantt-scale-btn active" data-scale="day">日</button>
-          <button type="button" class="btn btn-sm gantt-scale-btn" data-scale="week">週</button>
-          <button type="button" class="btn btn-sm gantt-scale-btn" data-scale="month">月</button>
+        <div class="gantt-toolbar-group" role="group" th:aria-label="#{gantt.toolbar.scaleAria}">
+          <button type="button" class="btn btn-sm gantt-scale-btn active" data-scale="day" th:text="#{gantt.scale.day}">日</button>
+          <button type="button" class="btn btn-sm gantt-scale-btn" data-scale="week" th:text="#{gantt.scale.week}">週</button>
+          <button type="button" class="btn btn-sm gantt-scale-btn" data-scale="month" th:text="#{gantt.scale.month}">月</button>
         </div>
 
-        <div class="gantt-toolbar-group" role="group" aria-label="表示期間移動">
-          <button type="button" id="gantt-prev-btn" class="btn btn-sm">◀ 前の期間</button>
-          <button type="button" id="gantt-today-btn" class="btn btn-sm">今日へ移動</button>
-          <button type="button" id="gantt-next-btn" class="btn btn-sm">次の期間 ▶</button>
+        <div class="gantt-toolbar-group" role="group" th:aria-label="#{gantt.toolbar.rangeAria}">
+          <button type="button" id="gantt-prev-btn" class="btn btn-sm" th:text="#{gantt.nav.prev}">◀ 前の期間</button>
+          <button type="button" id="gantt-today-btn" class="btn btn-sm" th:text="#{gantt.nav.today}">今日へ移動</button>
+          <button type="button" id="gantt-next-btn" class="btn btn-sm" th:text="#{gantt.nav.next}">次の期間 ▶</button>
           <span id="gantt-range-label" class="muted" style="font-size:0.85rem; margin-left:0.4rem;"></span>
         </div>
 
         <div class="gantt-toolbar-group">
           <label class="gantt-toggle-label">
             <input type="checkbox" id="gantt-show-actual" checked>
-            実績バーを表示
+            <span th:text="#{gantt.toggle.actual}">実績バーを表示</span>
           </label>
           <label class="gantt-toggle-label" style="margin-left:0.5rem;">
             <input type="checkbox" id="gantt-show-progress-line">
-            イナズマ線を表示
+            <span th:text="#{gantt.toggle.progressLine}">イナズマ線を表示</span>
           </label>
           <input type="date" id="gantt-progress-line-date" class="form-control gantt-date-input"
-                 th:value="${ganttData.today}" aria-label="イナズマ線の基準日" disabled>
+                 th:value="${ganttData.today}" th:aria-label="#{gantt.progressLineDateAria}" disabled>
         </div>
       </div>
 
-      <div class="gantt-legend" aria-label="凡例">
-        <span class="gantt-legend-item"><span class="gantt-legend-swatch plan"></span>予定期間</span>
-        <span class="gantt-legend-item"><span class="gantt-legend-swatch progress"></span>進捗率</span>
-        <span class="gantt-legend-item"><span class="gantt-legend-swatch actual"></span>実績期間</span>
-        <span class="gantt-legend-item"><span class="gantt-legend-swatch delayed"></span>遅延（期日超過・未完了）</span>
-        <span class="gantt-legend-item"><span class="gantt-legend-swatch marker"></span>片側日付マーカー</span>
-        <span class="gantt-legend-item"><span class="gantt-legend-swatch holiday"></span>祝日・休日</span>
-        <span class="gantt-legend-item"><span class="gantt-legend-swatch today"></span>今日ライン（JST）</span>
-        <span class="gantt-legend-item"><span class="gantt-legend-swatch progress-line"></span>イナズマ線（進捗線）</span>
-        <span class="gantt-legend-item"><span class="gantt-legend-swatch milestone"></span>マイルストーン（バージョン期日）</span>
+      <div class="gantt-legend" th:aria-label="#{common.legend}">
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch plan"></span><span th:text="#{gantt.legend.plan}">予定期間</span></span>
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch progress"></span><span th:text="#{issue.col.doneRatio}">進捗率</span></span>
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch actual"></span><span th:text="#{gantt.legend.actual}">実績期間</span></span>
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch delayed"></span><span th:text="#{gantt.legend.delayed}">遅延（期日超過・未完了）</span></span>
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch marker"></span><span th:text="#{gantt.legend.marker}">片側日付マーカー</span></span>
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch holiday"></span><span th:text="#{gantt.legend.holiday}">祝日・休日</span></span>
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch today"></span><span th:text="#{gantt.legend.today}">今日ライン（JST）</span></span>
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch progress-line"></span><span th:text="#{gantt.legend.progressLine}">イナズマ線（進捗線）</span></span>
+        <span class="gantt-legend-item"><span class="gantt-legend-swatch milestone"></span><span th:text="#{gantt.legend.milestone}">マイルストーン（バージョン期日）</span></span>
       </div>
 
       <div id="gantt-empty-message" class="gantt-empty"
-           th:if="${ganttData.items == null || ganttData.items.isEmpty()}">
+           th:if="${ganttData.items == null || ganttData.items.isEmpty()}"
+           th:text="#{gantt.empty}">
         表示対象のチケットがありません。
       </div>
 
@@ -156,7 +157,39 @@
 
   <div id="gantt-tooltip" class="gantt-tooltip" role="tooltip" aria-hidden="true"></div>
 
-  <script id="gantt-data" type="application/json" th:utext="${ganttDataJson}">{}</script>
+  <script id="gantt-data" type="application/json" th:utext="${ganttDataJson}"
+          th:attr="data-weekdays=#{gantt.js.weekdays},
+                   data-holiday-national=#{holiday.type.national},
+                   data-holiday-company=#{holiday.type.company},
+                   data-holiday-other=#{holiday.type.other},
+                   data-holiday-default=#{gantt.js.holidayDefault},
+                   data-header-ticket=#{common.ticket},
+                   data-header-status=#{issue.col.status},
+                   data-header-assignee=#{issue.col.assignee},
+                   data-header-milestone=#{gantt.js.milestone},
+                   data-tt-project=#{common.project},
+                   data-tt-status=#{issue.col.status},
+                   data-tt-assignee=#{issue.col.assignee},
+                   data-tt-start-date=#{issue.col.startDate},
+                   data-tt-due-date=#{issue.col.dueDate},
+                   data-tt-actual-start=#{gantt.js.actualStart},
+                   data-tt-actual-end=#{gantt.js.actualEnd},
+                   data-tt-done-ratio=#{issue.col.doneRatio},
+                   data-tt-unassigned=#{common.unassigned},
+                   data-tt-unset=#{common.unset},
+                   data-tt-group-suffix=#{gantt.js.groupSuffix},
+                   data-tt-delayed=#{gantt.js.delayed},
+                   data-tt-holiday-type=#{admin.holidays.col.type},
+                   data-tt-date=#{admin.holidays.col.date},
+                   data-tt-version=#{common.version},
+                   data-tt-milestone-prefix=#{gantt.js.milestonePrefix},
+                   data-tt-more-template=#{gantt.js.moreTemplate},
+                   data-aria-expand=#{gantt.js.ariaExpand},
+                   data-aria-collapse=#{gantt.js.ariaCollapse},
+                   data-aria-progress-template=#{gantt.js.ariaProgressTemplate},
+                   data-fmt-year-month=#{gantt.js.fmtYearMonth},
+                   data-fmt-month=#{gantt.js.fmtMonth},
+                   data-fmt-range-sep=#{gantt.js.fmtRangeSep}">{}</script>
   <script th:src="@{/js/gantt-chart.js}" defer></script>
 </body>
 </html>

@@ -20,7 +20,7 @@
 
 ### 1.3 Frontend → Backend 言語伝播
 
-- `BackendApiClient` はすべてのバックエンド API リクエストに `Accept-Language` ヘッダー（現在の `LocaleContextHolder.getLocale().getLanguage()`：`"ja"` または `"en"`）を自動付与する。
+- `BackendApiClient` はすべてのバックエンド API リクエストに `Accept-Language` ヘッダーを自動付与する。HTTP リクエストコンテキスト上で解決されたロケールが `"en"` の場合のみ `"en"` を送信し、リクエスト外スレッド・未設定・その他ロケールの場合は OS 既定ロケールに依存せず明示的に `"ja"` を送信する。
 
 ### 1.4 Backend ロケール解決
 

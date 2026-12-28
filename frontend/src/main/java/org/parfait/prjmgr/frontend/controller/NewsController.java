@@ -17,6 +17,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.NewsSummaryDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PageDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.service.MarkdownRenderer;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SearchFilterSessionStore;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.stereotype.Controller;
@@ -206,7 +207,8 @@ public class NewsController {
     NewsPermissionDto permissions = apiClient.getNewsPermissions(token, null);
     if (permissions == null
         || (!permissions.canCreateGlobal() && !permissions.canCreateInProject())) {
-      redirectAttributes.addFlashAttribute("errorMessage", "お知らせを作成する権限がありません。");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("news.error.createForbidden"));
       return "redirect:/news";
     }
 
@@ -246,7 +248,8 @@ public class NewsController {
     ProjectDto project = apiClient.getProject(token, projectId);
     NewsPermissionDto permissions = apiClient.getNewsPermissions(token, projectId);
     if (permissions == null || !permissions.canCreateInProject()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "このプロジェクトでお知らせを作成する権限がありません。");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("news.error.createProjectForbidden"));
       return "redirect:/projects/" + projectId + "/news";
     }
 
@@ -293,7 +296,8 @@ public class NewsController {
       NewsDetailDto created =
           apiClient.createNews(
               token, new NewsRequest(targetProjectId, title, summary, content, pinned));
-      redirectAttributes.addFlashAttribute("successMessage", "お知らせを投稿しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("news.msg.created"));
       return "redirect:/news/" + created.id();
     } catch (BackendApiException ex) {
       model.addAttribute("errorMessage", ex.getMessage());
@@ -361,7 +365,8 @@ public class NewsController {
     String token = sessionAuthHelper.requireToken(session);
     NewsDetailDto news = apiClient.getNews(token, id);
     if (!news.canEdit()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "このお知らせを編集する権限がありません。");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("news.error.editForbidden"));
       return "redirect:/news/" + id;
     }
 
@@ -400,7 +405,8 @@ public class NewsController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.updateNews(token, id, new NewsRequest(null, title, summary, content, pinned));
-      redirectAttributes.addFlashAttribute("successMessage", "お知らせを更新しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("news.msg.updated"));
       return "redirect:/news/" + id;
     } catch (BackendApiException ex) {
       NewsDetailDto news = apiClient.getNews(token, id);
@@ -433,7 +439,8 @@ public class NewsController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.deleteNews(token, id);
-      redirectAttributes.addFlashAttribute("successMessage", "お知らせを削除しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("news.msg.deleted"));
       if (projectId != null) {
         return "redirect:/projects/" + projectId + "/news";
       }
@@ -462,7 +469,8 @@ public class NewsController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.addNewsComment(token, id, new NewsCommentRequest(content));
-      redirectAttributes.addFlashAttribute("successMessage", "コメントを投稿しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("news.msg.commentCreated"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -489,7 +497,8 @@ public class NewsController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.updateNewsComment(token, id, commentId, new NewsCommentRequest(content));
-      redirectAttributes.addFlashAttribute("successMessage", "コメントを更新しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("news.msg.commentUpdated"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -514,7 +523,8 @@ public class NewsController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.deleteNewsComment(token, id, commentId);
-      redirectAttributes.addFlashAttribute("successMessage", "コメントを削除しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("news.msg.commentDeleted"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }

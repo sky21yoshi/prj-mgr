@@ -33,6 +33,7 @@ import org.parfait.prjmgr.backend.repository.RoleRepository;
 import org.parfait.prjmgr.backend.repository.UserGroupMemberRepository;
 import org.parfait.prjmgr.backend.repository.UserGroupRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
@@ -101,7 +102,10 @@ public class UserService {
     User user =
         userRepository
             .findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + id));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("user.error.notFoundById", id)));
     return UserResponse.from(user);
   }
 
@@ -150,7 +154,7 @@ public class UserService {
     authorizationService.requireSystemAdmin(operatorUserId);
     String normalizedName = normalizeGroupName(name);
     if (userGroupRepository.existsByName(normalizedName)) {
-      throw new ConflictException("グループ名は既に存在します: " + normalizedName);
+      throw new ConflictException(MessageResolver.msg("group.error.nameExists", normalizedName));
     }
     UserGroup group = new UserGroup();
     group.setName(normalizedName);
@@ -175,14 +179,18 @@ public class UserService {
     UserGroup group =
         userGroupRepository
             .findById(groupId)
-            .orElseThrow(() -> new ResourceNotFoundException("グループが見つかりません: " + groupId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("group.error.notFound", groupId)));
     String normalizedName = normalizeGroupName(name);
     userGroupRepository
         .findByName(normalizedName)
         .ifPresent(
             other -> {
               if (!other.getId().equals(groupId)) {
-                throw new ConflictException("グループ名は既に存在します: " + normalizedName);
+                throw new ConflictException(
+                    MessageResolver.msg("group.error.nameExists", normalizedName));
               }
             });
     group.setName(normalizedName);
@@ -212,7 +220,10 @@ public class UserService {
     UserGroup group =
         userGroupRepository
             .findById(groupId)
-            .orElseThrow(() -> new ResourceNotFoundException("グループが見つかりません: " + groupId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("group.error.notFound", groupId)));
     // チケットの担当グループ参照を解除し、メンバー紐付けを削除した上でグループを削除する
     issueRepository.clearAssigneeGroupByGroupId(groupId);
     userGroupMemberRepository.deleteByIdGroupId(groupId);
@@ -234,17 +245,23 @@ public class UserService {
     UserGroup group =
         userGroupRepository
             .findById(groupId)
-            .orElseThrow(() -> new ResourceNotFoundException("グループが見つかりません: " + groupId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("group.error.notFound", groupId)));
     User user =
         userRepository
             .findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("user.error.notFoundById", userId)));
     if (!user.isActive()) {
-      throw new IllegalArgumentException("無効化されたユーザーはグループに追加できません");
+      throw new IllegalArgumentException(MessageResolver.msg("group.error.cannotAddDisabledUser"));
     }
     UserGroupMemberId id = new UserGroupMemberId(groupId, userId);
     if (userGroupMemberRepository.existsById(id)) {
-      throw new ConflictException("指定されたユーザーは既にグループに所属しています");
+      throw new ConflictException(MessageResolver.msg("group.error.alreadyMember"));
     }
     UserGroupMember member = new UserGroupMember();
     member.setId(id);
@@ -264,22 +281,22 @@ public class UserService {
   public void removeUserFromGroup(Long groupId, Long userId, Long operatorUserId) {
     authorizationService.requireSystemAdmin(operatorUserId);
     if (!userGroupRepository.existsById(groupId)) {
-      throw new ResourceNotFoundException("グループが見つかりません: " + groupId);
+      throw new ResourceNotFoundException(MessageResolver.msg("group.error.notFound", groupId));
     }
     UserGroupMemberId id = new UserGroupMemberId(groupId, userId);
     if (!userGroupMemberRepository.existsById(id)) {
-      throw new ResourceNotFoundException("指定されたメンバーはグループに所属していません");
+      throw new ResourceNotFoundException(MessageResolver.msg("group.error.memberNotFound"));
     }
     userGroupMemberRepository.deleteById(id);
   }
 
   private String normalizeGroupName(String name) {
     if (name == null || name.isBlank()) {
-      throw new IllegalArgumentException("グループ名は必須です");
+      throw new IllegalArgumentException(MessageResolver.msg("group.error.nameRequired"));
     }
     String trimmed = name.trim();
     if (trimmed.length() > 128) {
-      throw new IllegalArgumentException("グループ名は128文字以内で入力してください");
+      throw new IllegalArgumentException(MessageResolver.msg("group.error.nameSize"));
     }
     return trimmed;
   }
@@ -302,14 +319,17 @@ public class UserService {
   public PasswordResetResponse resetPassword(Long targetUserId, Long operatorUserId) {
     authorizationService.requireSystemAdmin(operatorUserId);
     if (targetUserId.equals(operatorUserId)) {
-      throw new IllegalArgumentException("自分自身のパスワードは初期化できません");
+      throw new IllegalArgumentException(MessageResolver.msg("user.error.cannotResetSelf"));
     }
     User target =
         userRepository
             .findById(targetUserId)
-            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + targetUserId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("user.error.notFoundById", targetUserId)));
     if (!target.isActive()) {
-      throw new IllegalArgumentException("無効化されたユーザーのパスワードは初期化できません");
+      throw new IllegalArgumentException(MessageResolver.msg("user.error.cannotResetDisabled"));
     }
     String temporaryPassword = generateTemporaryPassword();
     target.setPasswordHash(passwordEncoder.encode(temporaryPassword));
@@ -331,7 +351,10 @@ public class UserService {
     User user =
         userRepository
             .findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("user.error.notFoundById", userId)));
     List<Role> allRoles = roleRepository.findAllByOrderByDisplayOrderAsc();
     List<ProjectRoleSummary> projectRoles =
         projectMemberRepository.findByUserId(userId).stream()
@@ -353,15 +376,18 @@ public class UserService {
     User user =
         userRepository
             .findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("user.error.notFoundById", userId)));
 
     // システム管理者権限への昇格は禁止し、管理者自身の降格または現状維持のみ許可する
     if (Boolean.TRUE.equals(request.admin()) && !user.isAdmin()) {
-      throw new AccessDeniedException("システム管理者権限への昇格は許可されていません");
+      throw new AccessDeniedException(MessageResolver.msg("user.error.cannotPromoteAdmin"));
     }
     if (Boolean.FALSE.equals(request.admin()) && user.isAdmin()) {
       if (userRepository.countByAdminTrueAndActiveTrue() <= 1) {
-        throw new IllegalArgumentException("有効なシステム管理者が 1 名しか存在しないため、管理者権限を解除できません");
+        throw new IllegalArgumentException(MessageResolver.msg("user.error.cannotDemoteLastAdmin"));
       }
       user.setAdmin(false);
     }
@@ -372,7 +398,8 @@ public class UserService {
         .ifPresent(
             other -> {
               if (!other.getId().equals(userId)) {
-                throw new ConflictException("メールアドレスは既に使用されています: " + normalizedEmail);
+                throw new ConflictException(
+                    MessageResolver.msg("auth.error.emailExists", normalizedEmail));
               }
             });
 
@@ -393,12 +420,15 @@ public class UserService {
     User user =
         userRepository
             .findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("user.error.notFoundById", userId)));
     if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
-      throw new IllegalArgumentException("現在のパスワードが正しくありません");
+      throw new IllegalArgumentException(MessageResolver.msg("user.error.currentPasswordInvalid"));
     }
     if (!request.newPassword().equals(request.confirmPassword())) {
-      throw new IllegalArgumentException("新しいパスワードと確認用パスワードが一致しません");
+      throw new IllegalArgumentException(MessageResolver.msg("user.error.passwordMismatch"));
     }
     user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
     userRepository.save(user);
@@ -418,20 +448,28 @@ public class UserService {
     User user =
         userRepository
             .findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("user.error.notFoundById", userId)));
     ProjectMember member =
         projectMemberRepository
             .findByProjectIdAndUserId(projectId, userId)
-            .orElseThrow(() -> new AccessDeniedException("このプロジェクトのメンバーではありません"));
+            .orElseThrow(
+                () ->
+                    new AccessDeniedException(MessageResolver.msg("authz.error.notProjectMember")));
     Role targetRole =
         roleRepository
             .findById(roleId)
-            .orElseThrow(() -> new ResourceNotFoundException("ロールが見つかりません: " + roleId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("role.error.notFound", roleId)));
 
     // 一般ユーザーは現在保持する最上位ロール（最小 displayOrder）より上位のロール追加を禁止する
     if (!user.isAdmin()) {
       if (member.getRoles().isEmpty()) {
-        throw new AccessDeniedException("現在のロールが存在しないためロールを追加できません");
+        throw new AccessDeniedException(MessageResolver.msg("user.error.noCurrentRole"));
       }
       int minOrder =
           member.getRoles().stream()
@@ -439,7 +477,7 @@ public class UserService {
               .min()
               .orElse(Integer.MAX_VALUE);
       if (targetRole.getDisplayOrder() < minOrder) {
-        throw new AccessDeniedException("現在の権限より上位のロールは追加できません");
+        throw new AccessDeniedException(MessageResolver.msg("user.error.cannotAddHigherRole"));
       }
     }
 

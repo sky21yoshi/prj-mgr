@@ -5,6 +5,7 @@ import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.PasswordResetResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -46,7 +47,8 @@ public class AdminUserController {
     String token = sessionAuthHelper.requireToken(session);
     UserDto currentUser = sessionAuthHelper.getCurrentUser(session);
     if (currentUser == null || !currentUser.admin()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "システム管理者権限が必要です");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("admin.error.required"));
       return "redirect:/";
     }
     model.addAttribute("currentUser", currentUser);
@@ -68,7 +70,8 @@ public class AdminUserController {
     String token = sessionAuthHelper.requireToken(session);
     UserDto currentUser = sessionAuthHelper.getCurrentUser(session);
     if (currentUser == null || !currentUser.admin()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "システム管理者権限が必要です");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("admin.error.required"));
       return "redirect:/";
     }
     try {
@@ -76,7 +79,7 @@ public class AdminUserController {
       // PRG パターンにより Flash 属性へ格納することで、リロードや画面遷移後の再表示を防ぐ
       redirectAttributes.addFlashAttribute("resetResult", result);
       redirectAttributes.addFlashAttribute(
-          "successMessage", "ユーザー「" + result.username() + "」のパスワードを初期化しました。");
+          "successMessage", MessageResolver.msg("admin.user.msg.passwordReset", result.username()));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }

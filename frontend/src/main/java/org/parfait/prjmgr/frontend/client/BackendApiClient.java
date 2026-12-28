@@ -78,6 +78,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiPageListItemDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiPageRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiPermissionsDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiRevisionDto;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.ByteArrayResource;
@@ -122,6 +123,13 @@ public class BackendApiClient {
             // RestClientLoggingInterceptor がレスポンスボディをログ出力用に先読みしても
             // 後続の JSON デシリアライズでストリームを再読込できるよう BufferingClientHttpRequestFactory を使用する
             .requestFactory(new BufferingClientHttpRequestFactory(requestFactory))
+            // HTTP リクエスト上のロケール（en のみ "en"、未設定・非 Web スレッド・その他は "ja"）をバックエンドへ伝播する
+            .requestInterceptor(
+                (request, body, execution) -> {
+                  String lang = MessageResolver.currentRequestLocale().getLanguage();
+                  request.getHeaders().set(HttpHeaders.ACCEPT_LANGUAGE, lang);
+                  return execution.execute(request, body);
+                })
             .requestInterceptor(new RestClientLoggingInterceptor())
             .build();
     this.executor = new RestClientExecutor(objectMapper);
@@ -1252,7 +1260,7 @@ public class BackendApiClient {
     try {
       bytes = file.getBytes();
     } catch (java.io.IOException ex) {
-      throw new BackendApiException(400, "添付ファイルの読み込みに失敗しました");
+      throw new BackendApiException(400, MessageResolver.msg("attachment.error.readFailed"));
     }
     String originalName =
         file.getOriginalFilename() != null ? file.getOriginalFilename() : "upload.bin";

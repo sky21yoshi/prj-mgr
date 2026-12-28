@@ -16,6 +16,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueTemplateRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SearchFilterSessionStore;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.stereotype.Controller;
@@ -131,7 +132,7 @@ public class IssueTemplateController {
               null,
               effectiveProjectId,
               source.projectName(),
-              source.name() + " (コピー)",
+              source.name() + MessageResolver.msg("issueTemplate.label.copySuffix"),
               source.description(),
               source.active(),
               null,
@@ -210,7 +211,8 @@ public class IssueTemplateController {
               itemDescription,
               itemEstimatedHours);
       apiClient.createIssueTemplate(token, request);
-      redirectAttributes.addFlashAttribute("successMessage", "チケットテンプレートを登録しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("issueTemplate.msg.created"));
       return "redirect:/issue-templates";
     } catch (BackendApiException ex) {
       model.addAttribute("errorMessage", ex.getMessage());
@@ -282,7 +284,8 @@ public class IssueTemplateController {
               itemDescription,
               itemEstimatedHours);
       apiClient.updateIssueTemplate(token, id, request);
-      redirectAttributes.addFlashAttribute("successMessage", "チケットテンプレートを更新しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("issueTemplate.msg.updated"));
       return "redirect:/issue-templates";
     } catch (BackendApiException ex) {
       model.addAttribute("errorMessage", ex.getMessage());
@@ -318,7 +321,8 @@ public class IssueTemplateController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.deleteIssueTemplate(token, id);
-      redirectAttributes.addFlashAttribute("successMessage", "チケットテンプレートを削除しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("issueTemplate.msg.deleted"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }

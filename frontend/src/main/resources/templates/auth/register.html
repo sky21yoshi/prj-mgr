@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('新規登録')}"></head>
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{auth.register.title})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
 
@@ -8,30 +8,30 @@
     <div th:replace="~{fragments/layout :: alerts}"></div>
 
     <section class="card">
-      <h1>新規ユーザー登録</h1>
-      <div class="alert alert-success" th:if="${hasUsers != null && !hasUsers}">
+      <h1 th:text="#{auth.register.heading}">新規ユーザー登録</h1>
+      <div class="alert alert-success" th:if="${hasUsers != null && !hasUsers}" th:text="#{auth.register.firstAdminNote}">
         最初の登録ユーザーはシステム管理者として登録されます。
       </div>
       <form th:action="@{/register}" method="post">
         <div class="form-group">
-          <label for="username">ユーザー名（3〜64文字）</label>
+          <label for="username" th:text="#{auth.register.usernameLabel}">ユーザー名（3〜64文字）</label>
           <input id="username" name="username" type="text" class="form-control" th:value="${username}" required>
         </div>
         <div class="form-group">
-          <label for="email">メールアドレス</label>
+          <label for="email" th:text="#{auth.field.email}">メールアドレス</label>
           <input id="email" name="email" type="email" class="form-control" th:value="${email}" required>
         </div>
         <div class="form-group">
-          <label for="displayName">表示名</label>
+          <label for="displayName" th:text="#{auth.field.displayName}">表示名</label>
           <input id="displayName" name="displayName" type="text" class="form-control" th:value="${displayName}" required>
         </div>
         <div class="form-group">
-          <label for="password">パスワード（8文字以上）</label>
+          <label for="password" th:text="#{auth.register.passwordLabel}">パスワード（8文字以上）</label>
           <input id="password" name="password" type="password" class="form-control" required>
         </div>
         <div style="display:flex; gap:0.75rem; align-items:center;">
-          <button type="submit" class="btn btn-primary">登録する</button>
-          <a th:href="@{/login}" class="muted">すでにアカウントをお持ちの方</a>
+          <button type="submit" class="btn btn-primary" th:text="#{auth.register.submit}">登録する</button>
+          <a th:href="@{/login}" class="muted" th:text="#{auth.register.toLogin}">すでにアカウントをお持ちの方</a>
         </div>
       </form>
     </section>

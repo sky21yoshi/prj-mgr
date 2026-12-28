@@ -12,6 +12,7 @@ import org.parfait.prjmgr.backend.exception.ResourceNotFoundException;
 import org.parfait.prjmgr.backend.repository.ProjectMemberRepository;
 import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -43,7 +44,7 @@ public class AuthorizationService {
   @Transactional(readOnly = true)
   public void requireSystemAdmin(Long userId) {
     if (!isSystemAdmin(userId)) {
-      throw new AccessDeniedException("システム管理者権限が必要です");
+      throw new AccessDeniedException(MessageResolver.msg("authz.error.adminRequired"));
     }
   }
 
@@ -63,7 +64,7 @@ public class AuthorizationService {
       return;
     }
     if (!projectMemberRepository.existsByProjectIdAndUserId(project.getId(), userId)) {
-      throw new AccessDeniedException("このプロジェクトを閲覧する権限がありません");
+      throw new AccessDeniedException(MessageResolver.msg("authz.error.projectViewDenied"));
     }
   }
 
@@ -86,12 +87,15 @@ public class AuthorizationService {
     ProjectMember member =
         projectMemberRepository
             .findByProjectIdAndUserId(projectId, userId)
-            .orElseThrow(() -> new AccessDeniedException("このプロジェクトのメンバーではありません"));
+            .orElseThrow(
+                () ->
+                    new AccessDeniedException(MessageResolver.msg("authz.error.notProjectMember")));
     // メンバーに割り当てられたいずれかのロールが対象権限を含んでいれば許可する
     boolean hasPermission =
         member.getRoles().stream().anyMatch(role -> role.getPermissions().contains(permission));
     if (!hasPermission) {
-      throw new AccessDeniedException("必要な権限がありません: " + permission);
+      throw new AccessDeniedException(
+          MessageResolver.msg("authz.error.permissionRequired", permission));
     }
   }
 
@@ -184,7 +188,10 @@ public class AuthorizationService {
     User user =
         userRepository
             .findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("user.error.notFoundById", userId)));
     return user.isAdmin();
   }
 

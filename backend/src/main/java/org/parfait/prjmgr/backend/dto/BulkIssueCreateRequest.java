@@ -20,7 +20,7 @@ import java.util.Map;
  * @param startDate 共通開始予定日（任意）
  */
 public record BulkIssueCreateRequest(
-    @NotNull(message = "対象プロジェクトは必須です") Long projectId,
+    @NotNull(message = "{validation.issue.bulkCreate.projectId.required}") Long projectId,
     Long versionId,
     Long assigneeId,
     Long assigneeGroupId,

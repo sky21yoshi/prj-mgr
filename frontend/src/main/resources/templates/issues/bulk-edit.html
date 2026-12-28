@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('チケット一括編集')}"></head>
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{issue.bulkEdit.title})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
 
@@ -8,7 +8,7 @@
     <div th:replace="~{fragments/layout :: alerts}"></div>
 
     <div th:if="${errorDetails != null && !errorDetails.isEmpty()}" class="alert alert-error" style="margin-bottom:1rem;">
-      <strong>エラー詳細:</strong>
+      <strong th:text="#{common.errorDetails}">エラー詳細:</strong>
       <ul style="margin:0.5rem 0 0 1.25rem;">
         <li th:each="detail : ${errorDetails}" th:text="${detail}">エラー内容</li>
       </ul>
@@ -16,19 +16,19 @@
 
     <section class="card">
       <div class="page-header">
-        <h1 th:text="'チケット一括編集（' + ${#lists.size(selectedIssues)} + ' 件選択）'">チケット一括編集</h1>
-        <a th:href="@{/issues}" class="btn">一覧へ戻る</a>
+        <h1 th:text="#{issue.bulkEdit.heading(${#lists.size(selectedIssues)})}">チケット一括編集</h1>
+        <a th:href="@{/issues}" class="btn" th:text="#{common.backToList}">一覧へ戻る</a>
       </div>
 
       <div style="margin-bottom:1.25rem;">
-        <h2 style="font-size:1rem; margin-bottom:0.5rem;">対象チケット</h2>
+        <h2 style="font-size:1rem; margin-bottom:0.5rem;" th:text="#{issue.bulkEdit.targetHeading}">対象チケット</h2>
         <table>
           <thead>
             <tr>
               <th>#</th>
-              <th>プロジェクト</th>
-              <th>ステータス</th>
-              <th>題名</th>
+              <th th:text="#{common.project}">プロジェクト</th>
+              <th th:text="#{issue.col.status}">ステータス</th>
+              <th th:text="#{issue.col.subject}">題名</th>
             </tr>
           </thead>
           <tbody>
@@ -42,7 +42,7 @@
         </table>
       </div>
 
-      <p class="muted" style="margin-bottom:1rem;">
+      <p class="muted" style="margin-bottom:1rem;" th:text="#{issue.bulkEdit.note}">
         変更したい項目のみ指定してください。「変更しない」のままの項目は各チケットの既存値が維持されます。
       </p>
 
@@ -51,105 +51,110 @@
 
         <div class="grid-2">
           <div class="form-group">
-            <label for="be-tracker">トラッカー</label>
+            <label for="be-tracker" th:text="#{issue.col.tracker}">トラッカー</label>
             <select id="be-tracker" name="trackerId" class="form-control">
-              <option value="">（変更しない）</option>
+              <option value="" th:text="#{issue.bulkEdit.keep}">（変更しない）</option>
               <option th:each="t : ${masters.trackers}" th:value="${t.id}" th:text="${t.name}"></option>
             </select>
           </div>
           <div class="form-group">
-            <label for="be-status">ステータス</label>
+            <label for="be-status" th:text="#{issue.col.status}">ステータス</label>
             <select id="be-status" name="statusId" class="form-control">
-              <option value="">（変更しない）</option>
+              <option value="" th:text="#{issue.bulkEdit.keep}">（変更しない）</option>
               <option th:each="s : ${masters.statuses}" th:value="${s.id}" th:text="${s.name}"></option>
             </select>
           </div>
           <div class="form-group">
-            <label for="be-priority">優先度</label>
+            <label for="be-priority" th:text="#{issue.col.priority}">優先度</label>
             <select id="be-priority" name="priorityId" class="form-control">
-              <option value="">（変更しない）</option>
+              <option value="" th:text="#{issue.bulkEdit.keep}">（変更しない）</option>
               <option th:each="p : ${masters.priorities}" th:value="${p.id}" th:text="${p.name}"></option>
             </select>
           </div>
           <div class="form-group">
-            <label for="be-done-ratio">進捗率（%）</label>
+            <label for="be-done-ratio" th:text="#{issue.form.doneRatio}">進捗率（%）</label>
             <select id="be-done-ratio" name="doneRatio" class="form-control">
-              <option value="">（変更しない）</option>
+              <option value="" th:text="#{issue.bulkEdit.keep}">（変更しない）</option>
               <option th:each="r : ${#numbers.sequence(0, 100, 10)}" th:value="${r}" th:text="${r} + '%'"></option>
             </select>
           </div>
           <div class="form-group">
-            <label for="be-assignee">担当者</label>
+            <label for="be-assignee" th:text="#{issue.col.assignee}">担当者</label>
             <select id="be-assignee" name="assignee" class="form-control">
-              <option value="">（変更しない）</option>
-              <option value="__CLEAR__">（クリア：未設定にする）</option>
-              <optgroup label="ユーザー" th:if="${users != null && !users.isEmpty()}">
+              <option value="" th:text="#{issue.bulkEdit.keep}">（変更しない）</option>
+              <option value="__CLEAR__" th:text="#{issue.bulkEdit.clear}">（クリア：未設定にする）</option>
+              <optgroup th:label="#{common.user}" th:if="${users != null && !users.isEmpty()}">
                 <option th:each="u : ${users}" th:value="'user:' + ${u.id}" th:text="${u.displayName} + ' (@' + ${u.username} + ')'"></option>
               </optgroup>
-              <optgroup label="グループ" th:if="${groups != null && !groups.isEmpty()}">
+              <optgroup th:label="#{common.group}" th:if="${groups != null && !groups.isEmpty()}">
                 <option th:each="g : ${groups}" th:value="'group:' + ${g.id}" th:text="${g.name}"></option>
               </optgroup>
             </select>
           </div>
           <div class="form-group">
-            <label for="be-version">対象バージョン</label>
+            <label for="be-version" th:text="#{issue.form.version}">対象バージョン</label>
             <select id="be-version" name="versionValue" class="form-control" th:disabled="${!singleProject}">
-              <option value="">（変更しない）</option>
-              <option value="__CLEAR__">（クリア：未設定にする）</option>
+              <option value="" th:text="#{issue.bulkEdit.keep}">（変更しない）</option>
+              <option value="__CLEAR__" th:text="#{issue.bulkEdit.clear}">（クリア：未設定にする）</option>
               <option th:each="v : ${versions}"
                       th:if="${v.status == 'OPEN'}"
                       th:value="${v.id}"
                       th:text="${v.name}"></option>
             </select>
-            <small class="muted" th:if="${!singleProject}">
+            <small class="muted" th:if="${!singleProject}" th:text="#{issue.bulkEdit.multiProjectNote}">
               複数プロジェクトのチケットが選択されているため、対象バージョンは一括変更できません。
             </small>
           </div>
           <div class="form-group">
-            <label for="be-estimated-hours">予定工数（時間）</label>
-            <input id="be-estimated-hours" name="estimatedHours" type="number" step="0.25" min="0" class="form-control" placeholder="変更する場合のみ入力">
+            <label for="be-estimated-hours" th:text="#{issue.form.estimatedHours}">予定工数（時間）</label>
+            <input id="be-estimated-hours" name="estimatedHours" type="number" step="0.25" min="0" class="form-control" th:placeholder="#{issue.bulkEdit.changeOnlyPlaceholder}">
             <label style="display:inline-flex; align-items:center; gap:0.35rem; margin-top:0.35rem; font-weight:normal;">
-              <input type="checkbox" name="clearEstimatedHours" value="true"> 予定工数をクリア（未設定にする）
+              <input type="checkbox" name="clearEstimatedHours" value="true">
+              <span th:text="#{issue.bulkEdit.clearEstimatedHours}">予定工数をクリア（未設定にする）</span>
             </label>
           </div>
           <div class="form-group">
-            <label for="be-start-date">開始予定日</label>
+            <label for="be-start-date" th:text="#{issue.col.startDate}">開始予定日</label>
             <input id="be-start-date" name="startDate" type="date" class="form-control">
             <label style="display:inline-flex; align-items:center; gap:0.35rem; margin-top:0.35rem; font-weight:normal;">
-              <input type="checkbox" name="clearStartDate" value="true"> 開始予定日をクリア（未設定にする）
+              <input type="checkbox" name="clearStartDate" value="true">
+              <span th:text="#{issue.bulkEdit.clearStartDate}">開始予定日をクリア（未設定にする）</span>
             </label>
           </div>
           <div class="form-group">
-            <label for="be-due-date">期日</label>
+            <label for="be-due-date" th:text="#{issue.col.dueDate}">期日</label>
             <input id="be-due-date" name="dueDate" type="date" class="form-control">
             <label style="display:inline-flex; align-items:center; gap:0.35rem; margin-top:0.35rem; font-weight:normal;">
-              <input type="checkbox" name="clearDueDate" value="true"> 期日をクリア（未設定にする）
+              <input type="checkbox" name="clearDueDate" value="true">
+              <span th:text="#{issue.bulkEdit.clearDueDate}">期日をクリア（未設定にする）</span>
             </label>
           </div>
           <div class="form-group">
-            <label for="be-actual-start-date">開始日</label>
+            <label for="be-actual-start-date" th:text="#{issue.col.actualStartDate}">開始日</label>
             <input id="be-actual-start-date" name="actualStartDate" type="date" class="form-control">
             <label style="display:inline-flex; align-items:center; gap:0.35rem; margin-top:0.35rem; font-weight:normal;">
-              <input type="checkbox" name="clearActualStartDate" value="true"> 開始日をクリア（未設定にする）
+              <input type="checkbox" name="clearActualStartDate" value="true">
+              <span th:text="#{issue.bulkEdit.clearActualStartDate}">開始日をクリア（未設定にする）</span>
             </label>
           </div>
           <div class="form-group">
-            <label for="be-actual-end-date">完了日</label>
+            <label for="be-actual-end-date" th:text="#{issue.col.actualEndDate}">完了日</label>
             <input id="be-actual-end-date" name="actualEndDate" type="date" class="form-control">
             <label style="display:inline-flex; align-items:center; gap:0.35rem; margin-top:0.35rem; font-weight:normal;">
-              <input type="checkbox" name="clearActualEndDate" value="true"> 完了日をクリア（未設定にする）
+              <input type="checkbox" name="clearActualEndDate" value="true">
+              <span th:text="#{issue.bulkEdit.clearActualEndDate}">完了日をクリア（未設定にする）</span>
             </label>
           </div>
         </div>
 
         <div class="form-group" style="margin-top:0.5rem;">
-          <label for="be-notes">更新コメント（全対象チケットの履歴に記録されます）</label>
-          <textarea id="be-notes" name="notes" rows="3" class="form-control" placeholder="一括更新の理由やメモ（任意）"></textarea>
+          <label for="be-notes" th:text="#{issue.bulkEdit.notesLabel}">更新コメント（全対象チケットの履歴に記録されます）</label>
+          <textarea id="be-notes" name="notes" rows="3" class="form-control" th:placeholder="#{issue.bulkEdit.notesPlaceholder}"></textarea>
         </div>
 
         <div style="display:flex; gap:0.75rem; margin-top:1rem;">
-          <button type="submit" class="btn btn-primary">一括更新を実行</button>
-          <a th:href="@{/issues}" class="btn">キャンセル</a>
+          <button type="submit" class="btn btn-primary" th:text="#{issue.bulkEdit.submit}">一括更新を実行</button>
+          <a th:href="@{/issues}" class="btn" th:text="#{common.cancel}">キャンセル</a>
         </div>
       </form>
     </section>

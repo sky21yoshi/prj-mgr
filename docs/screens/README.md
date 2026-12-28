@@ -100,6 +100,7 @@
 | `祝日管理` | `currentUser != null && currentUser.admin` | `GET /admin/holidays`（SCR-20） |
 | `表示名 (@username)` | `currentUser != null` | `GET /profile`（SCR-04） |
 | `ログアウト` ボタン | `currentUser != null` | `POST /logout`（CSRF 付き）→ セッション破棄後 `/login` へリダイレクト |
+| `日本語 / English` リンク | `currentUser == null` | `?lang=ja` / `?lang=en`（セッション属性 `PRJ_MGR_GUEST_LOCALE` へ保存し表示言語を切替） |
 | `ログイン` ボタン | `currentUser == null` | `GET /login`（SCR-02） |
 | `新規登録` ボタン | `currentUser == null && hasUsers != null && !hasUsers` | `GET /register`（SCR-03）※登録済みユーザー 0 件時のみ表示 |
 
@@ -115,7 +116,8 @@
 | 観点 | 実装クラス | 共通仕様 |
 | :--- | :--- | :--- |
 | **セッション認証管理** | `SessionAuthHelper` / `AuthController` | HTTP セッションに `PRJ_MGR_ACCESS_TOKEN`（JWT）および `PRJ_MGR_CURRENT_USER`（`UserDto`）を保持。Cookie は `HttpOnly=true`, `SameSite=Lax`。ログイン・新規登録成功時は `request.changeSessionId()` でセッション固定化を防止し、ログアウト・401 時は `session.invalidate()` でセッション自体を破棄。 |
-| **共通ヘッダーユーザー注入** | `FrontendExceptionHandler#currentUser` | `@ModelAttribute("currentUser")` により既存セッション（`request.getSession(false)`）からログイン中ユーザー情報を全画面へ自動注入（未ログイン時はセッションを生成せず `null` を返却）。 |
+| **多言語ロケール解決** | `WebI18nConfig` / `MessageResolver` / `ActivityLabelHelper` | ログイン中は `currentUser.language()`（`ja` / `en`）を優先し、未ログイン時は `?lang=ja` / `?lang=en` のセッション保存値（既定 `ja`）を使用。全画面文言・確認ダイアログ・静的 JS（`data-*` 経由）・フラッシュ通知・CSV 列ヘッダーを `messages*.properties` から解決。DB 保存区分値（作業分類 5 種等）は不変で、表示ラベルのみ `ActivityLabelHelper` で日英切替。 |
+| **共通ヘッダーユーザー注入** | `FrontendExceptionHandler#currentUser` | `@ModelAttribute("currentUser")` により既存セッション（`request.getSession(false)`）からログイン中ユーザー情報を全画面へ自動注入（未ログイン時はセッションを生成せず `null` を返却）。あわせて `currentLang`・`activityLabels` も注入。 |
 | **未ログイン時の遷移** | `FrontendExceptionHandler#handleUnauthorized` | 認証必須画面でトークン未保持（`UnauthorizedSessionException`）の場合、セッションをクリアし `errorMessage="ログインしてください。"` で `GET /login` へリダイレクト。 |
 | **セッション切れ (401)** | `FrontendExceptionHandler#handleBackendError` | Backend API が `401 Unauthorized` を返した場合、セッションをクリアし `errorMessage="セッションが切れました。再度ログインしてください。"` で `GET /login` へリダイレクト。 |
 | **バックエンド通信断・タイムアウト** | `BackendApiClient` / `FrontendExceptionHandler#handleResourceAccess` | `JdkClientHttpRequestFactory`（接続 5 秒・読取 30 秒）を利用。`ResourceAccessException` 発生時は `BackendApiException(503)`（または共通エラーハンドラ）で統一メッセージを設定し `GET /` へリダイレクト。 |

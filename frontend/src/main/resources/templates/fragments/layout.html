@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head th:fragment="head(title)">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -11,38 +11,54 @@
 </head>
 <body>
   <header class="topbar" th:fragment="header">
+    <span hidden data-md-messages
+          th:data-md-empty="#{markdown.preview.empty}"
+          th:data-md-loading="#{markdown.preview.loading}"
+          th:data-md-expired="#{markdown.preview.expired}"
+          th:data-md-error="#{markdown.preview.error}"
+          th:data-md-network-error="#{markdown.preview.networkError}"></span>
     <div class="topbar-nav">
       <a class="topbar-brand" th:href="@{/}">prj-mgr</a>
-      <a th:if="${currentUser != null}" th:href="@{/projects}">プロジェクト</a>
-      <a th:if="${currentUser != null}" th:href="@{/issues}">チケット</a>
-      <a th:if="${currentUser != null}" th:href="@{/gantt}">ガントチャート</a>
-      <a th:if="${currentUser != null}" th:href="@{/calendar}">カレンダー</a>
-      <a th:if="${currentUser != null}" th:href="@{/kanban}">カンバン</a>
-      <a th:if="${currentUser != null}" th:href="@{/activities}">活動</a>
-      <a th:if="${currentUser != null}" th:href="@{/news}">お知らせ</a>
-      <a th:if="${currentUser != null}" th:href="@{/search}">検索</a>
-      <a th:if="${currentUser != null}" th:href="@{/issue-templates}">テンプレート</a>
-      <a th:if="${currentUser != null}" th:href="@{/time-entries}">工数管理</a>
-      <a th:if="${currentUser != null && currentUser.admin}" th:href="@{/admin/users}">ユーザー管理</a>
-      <a th:if="${currentUser != null && currentUser.admin}" th:href="@{/admin/groups}">グループ管理</a>
-      <a th:if="${currentUser != null && currentUser.admin}" th:href="@{/admin/holidays}">祝日管理</a>
+      <a th:if="${currentUser != null}" th:href="@{/projects}" th:text="#{nav.projects}">プロジェクト</a>
+      <a th:if="${currentUser != null}" th:href="@{/issues}" th:text="#{nav.issues}">チケット</a>
+      <a th:if="${currentUser != null}" th:href="@{/gantt}" th:text="#{nav.gantt}">ガントチャート</a>
+      <a th:if="${currentUser != null}" th:href="@{/calendar}" th:text="#{nav.calendar}">カレンダー</a>
+      <a th:if="${currentUser != null}" th:href="@{/kanban}" th:text="#{nav.kanban}">カンバン</a>
+      <a th:if="${currentUser != null}" th:href="@{/activities}" th:text="#{nav.activities}">活動</a>
+      <a th:if="${currentUser != null}" th:href="@{/news}" th:text="#{nav.news}">お知らせ</a>
+      <a th:if="${currentUser != null}" th:href="@{/search}" th:text="#{nav.search}">検索</a>
+      <a th:if="${currentUser != null}" th:href="@{/issue-templates}" th:text="#{nav.templates}">テンプレート</a>
+      <a th:if="${currentUser != null}" th:href="@{/time-entries}" th:text="#{nav.timeEntries}">工数管理</a>
+      <a th:if="${currentUser != null && currentUser.admin}" th:href="@{/admin/users}" th:text="#{nav.admin.users}">ユーザー管理</a>
+      <a th:if="${currentUser != null && currentUser.admin}" th:href="@{/admin/groups}" th:text="#{nav.admin.groups}">グループ管理</a>
+      <a th:if="${currentUser != null && currentUser.admin}" th:href="@{/admin/holidays}" th:text="#{nav.admin.holidays}">祝日管理</a>
     </div>
     <div class="topbar-user">
       <th:block th:if="${currentUser != null}">
         <form th:action="@{/search}" method="get" style="margin:0; display:flex; align-items:center; gap:0.25rem;">
-          <input type="search" name="q" maxlength="200" placeholder="横断検索..." aria-label="横断検索"
+          <input type="search" name="q" maxlength="200"
+                 th:placeholder="#{nav.search.placeholder}" th:aria-label="#{nav.search.ariaLabel}"
                  style="padding:0.2rem 0.5rem; font-size:0.85rem; width:140px; border:1px solid var(--border); border-radius:4px;">
         </form>
         <a th:href="@{/profile}"
            th:text="${currentUser.displayName} + ' (@' + ${currentUser.username} + ')'"
-           title="ユーザー情報変更">User</a>
+           th:title="#{nav.profile.title}">User</a>
         <form th:action="@{/logout}" method="post" style="margin:0;">
-          <button type="submit" class="btn btn-sm">ログアウト</button>
+          <button type="submit" class="btn btn-sm" th:text="#{nav.logout}">ログアウト</button>
         </form>
       </th:block>
       <th:block th:if="${currentUser == null}">
-        <a th:href="@{/login}" class="btn btn-sm">ログイン</a>
-        <a th:if="${hasUsers != null && !hasUsers}" th:href="@{/register}" class="btn btn-sm btn-primary">新規登録</a>
+        <span class="lang-switch" style="font-size:0.85rem; margin-right:0.5rem;">
+          <a th:href="@{''(lang='ja')}"
+             th:style="${currentLang == 'ja' or currentLang == null} ? 'font-weight:700; text-decoration:underline;' : ''"
+             th:text="#{lang.ja}">日本語</a>
+          <span>/</span>
+          <a th:href="@{''(lang='en')}"
+             th:style="${currentLang == 'en'} ? 'font-weight:700; text-decoration:underline;' : ''"
+             th:text="#{lang.en}">English</a>
+        </span>
+        <a th:href="@{/login}" class="btn btn-sm" th:text="#{nav.login}">ログイン</a>
+        <a th:if="${hasUsers != null && !hasUsers}" th:href="@{/register}" class="btn btn-sm btn-primary" th:text="#{nav.register}">新規登録</a>
       </th:block>
     </div>
   </header>

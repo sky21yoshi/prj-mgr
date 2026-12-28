@@ -6,8 +6,8 @@
   const ROW_HEIGHT_NORMAL = 46;
   const ROW_HEIGHT_COMPACT = 34;
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'];
-  const HOLIDAY_TYPE_LABELS = {
+  const DEFAULT_WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'];
+  const DEFAULT_HOLIDAY_TYPE_LABELS = {
     NATIONAL: '国民の祝日',
     COMPANY: '会社休日',
     OTHER: 'その他休日',
@@ -76,6 +76,52 @@
       return;
     }
 
+    function msg(attrName, fallback) {
+      return (
+        dataEl.getAttribute(attrName) ||
+        (canvas && canvas.getAttribute(attrName)) ||
+        fallback
+      );
+    }
+
+    const weekdaysRaw = msg('data-weekdays', '');
+    const WEEKDAY_LABELS = weekdaysRaw
+      ? weekdaysRaw.split(',').map((s) => s.trim())
+      : DEFAULT_WEEKDAY_LABELS;
+    const HOLIDAY_TYPE_LABELS = {
+      NATIONAL: msg('data-holiday-national', DEFAULT_HOLIDAY_TYPE_LABELS.NATIONAL),
+      COMPANY: msg('data-holiday-company', DEFAULT_HOLIDAY_TYPE_LABELS.COMPANY),
+      OTHER: msg('data-holiday-other', DEFAULT_HOLIDAY_TYPE_LABELS.OTHER),
+    };
+    const holidayDefaultLabel = msg('data-holiday-default', '休日');
+    const rangeSep = msg('data-fmt-range-sep', ' 〜 ');
+    const fmtYearMonth = msg('data-fmt-year-month', '{0}年{1}月');
+    const fmtMonth = msg('data-fmt-month', '{0}月');
+    const headerTicket = msg('data-header-ticket', 'チケット');
+    const headerStatus = msg('data-header-status', 'ステータス');
+    const headerAssignee = msg('data-header-assignee', '担当者');
+    const headerMilestone = msg('data-header-milestone', 'マイルストーン');
+    const ttProject = msg('data-tt-project', 'プロジェクト');
+    const ttStatus = msg('data-tt-status', 'ステータス');
+    const ttAssignee = msg('data-tt-assignee', '担当者');
+    const ttStartDate = msg('data-tt-start-date', '開始予定日');
+    const ttDueDate = msg('data-tt-due-date', '期日');
+    const ttActualStart = msg('data-tt-actual-start', '開始日（実績）');
+    const ttActualEnd = msg('data-tt-actual-end', '完了日（実績）');
+    const ttDoneRatio = msg('data-tt-done-ratio', '進捗率');
+    const ttUnassigned = msg('data-tt-unassigned', '未割り当て');
+    const ttUnset = msg('data-tt-unset', '未設定');
+    const ttGroupSuffix = msg('data-tt-group-suffix', '（グループ）');
+    const ttDelayed = msg('data-tt-delayed', '※ 期日超過（遅延）');
+    const ttHolidayType = msg('data-tt-holiday-type', '区分');
+    const ttDate = msg('data-tt-date', '日付');
+    const ttVersion = msg('data-tt-version', 'バージョン');
+    const ttMilestonePrefix = msg('data-tt-milestone-prefix', 'マイルストーン: ');
+    const ttMoreTemplate = msg('data-tt-more-template', '{0} 他{1}件');
+    const ariaExpand = msg('data-aria-expand', '子チケットを展開');
+    const ariaCollapse = msg('data-aria-collapse', '子チケットを折りたたむ');
+    const ariaProgressTemplate = msg('data-aria-progress-template', '#{0} {1} 進捗 {2}%');
+
     let ganttData;
     try {
       ganttData = JSON.parse(dataEl.textContent || '{}');
@@ -98,7 +144,7 @@
     const initialEnd = parseIsoDate(ganttData.rangeEnd) || addMonths(todayDate, 1);
 
     if (rangeLabel) {
-      rangeLabel.textContent = `${formatIsoDate(initialStart)} 〜 ${formatIsoDate(initialEnd)}`;
+      rangeLabel.textContent = `${formatIsoDate(initialStart)}${rangeSep}${formatIsoDate(initialEnd)}`;
     }
     if (progressLineDateInput && !progressLineDateInput.value) {
       progressLineDateInput.value = formatIsoDate(todayDate);
@@ -161,7 +207,7 @@
       if (delayed) {
         const d = document.createElement('div');
         d.className = 'gantt-tooltip-delayed';
-        d.textContent = '※ 期日超過（遅延）';
+        d.textContent = ttDelayed;
         tooltip.appendChild(d);
       }
 
@@ -206,17 +252,17 @@
       const assigneeText = item.assigneeName
         ? item.assigneeName
         : item.assigneeGroupName
-          ? `${item.assigneeGroupName}（グループ）`
-          : '未割り当て';
+          ? `${item.assigneeGroupName}${ttGroupSuffix}`
+          : ttUnassigned;
       const lines = [
-        ['プロジェクト', item.projectName || '-'],
-        ['ステータス', item.statusName || '-'],
-        ['担当者', assigneeText],
-        ['開始予定日', item.startDate || '未設定'],
-        ['期日', item.dueDate || '未設定'],
-        ['開始日（実績）', item.actualStartDate || '未設定'],
-        ['完了日（実績）', item.actualEndDate || '未設定'],
-        ['進捗率', `${item.doneRatio ?? 0}%`],
+        [ttProject, item.projectName || '-'],
+        [ttStatus, item.statusName || '-'],
+        [ttAssignee, assigneeText],
+        [ttStartDate, item.startDate || ttUnset],
+        [ttDueDate, item.dueDate || ttUnset],
+        [ttActualStart, item.actualStartDate || ttUnset],
+        [ttActualEnd, item.actualEndDate || ttUnset],
+        [ttDoneRatio, `${item.doneRatio ?? 0}%`],
       ];
       const title = `#${item.id} ${item.subject || ''}`;
       el.addEventListener('mouseenter', (e) => showTooltip(e, lines, title, Boolean(item.delayed)));
@@ -237,7 +283,7 @@
       const trackWidth = totalDays * dayWidth;
 
       if (rangeLabel) {
-        rangeLabel.textContent = `${formatIsoDate(state.viewStart)} 〜 ${formatIsoDate(state.viewEnd)}`;
+        rangeLabel.textContent = `${formatIsoDate(state.viewStart)}${rangeSep}${formatIsoDate(state.viewEnd)}`;
       }
       scrollContainer.classList.toggle('gantt-compact', !state.showActual);
 
@@ -250,12 +296,12 @@
       const leftHeader = document.createElement('div');
       leftHeader.className = 'gantt-left-header';
       const lhTitle = document.createElement('span');
-      lhTitle.textContent = 'チケット';
+      lhTitle.textContent = headerTicket;
       const lhStatus = document.createElement('span');
-      lhStatus.textContent = 'ステータス';
+      lhStatus.textContent = headerStatus;
       const lhAssignee = document.createElement('span');
       lhAssignee.className = 'gantt-left-header-assignee';
-      lhAssignee.textContent = '担当者';
+      lhAssignee.textContent = headerAssignee;
       leftHeader.append(lhTitle, lhStatus, lhAssignee);
       headerRow.appendChild(leftHeader);
 
@@ -282,7 +328,7 @@
         cell.className = 'gantt-header-upper-cell';
         cell.style.left = `${startIdx * dayWidth}px`;
         cell.style.width = `${spanDays * dayWidth}px`;
-        cell.textContent = `${y}年${m + 1}月`;
+        cell.textContent = fmtYearMonth.replace('{0}', String(y)).replace('{1}', String(m + 1));
         upperHeader.appendChild(cell);
 
         cursor = addDays(segmentEnd, 1);
@@ -313,9 +359,9 @@
             cell.classList.add('is-holiday');
             cell.title = holiday.name;
             holidayColumns.push({ left: i * dayWidth, width: dayWidth });
-            const typeLabel = HOLIDAY_TYPE_LABELS[holiday.holidayType] || '休日';
+            const typeLabel = HOLIDAY_TYPE_LABELS[holiday.holidayType] || holidayDefaultLabel;
             cell.addEventListener('mouseenter', (e) =>
-              showTooltip(e, [['区分', typeLabel], ['日付', dateStr]], holiday.name, false)
+              showTooltip(e, [[ttHolidayType, typeLabel], [ttDate, dateStr]], holiday.name, false)
             );
             cell.addEventListener('mousemove', (e) => positionTooltip(e));
             cell.addEventListener('mouseleave', hideTooltip);
@@ -361,7 +407,7 @@
           cell.className = 'gantt-header-lower-cell';
           cell.style.left = `${startIdx * dayWidth}px`;
           cell.style.width = `${span * dayWidth}px`;
-          cell.textContent = `${m + 1}月`;
+          cell.textContent = fmtMonth.replace('{0}', String(m + 1));
           lowerHeader.appendChild(cell);
           gridlineOffsets.push(startIdx * dayWidth);
           mCursor = addDays(segEnd, 1);
@@ -396,7 +442,7 @@
 
         const msLeft = document.createElement('div');
         msLeft.className = 'gantt-milestone-left';
-        msLeft.textContent = 'マイルストーン';
+        msLeft.textContent = headerMilestone;
         msRow.appendChild(msLeft);
 
         const msTrack = document.createElement('div');
@@ -413,16 +459,18 @@
           if (group.items.length === 1) {
             label.textContent = group.items[0].name;
           } else {
-            label.textContent = `${group.items[0].name} 他${group.items.length - 1}件`;
+            label.textContent = ttMoreTemplate
+              .replace('{0}', group.items[0].name)
+              .replace('{1}', String(group.items.length - 1));
           }
           chip.append(diamond, label);
 
           const msLines = group.items.map((m) => [
-            m.projectName || 'バージョン',
-            `${m.name}（${m.status || ''}）`,
+            m.projectName || ttVersion,
+            `${m.name} (${m.status || ''})`,
           ]);
           chip.addEventListener('mouseenter', (e) =>
-            showTooltip(e, msLines, `マイルストーン: ${dateStr}`, false)
+            showTooltip(e, msLines, `${ttMilestonePrefix}${dateStr}`, false)
           );
           chip.addEventListener('mousemove', (e) => positionTooltip(e));
           chip.addEventListener('mouseleave', hideTooltip);
@@ -471,7 +519,7 @@
           const collapsed = state.collapsedIds.has(item.id);
           toggleBtn.textContent = collapsed ? '▶' : '▼';
           toggleBtn.setAttribute('aria-expanded', String(!collapsed));
-          toggleBtn.setAttribute('aria-label', collapsed ? '子チケットを展開' : '子チケットを折りたたむ');
+          toggleBtn.setAttribute('aria-label', collapsed ? ariaExpand : ariaCollapse);
           toggleBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             if (state.collapsedIds.has(item.id)) {
@@ -694,7 +742,13 @@
         }
         bar.tabIndex = 0;
         bar.setAttribute('role', 'link');
-        bar.setAttribute('aria-label', `#${item.id} ${item.subject} 進捗 ${item.doneRatio}%`);
+        bar.setAttribute(
+          'aria-label',
+          ariaProgressTemplate
+            .replace('{0}', String(item.id))
+            .replace('{1}', item.subject || '')
+            .replace('{2}', String(item.doneRatio ?? 0))
+        );
 
         const leftPx = startIdx * dayWidth;
         const widthPx = Math.max(dayWidth, (endIdx - startIdx + 1) * dayWidth);

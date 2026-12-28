@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ErrorResponse;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.UnauthorizedSessionException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
@@ -46,7 +47,7 @@ final class RestClientExecutor {
       }
       throw toBackendApiException(ex);
     } catch (ResourceAccessException ex) {
-      throw new BackendApiException(503, "バックエンドサーバーに接続できませんでした。しばらくしてから再度お試しください。");
+      throw new BackendApiException(503, MessageResolver.msg("common.error.backendUnavailable"));
     }
   }
 
@@ -59,13 +60,13 @@ final class RestClientExecutor {
       }
       throw toBackendApiException(ex);
     } catch (ResourceAccessException ex) {
-      throw new BackendApiException(503, "バックエンドサーバーに接続できませんでした。しばらくしてから再度お試しください。");
+      throw new BackendApiException(503, MessageResolver.msg("common.error.backendUnavailable"));
     }
   }
 
   /** RestClient の HTTP エラーレスポンスを解析し、画面表示用の {@link BackendApiException} へ変換します。 */
   BackendApiException toBackendApiException(RestClientResponseException ex) {
-    String message = "バックエンド API でエラーが発生しました (" + ex.getStatusCode().value() + ")";
+    String message = MessageResolver.msg("common.error.backendApi", ex.getStatusCode().value());
     List<String> details = List.of();
     try {
       ErrorResponse errorResponse =

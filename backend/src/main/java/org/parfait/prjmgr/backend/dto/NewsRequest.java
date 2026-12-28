@@ -14,8 +14,9 @@ import jakarta.validation.constraints.Size;
  */
 public record NewsRequest(
     Long projectId,
-    @NotBlank(message = "タイトルは必須です") @Size(max = 200, message = "タイトルは200文字以内で入力してください")
+    @NotBlank(message = "{validation.title.required}")
+        @Size(max = 200, message = "{validation.title.size200}")
         String title,
-    @Size(max = 500, message = "要約は500文字以内で入力してください") String summary,
+    @Size(max = 500, message = "{validation.news.summary.size}") String summary,
     String content,
     Boolean pinned) {}

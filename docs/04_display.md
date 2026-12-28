@@ -109,6 +109,12 @@ flowchart LR
 
 共通フラグメント（[layout.html](../frontend/src/main/resources/templates/fragments/layout.html)）およびスタイルシート（[style.css](../frontend/src/main/resources/static/css/style.css)）により全画面のレイアウトを統一しています。
 
+- **多言語対応（日本語・英語）およびメッセージ外部化**:
+  - 全 36 HTML テンプレートの固定文言・ラベル・ボタン・確認ダイアログ・静的 JavaScript 文言・コントローラのフラッシュ／エラーメッセージ・チケット CSV／工数レポート CSV の列ヘッダーはすべて `frontend/src/main/resources/messages.properties`（`ja`、既定）および `messages_en.properties`（`en`）から参照します。
+  - ログイン中はユーザープロフィールの言語設定（`currentUser.language`）を優先します。
+  - 未ログイン時は共通ヘッダー右上の簡易切替リンク（`日本語 / English`、`?lang=ja` / `?lang=en`）で言語を切り替え、セッション（`PRJ_MGR_GUEST_LOCALE`）に保持します。
+  - 工数管理の作業分類（`開発` / `設計` / `調査` / `レビュー` / `テスト`）等の DB 保存値は変更せず、画面・レポート・CSV の表示ラベルのみ `ActivityLabelHelper` で日英切替します。
+
 ```text
 +-----------------------------------------------------------------------+
 | [prj-mgr]  プロジェクト  チケット  工数管理      表示名 (@username) [ログアウト] |

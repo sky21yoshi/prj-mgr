@@ -11,8 +11,8 @@ import jakarta.validation.constraints.Size;
  * @param confirmPassword 確認用パスワード
  */
 public record ChangePasswordRequest(
-    @NotBlank(message = "現在のパスワードは必須です") String currentPassword,
-    @NotBlank(message = "新しいパスワードは必須です")
-        @Size(min = 8, max = 128, message = "新しいパスワードは8〜128文字で入力してください")
+    @NotBlank(message = "{validation.password.current.required}") String currentPassword,
+    @NotBlank(message = "{validation.password.new.required}")
+        @Size(min = 8, max = 128, message = "{validation.password.new.size}")
         String newPassword,
-    @NotBlank(message = "確認用パスワードは必須です") String confirmPassword) {}
+    @NotBlank(message = "{validation.password.confirm.required}") String confirmPassword) {}

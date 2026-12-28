@@ -15,6 +15,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.GanttResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionDto;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SearchFilterSessionStore;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.slf4j.Logger;
@@ -177,7 +178,7 @@ public class GanttController {
     GanttResponseDto ganttData = emptyGanttResponse(effectiveLimit);
 
     if (invalidFilter) {
-      model.addAttribute("errorMessage", "絞り込み条件の指定形式が正しくありません。");
+      model.addAttribute("errorMessage", MessageResolver.msg("common.error.invalidFilter"));
     } else {
       try {
         ganttData =

@@ -24,6 +24,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.CalendarResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionDto;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SearchFilterSessionStore;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.slf4j.Logger;
@@ -44,7 +45,18 @@ public class CalendarController {
   private static final int MAX_MONTH_VISIBLE_ENTRIES = 4;
   private static final int MIN_YEAR = 1900;
   private static final int MAX_YEAR = 2100;
-  private static final List<String> WEEKDAY_LABELS = List.of("日", "月", "火", "水", "木", "金", "土");
+
+  private static List<String> weekdayLabels() {
+    return List.of(
+        MessageResolver.msg("calendar.weekday.sun"),
+        MessageResolver.msg("calendar.weekday.mon"),
+        MessageResolver.msg("calendar.weekday.tue"),
+        MessageResolver.msg("calendar.weekday.wed"),
+        MessageResolver.msg("calendar.weekday.thu"),
+        MessageResolver.msg("calendar.weekday.fri"),
+        MessageResolver.msg("calendar.weekday.sat"));
+  }
+
   private static final List<String> FILTER_PARAMS =
       List.of(
           "view",
@@ -205,7 +217,7 @@ public class CalendarController {
     CalendarResponseDto calendarData = emptyCalendarResponse(normalizedView);
 
     if (invalidFilter) {
-      model.addAttribute("errorMessage", "絞り込み条件の指定形式が正しくありません。");
+      model.addAttribute("errorMessage", MessageResolver.msg("common.error.invalidFilter"));
     } else {
       try {
         calendarData =
@@ -269,20 +281,21 @@ public class CalendarController {
 
     String periodLabel =
         "week".equals(calendarData.view())
-            ? String.format(
-                "%d年%d月%d日 〜 %d年%d月%d日",
+            ? MessageResolver.msg(
+                "calendar.period.week",
                 calendarData.periodStart().getYear(),
                 calendarData.periodStart().getMonthValue(),
                 calendarData.periodStart().getDayOfMonth(),
                 calendarData.periodEnd().getYear(),
                 calendarData.periodEnd().getMonthValue(),
                 calendarData.periodEnd().getDayOfMonth())
-            : String.format("%d年%d月", calendarData.year(), calendarData.month());
+            : MessageResolver.msg(
+                "calendar.period.month", calendarData.year(), calendarData.month());
 
     model.addAttribute("currentUser", sessionAuthHelper.getCurrentUser(session));
     model.addAttribute("calendarData", calendarData);
     model.addAttribute("weeks", weeks);
-    model.addAttribute("weekdayLabels", WEEKDAY_LABELS);
+    model.addAttribute("weekdayLabels", weekdayLabels());
     model.addAttribute("periodLabel", periodLabel);
     model.addAttribute("isWeekView", "week".equals(calendarData.view()));
     model.addAttribute("prevYear", prevMonth.getYear());
@@ -334,7 +347,7 @@ public class CalendarController {
               .add(
                   new CalendarCellEntry(
                       "MILESTONE",
-                      "マイルストーン",
+                      MessageResolver.msg("calendar.entry.milestone"),
                       milestone.name(),
                       "/projects/" + milestone.projectId() + "/roadmap",
                       false,
@@ -360,7 +373,7 @@ public class CalendarController {
               .add(
                   new CalendarCellEntry(
                       "SINGLE",
-                      "単日",
+                      MessageResolver.msg("calendar.entry.single"),
                       title,
                       url,
                       issue.overdue(),
@@ -376,7 +389,7 @@ public class CalendarController {
                 .add(
                     new CalendarCellEntry(
                         "DUE",
-                        "期日",
+                        MessageResolver.msg("calendar.entry.due"),
                         title,
                         url,
                         issue.overdue(),
@@ -392,7 +405,7 @@ public class CalendarController {
                 .add(
                     new CalendarCellEntry(
                         "START",
-                        "開始",
+                        MessageResolver.msg("calendar.entry.start"),
                         title,
                         url,
                         false,

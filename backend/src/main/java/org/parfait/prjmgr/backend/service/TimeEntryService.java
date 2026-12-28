@@ -21,6 +21,7 @@ import org.parfait.prjmgr.backend.repository.IssueRepository;
 import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.TimeEntryRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -130,7 +131,10 @@ public class TimeEntryService {
     User user =
         userRepository
             .findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("user.error.notFoundById", userId)));
     entry.setUser(user);
     applyFields(entry, request);
     TimeEntry saved = timeEntryRepository.save(entry);
@@ -158,7 +162,10 @@ public class TimeEntryService {
     TimeEntry entry =
         timeEntryRepository
             .findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("工数記録が見つかりません: " + id));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("timeEntry.error.notFound", id)));
     Long originalProjectId = entry.getProject().getId();
     Long targetProjectId = request.projectId();
     if (entry.getUser().getId().equals(operatorUserId)) {
@@ -193,7 +200,10 @@ public class TimeEntryService {
     TimeEntry entry =
         timeEntryRepository
             .findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("工数記録が見つかりません: " + id));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("timeEntry.error.notFound", id)));
     // 本人削除時は元プロジェクトの TIME_LOG 権限、他者削除時は PROJECT_MANAGE 権限を要求する（SEC-M7）
     if (entry.getUser().getId().equals(operatorUserId)) {
       authorizationService.requireProjectPermission(
@@ -217,17 +227,22 @@ public class TimeEntryService {
         projectRepository
             .findById(request.projectId())
             .orElseThrow(
-                () -> new ResourceNotFoundException("プロジェクトが見つかりません: " + request.projectId()));
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("project.error.notFound", request.projectId())));
     Issue issue = null;
     if (request.issueId() != null) {
       issue =
           issueRepository
               .findById(request.issueId())
               .orElseThrow(
-                  () -> new ResourceNotFoundException("チケットが見つかりません: " + request.issueId()));
+                  () ->
+                      new ResourceNotFoundException(
+                          MessageResolver.msg("issue.error.notFound", request.issueId())));
       if (!issue.getProject().getId().equals(project.getId())) {
         // 他プロジェクトのチケット紐付けによる非公開チケット題名漏洩・存在推測を防止する
-        throw new ResourceNotFoundException("チケットが見つかりません: " + request.issueId());
+        throw new ResourceNotFoundException(
+            MessageResolver.msg("issue.error.notFound", request.issueId()));
       }
     }
     entry.setProject(project);

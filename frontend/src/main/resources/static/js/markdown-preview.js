@@ -36,14 +36,30 @@
       previewPane.hidden = true;
     }
 
+    function getMsg(attrName, fallback) {
+      var globalHolder = document.querySelector('[data-md-messages]');
+      return (
+        editor.getAttribute(attrName) ||
+        (globalHolder && globalHolder.getAttribute(attrName)) ||
+        (document.body && document.body.getAttribute(attrName)) ||
+        fallback
+      );
+    }
+
     async function renderPreview() {
       const text = input.value || '';
       if (!text.trim()) {
-        previewPane.innerHTML = '<p class="md-preview-empty">プレビューする内容がありません。</p>';
+        previewPane.innerHTML =
+          '<p class="md-preview-empty">' +
+          escapeHtml(getMsg('data-md-empty', 'プレビューする内容がありません。')) +
+          '</p>';
         return;
       }
       const currentSeq = ++requestCounter;
-      previewPane.innerHTML = '<p class="md-preview-empty">プレビューを生成しています...</p>';
+      previewPane.innerHTML =
+        '<p class="md-preview-empty">' +
+        escapeHtml(getMsg('data-md-loading', 'プレビューを生成しています...')) +
+        '</p>';
       try {
         const response = await fetch('/markdown/preview', {
           method: 'POST',
@@ -56,18 +72,27 @@
         }
         if (response.status === 401) {
           previewPane.innerHTML =
-            '<p class="md-preview-error">セッションが切れました。再度ログインしてください。</p>';
+            '<p class="md-preview-error">' +
+            escapeHtml(getMsg('data-md-expired', 'セッションが切れました。再度ログインしてください。')) +
+            '</p>';
           return;
         }
         if (!response.ok) {
           previewPane.innerHTML =
-            '<p class="md-preview-error">プレビューの生成に失敗しました。時間をおいて再試行してください。</p>';
+            '<p class="md-preview-error">' +
+            escapeHtml(
+              getMsg('data-md-error', 'プレビューの生成に失敗しました。時間をおいて再試行してください。')
+            ) +
+            '</p>';
           return;
         }
         const data = await response.json();
         const html = data && typeof data.html === 'string' ? data.html : '';
         if (!html.trim()) {
-          previewPane.innerHTML = '<p class="md-preview-empty">プレビューする内容がありません。</p>';
+          previewPane.innerHTML =
+            '<p class="md-preview-empty">' +
+            escapeHtml(getMsg('data-md-empty', 'プレビューする内容がありません。')) +
+            '</p>';
         } else {
           previewPane.innerHTML = html;
         }
@@ -76,8 +101,20 @@
           return;
         }
         previewPane.innerHTML =
-          '<p class="md-preview-error">通信エラーが発生したためプレビューを表示できませんでした。</p>';
+          '<p class="md-preview-error">' +
+          escapeHtml(
+            getMsg('data-md-network-error', '通信エラーが発生したためプレビューを表示できませんでした。')
+          ) +
+          '</p>';
       }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
     function showPreview() {

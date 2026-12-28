@@ -10,6 +10,7 @@ import org.parfait.prjmgr.backend.exception.ResourceNotFoundException;
 import org.parfait.prjmgr.backend.repository.UserRepository;
 import org.parfait.prjmgr.backend.security.JwtTokenProvider;
 import org.parfait.prjmgr.backend.security.UserPrincipal;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -65,10 +66,11 @@ public class AuthService {
   private AuthResponse registerInternal(RegisterRequest request) {
     // ユーザー名とメールアドレスの重複を事前に検証する
     if (userRepository.existsByUsername(request.username())) {
-      throw new ConflictException("ユーザー名は既に使用されています: " + request.username());
+      throw new ConflictException(
+          MessageResolver.msg("auth.error.usernameExists", request.username()));
     }
     if (userRepository.existsByEmail(request.email())) {
-      throw new ConflictException("メールアドレスは既に使用されています: " + request.email());
+      throw new ConflictException(MessageResolver.msg("auth.error.emailExists", request.email()));
     }
 
     // 有効・無効を問わず登録済みユーザー数が 0 件の場合のみシステム管理者として登録する
@@ -110,7 +112,8 @@ public class AuthService {
     User user =
         userRepository
             .findById(principal.getId())
-            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません"));
+            .orElseThrow(
+                () -> new ResourceNotFoundException(MessageResolver.msg("user.error.notFound")));
     String token = jwtTokenProvider.generateToken(principal);
     log.info("ユーザーがログインしました: userId={}, username={}", user.getId(), user.getUsername());
     return new AuthResponse(token, "Bearer", UserResponse.from(user));
@@ -127,7 +130,10 @@ public class AuthService {
     User user =
         userRepository
             .findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("user.error.notFoundById", userId)));
     return UserResponse.from(user);
   }
 }

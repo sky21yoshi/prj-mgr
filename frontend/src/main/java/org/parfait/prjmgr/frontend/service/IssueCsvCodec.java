@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueCsvImportRowDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.IssueExportRowDto;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.springframework.stereotype.Service;
 
 /**
@@ -34,10 +35,50 @@ public class IssueCsvCodec {
 
   private static final byte[] UTF8_BOM = new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
 
-  private static final List<String> EXPORT_HEADERS =
-      List.of(
-          "ID", "プロジェクト", "トラッカー", "ステータス", "優先度", "題名", "説明", "担当者", "担当グループ", "対象バージョン",
-          "親チケットID", "開始予定日", "期日", "開始日", "完了日", "予定工数", "進捗率", "作成者", "作成日時", "更新日時");
+  private static List<String> exportHeaders() {
+    return List.of(
+        MessageResolver.msg("csv.header.id"),
+        MessageResolver.msg("csv.header.project"),
+        MessageResolver.msg("csv.header.tracker"),
+        MessageResolver.msg("csv.header.status"),
+        MessageResolver.msg("csv.header.priority"),
+        MessageResolver.msg("csv.header.subject"),
+        MessageResolver.msg("csv.header.description"),
+        MessageResolver.msg("csv.header.assignee"),
+        MessageResolver.msg("csv.header.assigneeGroup"),
+        MessageResolver.msg("csv.header.version"),
+        MessageResolver.msg("csv.header.parentId"),
+        MessageResolver.msg("csv.header.startDate"),
+        MessageResolver.msg("csv.header.dueDate"),
+        MessageResolver.msg("csv.header.actualStartDate"),
+        MessageResolver.msg("csv.header.actualEndDate"),
+        MessageResolver.msg("csv.header.estimatedHours"),
+        MessageResolver.msg("csv.header.doneRatio"),
+        MessageResolver.msg("csv.header.author"),
+        MessageResolver.msg("csv.header.createdAt"),
+        MessageResolver.msg("csv.header.updatedAt"));
+  }
+
+  private static List<String> templateHeaders() {
+    return List.of(
+        MessageResolver.msg("csv.header.id"),
+        MessageResolver.msg("csv.header.project"),
+        MessageResolver.msg("csv.header.tracker"),
+        MessageResolver.msg("csv.header.status"),
+        MessageResolver.msg("csv.header.priority"),
+        MessageResolver.msg("csv.header.subject"),
+        MessageResolver.msg("csv.header.description"),
+        MessageResolver.msg("csv.header.assignee"),
+        MessageResolver.msg("csv.header.assigneeGroup"),
+        MessageResolver.msg("csv.header.version"),
+        MessageResolver.msg("csv.header.parentId"),
+        MessageResolver.msg("csv.header.startDate"),
+        MessageResolver.msg("csv.header.dueDate"),
+        MessageResolver.msg("csv.header.actualStartDate"),
+        MessageResolver.msg("csv.header.actualEndDate"),
+        MessageResolver.msg("csv.header.estimatedHours"),
+        MessageResolver.msg("csv.header.doneRatio"));
+  }
 
   private static final Map<String, String> HEADER_TO_CANONICAL = buildHeaderMap();
 
@@ -57,7 +98,7 @@ public class IssueCsvCodec {
    */
   public byte[] encodeExport(List<IssueExportRowDto> rows) {
     StringBuilder sb = new StringBuilder();
-    appendCsvRow(sb, EXPORT_HEADERS);
+    appendCsvRow(sb, exportHeaders());
     if (rows != null) {
       for (IssueExportRowDto row : rows) {
         List<String> cells =
@@ -106,11 +147,7 @@ public class IssueCsvCodec {
             ? sampleProjectIdentifier
             : "demo-project";
     StringBuilder sb = new StringBuilder();
-    appendCsvRow(
-        sb,
-        List.of(
-            "ID", "プロジェクト", "トラッカー", "ステータス", "優先度", "題名", "説明", "担当者", "担当グループ", "対象バージョン",
-            "親チケットID", "開始予定日", "期日", "開始日", "完了日", "予定工数", "進捗率"));
+    appendCsvRow(sb, templateHeaders());
     appendCsvRow(
         sb,
         List.of(
@@ -119,8 +156,8 @@ public class IssueCsvCodec {
             "Feature",
             "新規",
             "通常",
-            "サンプルチケット題名",
-            "ここに説明を記載します（改行も可能）",
+            MessageResolver.msg("csv.template.sampleSubject"),
+            MessageResolver.msg("csv.template.sampleDescription"),
             "",
             "",
             "",
@@ -143,22 +180,22 @@ public class IssueCsvCodec {
    */
   public ParsedCsvResult parseImport(byte[] bytes) {
     if (bytes == null || bytes.length == 0) {
-      throw new IllegalArgumentException("CSVファイルが空です。");
+      throw new IllegalArgumentException(MessageResolver.msg("csv.error.empty"));
     }
     if (bytes.length > MAX_IMPORT_FILE_SIZE_BYTES) {
-      throw new IllegalArgumentException("CSVファイルのサイズが上限（5MB）を超えています。");
+      throw new IllegalArgumentException(MessageResolver.msg("csv.error.maxSize"));
     }
     String text = decodeStrictUtf8(bytes);
     if (!text.isEmpty() && text.charAt(0) == '\uFEFF') {
       text = text.substring(1);
     }
     if (text.isBlank()) {
-      throw new IllegalArgumentException("CSVファイルにデータが含まれていません。");
+      throw new IllegalArgumentException(MessageResolver.msg("csv.error.noData"));
     }
 
     List<ParsedRecord> records = parseRfc4180(text);
     if (records.isEmpty()) {
-      throw new IllegalArgumentException("CSVファイルにヘッダー行がありません。");
+      throw new IllegalArgumentException(MessageResolver.msg("csv.error.noHeader"));
     }
 
     List<String> rawHeaders = records.get(0).fields();
@@ -176,7 +213,7 @@ public class IssueCsvCodec {
       }
     }
     if (presentColumns.isEmpty()) {
-      throw new IllegalArgumentException("認識できる列ヘッダーが見つかりません。テンプレートCSVの列名を確認してください。");
+      throw new IllegalArgumentException(MessageResolver.msg("csv.error.unknownHeaders"));
     }
 
     List<IssueCsvImportRowDto> rows = new ArrayList<>();
@@ -186,7 +223,8 @@ public class IssueCsvCodec {
         continue;
       }
       if (rows.size() >= MAX_IMPORT_ROWS) {
-        throw new IllegalArgumentException("CSVのデータ行数が上限（" + MAX_IMPORT_ROWS + "行）を超えています。");
+        throw new IllegalArgumentException(
+            MessageResolver.msg("csv.error.maxRows", MAX_IMPORT_ROWS));
       }
       Map<String, String> values = new LinkedHashMap<>();
       for (Map.Entry<Integer, String> entry : columnIndexToKey.entrySet()) {
@@ -218,7 +256,7 @@ public class IssueCsvCodec {
     }
 
     if (rows.isEmpty()) {
-      throw new IllegalArgumentException("ヘッダー行のみでデータ行が存在しません。");
+      throw new IllegalArgumentException(MessageResolver.msg("csv.error.headerOnly"));
     }
     return new ParsedCsvResult(presentColumns, rows);
   }
@@ -300,7 +338,7 @@ public class IssueCsvCodec {
     try {
       return decoder.decode(ByteBuffer.wrap(bytes)).toString();
     } catch (CharacterCodingException ex) {
-      throw new IllegalArgumentException("CSVファイルの文字コードが不正です。UTF-8（BOMあり／なし）で保存して再アップロードしてください。");
+      throw new IllegalArgumentException(MessageResolver.msg("csv.error.invalidEncoding"));
     }
   }
 
@@ -363,7 +401,7 @@ public class IssueCsvCodec {
 
     if (inQuotes) {
       throw new IllegalArgumentException(
-          "行" + recordStartLine + ": ダブルクォートが閉じられていません。CSV形式を確認してください。");
+          MessageResolver.msg("csv.error.unclosedQuote", recordStartLine));
     }
     if (!field.isEmpty() || !currentFields.isEmpty()) {
       currentFields.add(field.toString());
@@ -428,35 +466,45 @@ public class IssueCsvCodec {
 
     map.put("担当グループ", "assigneeGroup");
     map.put("assignee_group", "assigneeGroup");
+    map.put("assignee group", "assigneeGroup");
     map.put("group", "assigneeGroup");
 
     map.put("対象バージョン", "version");
     map.put("version", "version");
+    map.put("target version", "version");
     map.put("version_name", "version");
 
     map.put("親チケットID", "parentId");
     map.put("parent_id", "parentId");
+    map.put("parent issue id", "parentId");
     map.put("parent", "parentId");
 
     map.put("開始予定日", "startDate");
     map.put("start_date", "startDate");
+    map.put("start date", "startDate");
     map.put("planned_start_date", "startDate");
 
     map.put("期日", "dueDate");
     map.put("due_date", "dueDate");
+    map.put("due date", "dueDate");
 
     map.put("開始日", "actualStartDate");
     map.put("actual_start_date", "actualStartDate");
+    map.put("actual start date", "actualStartDate");
 
     map.put("完了日", "actualEndDate");
     map.put("actual_end_date", "actualEndDate");
+    map.put("actual end date", "actualEndDate");
     map.put("completed_date", "actualEndDate");
 
     map.put("予定工数", "estimatedHours");
     map.put("estimated_hours", "estimatedHours");
+    map.put("estimated hours", "estimatedHours");
 
     map.put("進捗率", "doneRatio");
     map.put("done_ratio", "doneRatio");
+    map.put("progress (%)", "doneRatio");
+    map.put("done ratio", "doneRatio");
 
     map.put("作成者", "author");
     map.put("author", "author");
@@ -464,9 +512,11 @@ public class IssueCsvCodec {
 
     map.put("作成日時", "createdAt");
     map.put("created_at", "createdAt");
+    map.put("created at", "createdAt");
 
     map.put("更新日時", "updatedAt");
     map.put("updated_at", "updatedAt");
+    map.put("updated at", "updatedAt");
     return Map.copyOf(map);
   }
 }

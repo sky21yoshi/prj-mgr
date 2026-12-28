@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('チケット一覧')}"></head>
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{issue.list.title})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
 
@@ -9,95 +9,97 @@
 
     <section class="card">
       <div class="page-header">
-        <h1>チケット一覧</h1>
+        <h1 th:text="#{issue.list.title}">チケット一覧</h1>
         <div style="display:flex; gap:0.5rem;">
-          <a th:href="@{/issues/import(projectId=${projectId})}" class="btn">CSVインポート</a>
-          <a th:href="@{/issues/bulk-new(projectId=${projectId})}" class="btn">テンプレート一括起票</a>
-          <a th:href="@{/issues/new(projectId=${projectId})}" class="btn btn-primary">新規チケット起票</a>
+          <a th:href="@{/issues/import(projectId=${projectId})}" class="btn" th:text="#{issue.list.csvImport}">CSVインポート</a>
+          <a th:href="@{/issues/bulk-new(projectId=${projectId})}" class="btn" th:text="#{issue.list.bulkNew}">テンプレート一括起票</a>
+          <a th:href="@{/issues/new(projectId=${projectId})}" class="btn btn-primary" th:text="#{issue.list.new}">新規チケット起票</a>
         </div>
       </div>
 
       <form th:action="@{/issues}" method="get" class="form-inline" style="margin-bottom:1.25rem;">
         <div class="form-group">
-          <label for="f-project">プロジェクト</label>
+          <label for="f-project" th:text="#{common.project}">プロジェクト</label>
           <select id="f-project" name="projectId" class="form-control">
-            <option value="">すべて</option>
+            <option value="" th:text="#{common.all}">すべて</option>
             <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
                     th:selected="${projectId == p.id}"></option>
           </select>
         </div>
         <div class="form-group">
-          <label for="f-tracker">トラッカー</label>
+          <label for="f-tracker" th:text="#{issue.col.tracker}">トラッカー</label>
           <select id="f-tracker" name="trackerId" class="form-control">
-            <option value="">すべて</option>
+            <option value="" th:text="#{common.all}">すべて</option>
             <option th:each="t : ${masters.trackers}" th:value="${t.id}" th:text="${t.name}"
                     th:selected="${trackerId == t.id}"></option>
           </select>
         </div>
         <div class="form-group">
-          <label for="f-status">ステータス</label>
+          <label for="f-status" th:text="#{issue.col.status}">ステータス</label>
           <select id="f-status" name="statusId" class="form-control">
-            <option value="open" th:selected="${statusId == 'open'}">未クローズ</option>
-            <option value="all" th:selected="${statusId == 'all'}">すべて</option>
+            <option value="open" th:selected="${statusId == 'open'}" th:text="#{common.filter.open}">未クローズ</option>
+            <option value="all" th:selected="${statusId == 'all'}" th:text="#{common.all}">すべて</option>
             <option th:each="s : ${masters.statuses}" th:value="${s.id}" th:text="${s.name}"
                     th:selected="${statusId != null && statusId == s.id.toString()}"></option>
           </select>
         </div>
         <div class="form-group">
-          <label for="f-priority">優先度</label>
+          <label for="f-priority" th:text="#{issue.col.priority}">優先度</label>
           <select id="f-priority" name="priorityId" class="form-control">
-            <option value="">すべて</option>
+            <option value="" th:text="#{common.all}">すべて</option>
             <option th:each="pr : ${masters.priorities}" th:value="${pr.id}" th:text="${pr.name}"
                     th:selected="${priorityId == pr.id}"></option>
           </select>
         </div>
         <div class="form-group">
-          <label for="f-assignee">担当者</label>
+          <label for="f-assignee" th:text="#{issue.col.assignee}">担当者</label>
           <select id="f-assignee" name="assignee" class="form-control">
-            <option value="">すべて</option>
-            <option value="unassigned" th:selected="${assignee == 'unassigned'}">未割り当て</option>
-            <optgroup label="ユーザー" th:if="${users != null && !users.isEmpty()}">
+            <option value="" th:text="#{common.all}">すべて</option>
+            <option value="unassigned" th:selected="${assignee == 'unassigned'}" th:text="#{common.unassigned}">未割り当て</option>
+            <optgroup th:label="#{common.user}" th:if="${users != null && !users.isEmpty()}">
               <option th:each="u : ${users}" th:value="'user:' + ${u.id}"
                       th:text="${u.displayName} + ' (@' + ${u.username} + ')'"
                       th:selected="${assignee == 'user:' + u.id}"></option>
             </optgroup>
-            <optgroup label="グループ" th:if="${groups != null && !groups.isEmpty()}">
+            <optgroup th:label="#{common.group}" th:if="${groups != null && !groups.isEmpty()}">
               <option th:each="g : ${groups}" th:value="'group:' + ${g.id}" th:text="${g.name}"
                       th:selected="${assignee == 'group:' + g.id}"></option>
             </optgroup>
           </select>
         </div>
         <div class="form-group">
-          <label for="f-kw">キーワード</label>
-          <input id="f-kw" name="keyword" type="text" class="form-control" th:value="${keyword}" placeholder="題名・説明">
+          <label for="f-kw" th:text="#{common.filter.keyword}">キーワード</label>
+          <input id="f-kw" name="keyword" type="text" class="form-control" th:value="${keyword}" th:placeholder="#{issue.filter.keywordPlaceholder}">
         </div>
         <div class="form-group">
-          <label for="f-size">表示件数</label>
+          <label for="f-size" th:text="#{common.filter.pageSize}">表示件数</label>
           <select id="f-size" name="size" class="form-control">
-            <option th:each="s : ${allowedPageSizes}" th:value="${s}" th:text="${s} + '件'"
+            <option th:each="s : ${allowedPageSizes}" th:value="${s}" th:text="#{common.pageSizeOption(${s})}"
                     th:selected="${pageSize == s}"></option>
           </select>
         </div>
-        <button type="submit" class="btn btn-primary">絞り込み</button>
-        <a th:href="@{/issues(reset=1)}" class="btn">リセット</a>
+        <button type="submit" class="btn btn-primary" th:text="#{common.filter.submit}">絞り込み</button>
+        <a th:href="@{/issues(reset=1)}" class="btn" th:text="#{common.reset}">リセット</a>
       </form>
 
-      <p class="muted" th:if="${issuePage.content == null || issuePage.content.isEmpty()}">
+      <p class="muted" th:if="${issuePage.content == null || issuePage.content.isEmpty()}" th:text="#{issue.list.empty}">
         該当するチケットはありません。
       </p>
 
       <div th:if="${issuePage.content != null && !issuePage.content.isEmpty()}"
            class="bulk-action-bar"
            style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; margin-bottom:0.75rem; flex-wrap:wrap;">
-        <span id="issue-selected-count" class="muted">0 件選択中</span>
+        <span id="issue-selected-count" class="muted"
+              th:data-selected-template="#{issue.list.selectedTemplate}"
+              th:text="#{issue.list.selectedCount(0)}">0 件選択中</span>
         <div style="display:flex; gap:0.5rem; align-items:center;">
           <form id="issue-bulk-edit-nav-form" th:action="@{/issues/bulk-edit}" method="get" style="display:inline;">
             <span class="selected-ids-container"></span>
-            <button id="issue-bulk-edit-btn" type="submit" class="btn btn-sm" disabled>一括編集</button>
+            <button id="issue-bulk-edit-btn" type="submit" class="btn btn-sm" disabled th:text="#{issue.list.bulkEditBtn}">一括編集</button>
           </form>
           <form id="issue-csv-export-form" th:action="@{/issues/export}" method="post" style="display:inline;">
             <span class="selected-ids-container"></span>
-            <button id="issue-export-csv-btn" type="submit" class="btn btn-sm" disabled>CSVエクスポート</button>
+            <button id="issue-export-csv-btn" type="submit" class="btn btn-sm" disabled th:text="#{issue.list.csvExportBtn}">CSVエクスポート</button>
           </form>
         </div>
       </div>
@@ -107,20 +109,20 @@
         <thead>
           <tr>
             <th style="width:2.25rem; text-align:center;">
-              <input id="issue-select-all" type="checkbox" aria-label="表示中のチケットをすべて選択">
+              <input id="issue-select-all" type="checkbox" th:aria-label="#{issue.list.selectAllAria}">
             </th>
             <th>#</th>
-            <th>プロジェクト</th>
-            <th>トラッカー</th>
-            <th>ステータス</th>
-            <th>優先度</th>
-            <th>題名</th>
-            <th>担当者</th>
-            <th>開始予定日</th>
-            <th>期日</th>
-            <th>開始日</th>
-            <th>完了日</th>
-            <th>進捗</th>
+            <th th:text="#{common.project}">プロジェクト</th>
+            <th th:text="#{issue.col.tracker}">トラッカー</th>
+            <th th:text="#{issue.col.status}">ステータス</th>
+            <th th:text="#{issue.col.priority}">優先度</th>
+            <th th:text="#{issue.col.subject}">題名</th>
+            <th th:text="#{issue.col.assignee}">担当者</th>
+            <th th:text="#{issue.col.startDate}">開始予定日</th>
+            <th th:text="#{issue.col.dueDate}">期日</th>
+            <th th:text="#{issue.col.actualStartDate}">開始日</th>
+            <th th:text="#{issue.col.actualEndDate}">完了日</th>
+            <th th:text="#{home.col.progress}">進捗</th>
           </tr>
         </thead>
         <tbody>
@@ -131,7 +133,7 @@
               <input type="checkbox"
                      class="issue-select-checkbox"
                      th:value="${i.id}"
-                     th:aria-label="'チケット #' + ${i.id} + ' を選択'">
+                     th:aria-label="#{issue.list.selectOneAria(${i.id})}">
             </td>
             <td th:text="${i.id}">1</td>
             <td th:text="${i.projectName}">Project</td>
@@ -147,7 +149,7 @@
             </td>
             <td>
               <span th:if="${i.assigneeName != null}" th:text="${i.assigneeName}">User</span>
-              <span class="badge" th:if="${i.assigneeName == null && i.assigneeGroupName != null}" th:text="'グループ: ' + ${i.assigneeGroupName}">Group</span>
+              <span class="badge" th:if="${i.assigneeName == null && i.assigneeGroupName != null}" th:text="#{common.groupPrefix(${i.assigneeGroupName})}">Group</span>
               <span th:if="${i.assigneeName == null && i.assigneeGroupName == null}">-</span>
             </td>
             <td th:text="${i.startDate != null} ? ${i.startDate} : '-'">-</td>
@@ -163,11 +165,13 @@
       <div class="pagination" th:if="${issuePage.totalPages > 1}">
         <a class="btn btn-sm"
            th:if="${issuePage.number > 0}"
-           th:href="@{/issues(projectId=${projectId}, statusId=${statusId}, trackerId=${trackerId}, priorityId=${priorityId}, assignee=${assignee}, keyword=${keyword}, size=${pageSize}, page=${issuePage.number - 1})}">前へ</a>
-        <span class="muted" th:text="'ページ ' + (${issuePage.number} + 1) + ' / ' + ${issuePage.totalPages}">1 / 1</span>
+           th:href="@{/issues(projectId=${projectId}, statusId=${statusId}, trackerId=${trackerId}, priorityId=${priorityId}, assignee=${assignee}, keyword=${keyword}, size=${pageSize}, page=${issuePage.number - 1})}"
+           th:text="#{common.prev}">前へ</a>
+        <span class="muted" th:text="#{common.pageInfo(${issuePage.number + 1}, ${issuePage.totalPages})}">1 / 1</span>
         <a class="btn btn-sm"
            th:if="${issuePage.number + 1 < issuePage.totalPages}"
-           th:href="@{/issues(projectId=${projectId}, statusId=${statusId}, trackerId=${trackerId}, priorityId=${priorityId}, assignee=${assignee}, keyword=${keyword}, size=${pageSize}, page=${issuePage.number + 1})}">次へ</a>
+           th:href="@{/issues(projectId=${projectId}, statusId=${statusId}, trackerId=${trackerId}, priorityId=${priorityId}, assignee=${assignee}, keyword=${keyword}, size=${pageSize}, page=${issuePage.number + 1})}"
+           th:text="#{common.next}">次へ</a>
       </div>
     </section>
   </main>

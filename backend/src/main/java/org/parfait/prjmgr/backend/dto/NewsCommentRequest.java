@@ -7,4 +7,5 @@ import jakarta.validation.constraints.NotBlank;
  *
  * @param content コメント本文（必須・マークダウン形式）
  */
-public record NewsCommentRequest(@NotBlank(message = "コメント本文は必須です") String content) {}
+public record NewsCommentRequest(
+    @NotBlank(message = "{validation.news.comment.required}") String content) {}

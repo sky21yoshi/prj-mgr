@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -129,12 +130,12 @@ public class IssueActualDateService {
   public void validateDateRanges(
       LocalDate startDate, LocalDate dueDate, LocalDate actualStartDate, LocalDate actualEndDate) {
     if (startDate != null && dueDate != null && startDate.isAfter(dueDate)) {
-      throw new IllegalArgumentException("開始予定日は期日以前の日付を指定してください");
+      throw new IllegalArgumentException(MessageResolver.msg("issue.error.startAfterDue"));
     }
     if (actualStartDate != null
         && actualEndDate != null
         && actualStartDate.isAfter(actualEndDate)) {
-      throw new IllegalArgumentException("開始日は完了日以前の日付を指定してください");
+      throw new IllegalArgumentException(MessageResolver.msg("issue.error.actualStartAfterEnd"));
     }
   }
 
@@ -156,13 +157,14 @@ public class IssueActualDateService {
       String prefix,
       List<String> errors) {
     if (startDate != null && dueDate != null && startDate.isAfter(dueDate)) {
-      errors.add(prefix + ": 開始予定日(" + startDate + ")は期日(" + dueDate + ")以前の日付を指定してください");
+      errors.add(MessageResolver.msg("issue.error.startAfterDueRange", prefix, startDate, dueDate));
     }
     if (actualStartDate != null
         && actualEndDate != null
         && actualStartDate.isAfter(actualEndDate)) {
       errors.add(
-          prefix + ": 開始日(" + actualStartDate + ")は完了日(" + actualEndDate + ")以前の日付を指定してください");
+          MessageResolver.msg(
+              "issue.error.actualStartAfterEndRange", prefix, actualStartDate, actualEndDate));
     }
   }
 }

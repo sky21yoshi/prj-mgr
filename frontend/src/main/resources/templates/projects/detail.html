@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head(${project.name})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
@@ -11,41 +11,41 @@
       <div class="page-header">
         <div>
           <h1 th:text="${project.name}">Project Name</h1>
-          <span class="muted" th:text="'識別子: ' + ${project.identifier}">identifier</span>
+          <span class="muted" th:text="#{project.identifierLabel(${project.identifier})}">identifier</span>
           <span class="badge" th:text="${project.status}">ACTIVE</span>
         </div>
         <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-          <a th:href="@{/issues(projectId=${project.id})}" class="btn btn-primary">チケット一覧</a>
-          <a th:href="@{/projects/{id}/roadmap(id=${project.id})}" class="btn">ロードマップ</a>
-          <a th:href="@{/gantt(projectId=${project.id})}" class="btn">ガントチャート</a>
-          <a th:href="@{/calendar(projectId=${project.id})}" class="btn">カレンダー</a>
-          <a th:href="@{/kanban(projectId=${project.id})}" class="btn">カンバン</a>
-          <a th:href="@{/activities(projectId=${project.id})}" class="btn">活動</a>
-          <a th:href="@{/projects/{id}/news(id=${project.id})}" class="btn">お知らせ</a>
-          <a th:href="@{/projects/{id}/wiki(id=${project.id})}" class="btn">Wiki</a>
-          <a th:href="@{/issues/new(projectId=${project.id})}" class="btn">チケット起票</a>
-          <a th:href="@{/projects/{id}/repository(id=${project.id})}" class="btn">リポジトリ</a>
-          <a th:href="@{/projects/{id}/edit(id=${project.id})}" class="btn">編集</a>
+          <a th:href="@{/issues(projectId=${project.id})}" class="btn btn-primary" th:text="#{project.nav.issues}">チケット一覧</a>
+          <a th:href="@{/projects/{id}/roadmap(id=${project.id})}" class="btn" th:text="#{project.nav.roadmap}">ロードマップ</a>
+          <a th:href="@{/gantt(projectId=${project.id})}" class="btn" th:text="#{nav.gantt}">ガントチャート</a>
+          <a th:href="@{/calendar(projectId=${project.id})}" class="btn" th:text="#{nav.calendar}">カレンダー</a>
+          <a th:href="@{/kanban(projectId=${project.id})}" class="btn" th:text="#{nav.kanban}">カンバン</a>
+          <a th:href="@{/activities(projectId=${project.id})}" class="btn" th:text="#{nav.activities}">活動</a>
+          <a th:href="@{/projects/{id}/news(id=${project.id})}" class="btn" th:text="#{nav.news}">お知らせ</a>
+          <a th:href="@{/projects/{id}/wiki(id=${project.id})}" class="btn" th:text="#{project.nav.wiki}">Wiki</a>
+          <a th:href="@{/issues/new(projectId=${project.id})}" class="btn" th:text="#{project.nav.newIssue}">チケット起票</a>
+          <a th:href="@{/projects/{id}/repository(id=${project.id})}" class="btn" th:text="#{project.nav.repository}">リポジトリ</a>
+          <a th:href="@{/projects/{id}/edit(id=${project.id})}" class="btn" th:text="#{common.edit}">編集</a>
           <form th:action="@{/projects/{id}/delete(id=${project.id})}" method="post" style="margin:0;">
             <button type="submit" class="btn btn-danger"
-                    data-confirm="このプロジェクトを削除しますか？">削除</button>
+                    th:data-confirm="#{project.confirm.delete}" th:text="#{common.delete}">削除</button>
           </form>
         </div>
       </div>
-      <p th:text="${project.description != null && !project.description.isBlank()} ? ${project.description} : '説明はありません。'"></p>
+      <p th:text="${project.description != null && !project.description.isBlank()} ? ${project.description} : #{common.noDescription}"></p>
     </section>
 
     <div class="grid-2">
       <section class="card">
-        <h2>バージョン（マイルストーン）</h2>
-        <p class="muted" th:if="${versions == null || versions.isEmpty()}">バージョンはまだありません。</p>
+        <h2 th:text="#{project.version.heading}">バージョン（マイルストーン）</h2>
+        <p class="muted" th:if="${versions == null || versions.isEmpty()}" th:text="#{project.version.empty}">バージョンはまだありません。</p>
         <table th:if="${versions != null && !versions.isEmpty()}">
           <thead>
             <tr>
-              <th>バージョン名</th>
-              <th>期日</th>
-              <th>状態</th>
-              <th th:if="${project.canManage}">操作</th>
+              <th th:text="#{project.version.col.name}">バージョン名</th>
+              <th th:text="#{issue.col.dueDate}">期日</th>
+              <th th:text="#{common.status}">状態</th>
+              <th th:if="${project.canManage}" th:text="#{common.actions}">操作</th>
             </tr>
           </thead>
           <tbody>
@@ -54,49 +54,49 @@
               <td th:text="${v.dueDate != null} ? ${v.dueDate} : '-'">-</td>
               <td>
                 <span class="badge"
-                      th:text="${v.status == 'OPEN' ? '進行中 (OPEN)' : (v.status == 'LOCKED' ? 'ロック (LOCKED)' : (v.status == 'CLOSED' ? '完了 (CLOSED)' : v.status))}">OPEN</span>
+                      th:text="${v.status == 'OPEN' ? #messages.msg('version.status.open') : (v.status == 'LOCKED' ? #messages.msg('version.status.locked') : (v.status == 'CLOSED' ? #messages.msg('version.status.closed') : v.status))}">OPEN</span>
               </td>
               <td th:if="${project.canManage}">
                 <div style="display:flex; gap:0.4rem; align-items:flex-start; flex-wrap:wrap;">
                   <form th:action="@{/projects/{id}/versions/{vid}/status(id=${project.id}, vid=${v.id})}"
                         method="post"
                         data-milestone-status-form
-                        th:attr="data-current-status=${v.status},data-version-name=${v.name}"
+                        th:attr="data-current-status=${v.status},data-version-name=${v.name},data-confirm-close-open=#{milestone.confirm.closeOpen},data-confirm-close=#{milestone.confirm.close}"
                         style="display:flex; gap:0.3rem; align-items:center; margin:0;">
-                    <select name="status" class="form-control" aria-label="マイルストーンのステータス"
+                    <select name="status" class="form-control" th:aria-label="#{milestone.status.ariaLabel}"
                             style="width:auto; min-width:130px; padding:0.25rem 0.4rem; font-size:0.85rem;">
-                      <option value="OPEN" th:selected="${v.status == 'OPEN'}">進行中 (OPEN)</option>
-                      <option value="LOCKED" th:selected="${v.status == 'LOCKED'}">ロック (LOCKED)</option>
-                      <option value="CLOSED" th:selected="${v.status == 'CLOSED'}">完了 (CLOSED)</option>
+                      <option value="OPEN" th:selected="${v.status == 'OPEN'}" th:text="#{version.status.open}">進行中 (OPEN)</option>
+                      <option value="LOCKED" th:selected="${v.status == 'LOCKED'}" th:text="#{version.status.locked}">ロック (LOCKED)</option>
+                      <option value="CLOSED" th:selected="${v.status == 'CLOSED'}" th:text="#{version.status.closed}">完了 (CLOSED)</option>
                     </select>
-                    <button type="submit" class="btn btn-primary btn-sm">変更</button>
+                    <button type="submit" class="btn btn-primary btn-sm" th:text="#{common.change}">変更</button>
                   </form>
                   <details>
-                    <summary class="btn btn-sm" style="cursor:pointer;">編集</summary>
+                    <summary class="btn btn-sm" style="cursor:pointer;" th:text="#{common.edit}">編集</summary>
                     <form th:action="@{/projects/{id}/versions/{vid}/edit(id=${project.id}, vid=${v.id})}"
                           method="post"
                           style="margin-top:0.5rem; padding:0.6rem; border:1px solid var(--border); border-radius:6px; background:#f8fafc; min-width:220px;">
                       <div class="form-group" style="margin-bottom:0.4rem;">
-                        <label>バージョン名 *</label>
+                        <label th:text="#{project.version.field.nameRequired}">バージョン名 *</label>
                         <input name="name" type="text" class="form-control" th:value="${v.name}" required>
                       </div>
                       <div class="form-group" style="margin-bottom:0.4rem;">
-                        <label>期日</label>
+                        <label th:text="#{issue.col.dueDate}">期日</label>
                         <input name="dueDate" type="date" class="form-control" th:value="${v.dueDate}">
                       </div>
                       <div class="form-group" style="margin-bottom:0.4rem;">
-                        <label>説明</label>
+                        <label th:text="#{common.description}">説明</label>
                         <input name="description" type="text" class="form-control" th:value="${v.description}">
                       </div>
                       <div class="form-group" style="margin-bottom:0.5rem;">
-                        <label>状態</label>
+                        <label th:text="#{common.status}">状態</label>
                         <select name="status" class="form-control">
-                          <option value="OPEN" th:selected="${v.status == 'OPEN'}">OPEN（進行中）</option>
-                          <option value="LOCKED" th:selected="${v.status == 'LOCKED'}">LOCKED（ロック）</option>
-                          <option value="CLOSED" th:selected="${v.status == 'CLOSED'}">CLOSED（完了）</option>
+                          <option value="OPEN" th:selected="${v.status == 'OPEN'}" th:text="#{version.status.openAlt}">OPEN（進行中）</option>
+                          <option value="LOCKED" th:selected="${v.status == 'LOCKED'}" th:text="#{version.status.lockedAlt}">LOCKED（ロック）</option>
+                          <option value="CLOSED" th:selected="${v.status == 'CLOSED'}" th:text="#{version.status.closedAlt}">CLOSED（完了）</option>
                         </select>
                       </div>
-                      <button type="submit" class="btn btn-primary btn-sm">保存</button>
+                      <button type="submit" class="btn btn-primary btn-sm" th:text="#{common.save}">保存</button>
                     </form>
                   </details>
                 </div>
@@ -107,34 +107,34 @@
 
         <th:block th:if="${project.canManage}">
           <hr style="margin:1rem 0; border:none; border-top:1px solid var(--border);">
-          <h3>バージョン追加</h3>
+          <h3 th:text="#{project.version.addHeading}">バージョン追加</h3>
           <form th:action="@{/projects/{id}/versions(id=${project.id})}" method="post">
             <div class="form-group">
-              <label for="v-name">バージョン名 *</label>
+              <label for="v-name" th:text="#{project.version.field.nameRequired}">バージョン名 *</label>
               <input id="v-name" name="name" type="text" class="form-control" required>
             </div>
             <div class="form-group">
-              <label for="v-due">期日</label>
+              <label for="v-due" th:text="#{issue.col.dueDate}">期日</label>
               <input id="v-due" name="dueDate" type="date" class="form-control">
             </div>
             <div class="form-group">
-              <label for="v-desc">説明</label>
+              <label for="v-desc" th:text="#{common.description}">説明</label>
               <input id="v-desc" name="description" type="text" class="form-control">
             </div>
-            <button type="submit" class="btn btn-primary btn-sm">追加</button>
+            <button type="submit" class="btn btn-primary btn-sm" th:text="#{common.add}">追加</button>
           </form>
         </th:block>
       </section>
 
       <section class="card">
-        <h2>メンバー管理</h2>
-        <p class="muted" th:if="${members == null || members.isEmpty()}">メンバーはまだいません。</p>
+        <h2 th:text="#{project.member.heading}">メンバー管理</h2>
+        <p class="muted" th:if="${members == null || members.isEmpty()}" th:text="#{project.member.empty}">メンバーはまだいません。</p>
         <table th:if="${members != null && !members.isEmpty()}">
           <thead>
             <tr>
-              <th>ユーザー</th>
-              <th>ロール</th>
-              <th>操作</th>
+              <th th:text="#{common.user}">ユーザー</th>
+              <th th:text="#{common.role}">ロール</th>
+              <th th:text="#{common.actions}">操作</th>
             </tr>
           </thead>
           <tbody>
@@ -146,7 +146,7 @@
               <td>
                 <form th:action="@{/projects/{id}/members/{uid}/delete(id=${project.id}, uid=${m.userId})}"
                       method="post" style="margin:0;">
-                  <button type="submit" class="btn btn-danger btn-sm">削除</button>
+                  <button type="submit" class="btn btn-danger btn-sm" th:text="#{common.delete}">削除</button>
                 </form>
               </td>
             </tr>
@@ -154,17 +154,17 @@
         </table>
 
         <hr style="margin:1rem 0; border:none; border-top:1px solid var(--border);">
-        <h3>メンバー追加・ロール変更</h3>
+        <h3 th:text="#{project.member.addHeading}">メンバー追加・ロール変更</h3>
         <form th:action="@{/projects/{id}/members(id=${project.id})}" method="post">
           <div class="form-group">
-            <label for="m-user">ユーザー</label>
+            <label for="m-user" th:text="#{common.user}">ユーザー</label>
             <select id="m-user" name="userId" class="form-control" required>
               <option th:each="u : ${users}" th:value="${u.id}"
                       th:text="${u.displayName} + ' (@' + ${u.username} + ')'"></option>
             </select>
           </div>
           <div class="form-group">
-            <label>ロール（複数選択可）</label>
+            <label th:text="#{project.member.rolesMulti}">ロール（複数選択可）</label>
             <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
               <label th:each="r : ${roles}" style="font-weight:normal;">
                 <input type="checkbox" name="roleIds" th:value="${r.id}">
@@ -172,7 +172,7 @@
               </label>
             </div>
           </div>
-          <button type="submit" class="btn btn-primary btn-sm">保存</button>
+          <button type="submit" class="btn btn-primary btn-sm" th:text="#{common.save}">保存</button>
         </form>
       </section>
     </div>

@@ -1,6 +1,7 @@
 package org.parfait.prjmgr.backend.controller;
 
 import java.util.Set;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -27,7 +28,9 @@ final class PageableUtils {
     }
     for (Sort.Order order : pageable.getSort()) {
       if (!allowedSortProperties.contains(order.getProperty())) {
-        throw new IllegalArgumentException("ソート指定が不正です: " + order.getProperty());
+        throw new IllegalArgumentException(
+            MessageResolver.defaultInstance()
+                .get("error.request.invalidSort", order.getProperty()));
       }
     }
     int safePage = Math.max(0, pageable.getPageNumber());

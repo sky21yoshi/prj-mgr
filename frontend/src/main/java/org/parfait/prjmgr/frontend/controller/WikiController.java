@@ -18,6 +18,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiPermissionsDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.WikiRevisionDto;
 import org.parfait.prjmgr.frontend.service.MarkdownRenderer;
 import org.parfait.prjmgr.frontend.service.WikiLinkPreprocessor;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -87,7 +88,8 @@ public class WikiController {
     String token = sessionAuthHelper.requireToken(session);
     WikiPermissionsDto permissions = apiClient.getWikiPermissions(token, projectId);
     if (permissions == null || !permissions.canEdit()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "Wiki ページを作成する権限がありません。");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("wiki.error.createForbidden"));
       return "redirect:/projects/" + projectId + "/wiki";
     }
     ProjectDto project = apiClient.getProject(token, projectId);
@@ -125,7 +127,7 @@ public class WikiController {
           parentId,
           changeComment,
           null,
-          "タイトルは必須です。",
+          MessageResolver.msg("wiki.error.titleRequired"),
           model);
       return "wiki/form";
     }
@@ -133,7 +135,8 @@ public class WikiController {
       WikiPageDto created =
           apiClient.createWikiPage(
               token, projectId, new WikiPageRequest(title, content, parentId, changeComment, null));
-      redirectAttributes.addFlashAttribute("successMessage", "Wiki ページを作成しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("wiki.msg.created"));
       return "redirect:/projects/" + projectId + "/wiki/" + created.id();
     } catch (BackendApiException ex) {
       populateWikiFormOnError(
@@ -178,7 +181,8 @@ public class WikiController {
     String token = sessionAuthHelper.requireToken(session);
     WikiPageDto page = apiClient.getWikiPage(token, projectId, pageId);
     if (!page.canEdit()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "Wiki ページを編集する権限がありません。");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("wiki.error.editForbidden"));
       return "redirect:/projects/" + projectId + "/wiki/" + pageId;
     }
     ProjectDto project = apiClient.getProject(token, projectId);
@@ -220,7 +224,7 @@ public class WikiController {
           parentId,
           changeComment,
           expectedVersion,
-          "タイトルは必須です。",
+          MessageResolver.msg("wiki.error.titleRequired"),
           model);
       return "wiki/form";
     }
@@ -231,7 +235,10 @@ public class WikiController {
               projectId,
               pageId,
               new WikiPageRequest(title, content, parentId, changeComment, expectedVersion));
-      String message = updated.unchanged() ? "変更はありませんでした。" : "Wiki ページを更新しました。";
+      String message =
+          updated.unchanged()
+              ? MessageResolver.msg("wiki.msg.unchanged")
+              : MessageResolver.msg("wiki.msg.updated");
       redirectAttributes.addFlashAttribute("successMessage", message);
       return "redirect:/projects/" + projectId + "/wiki/" + pageId;
     } catch (BackendApiException ex) {
@@ -260,7 +267,8 @@ public class WikiController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.deleteWikiPage(token, projectId, pageId);
-      redirectAttributes.addFlashAttribute("successMessage", "Wiki ページを削除しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("wiki.msg.deleted"));
       return "redirect:/projects/" + projectId + "/wiki";
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
@@ -339,8 +347,8 @@ public class WikiController {
           apiClient.restoreWikiRevision(token, projectId, pageId, version, expectedVersion);
       String message =
           (restored != null && restored.unchanged())
-              ? "変更はありませんでした。"
-              : "版 v" + version + " の内容へ復元しました。";
+              ? MessageResolver.msg("wiki.msg.unchanged")
+              : MessageResolver.msg("wiki.msg.restored", version);
       redirectAttributes.addFlashAttribute("successMessage", message);
       return "redirect:/projects/" + projectId + "/wiki/" + pageId;
     } catch (BackendApiException ex) {

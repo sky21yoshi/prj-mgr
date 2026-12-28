@@ -221,7 +221,8 @@ public class UserController {
 
   /** グループ作成・更新リクエスト DTO。 */
   public record GroupCreateRequest(
-      @NotBlank(message = "グループ名は必須です") @Size(max = 128, message = "グループ名は128文字以内で入力してください")
+      @NotBlank(message = "{validation.group.name.required}")
+          @Size(max = 128, message = "{validation.group.name.size}")
           String name,
       String description) {}
 }

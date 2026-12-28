@@ -28,6 +28,7 @@ import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.RepositoryCommitRepository;
 import org.parfait.prjmgr.backend.repository.TimeEntryRepository;
 import org.parfait.prjmgr.backend.repository.WikiPageRevisionRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -363,7 +364,10 @@ public class ActivityService {
       Project project =
           projectRepository
               .findById(projectId)
-              .orElseThrow(() -> new ResourceNotFoundException("プロジェクトが見つかりません: " + projectId));
+              .orElseThrow(
+                  () ->
+                      new ResourceNotFoundException(
+                          MessageResolver.msg("project.error.notFound", projectId)));
       authorizationService.requireProjectView(project, userId);
       return Set.of(project.getId());
     }
@@ -374,7 +378,7 @@ public class ActivityService {
     OffsetDateTime occurredAt = issue.getCreatedAt();
     return new ActivityItem(
         TYPE_ISSUE_CREATED,
-        "チケット起票",
+        MessageResolver.msg("activity.type.issueCreated"),
         issue.getId(),
         occurredAt,
         toJstDate(occurredAt),
@@ -393,11 +397,11 @@ public class ActivityService {
         journal.getNotes() != null && !journal.getNotes().isBlank()
             ? truncateSummary(journal.getNotes())
             : (journal.getDetails() != null && !journal.getDetails().isEmpty()
-                ? "属性を更新しました（" + journal.getDetails().size() + "項目）"
+                ? MessageResolver.msg("activity.label.attrsUpdated", journal.getDetails().size())
                 : null);
     return new ActivityItem(
         TYPE_ISSUE_UPDATED,
-        "更新・コメント",
+        MessageResolver.msg("activity.type.issueUpdated"),
         journal.getId(),
         occurredAt,
         toJstDate(occurredAt),
@@ -414,18 +418,17 @@ public class ActivityService {
     String hoursStr = entry.getHours().setScale(2, RoundingMode.HALF_UP).toPlainString();
     String title =
         entry.getIssue() != null
-            ? "作業時間 "
-                + hoursStr
-                + "h（"
-                + entry.getActivityName()
-                + "） #"
+            ? MessageResolver.msg(
+                    "activity.label.hoursWithActivity", hoursStr, entry.getActivityName())
+                + " #"
                 + entry.getIssue().getId()
                 + " "
                 + entry.getIssue().getSubject()
-            : "作業時間 " + hoursStr + "h（" + entry.getActivityName() + "）";
+            : MessageResolver.msg(
+                "activity.label.hoursWithActivity", hoursStr, entry.getActivityName());
     return new ActivityItem(
         TYPE_TIME_ENTRY,
-        "工数記録",
+        MessageResolver.msg("activity.type.timeEntry"),
         entry.getId(),
         occurredAt,
         toJstDate(occurredAt),
@@ -447,7 +450,7 @@ public class ActivityService {
     String firstLine = extractFirstLine(commit.getMessage());
     return new ActivityItem(
         TYPE_COMMIT,
-        "コミット",
+        MessageResolver.msg("activity.type.commit"),
         commit.getId(),
         occurredAt,
         toJstDate(occurredAt),
@@ -469,7 +472,7 @@ public class ActivityService {
             : truncateSummary(rev.getContent());
     return new ActivityItem(
         TYPE_WIKI_UPDATED,
-        "Wiki更新",
+        MessageResolver.msg("activity.type.wikiUpdated"),
         rev.getId(),
         occurredAt,
         toJstDate(occurredAt),
@@ -490,12 +493,12 @@ public class ActivityService {
             : truncateSummary(news.getContent());
     return new ActivityItem(
         TYPE_NEWS_CREATED,
-        "お知らせ",
+        MessageResolver.msg("activity.type.newsCreated"),
         news.getId(),
         occurredAt,
         toJstDate(occurredAt),
         project != null ? project.getId() : null,
-        project != null ? project.getName() : "システム全体",
+        project != null ? project.getName() : MessageResolver.msg("activity.label.systemGlobal"),
         null,
         news.getTitle(),
         summary,
@@ -528,7 +531,7 @@ public class ActivityService {
 
   private String extractFirstLine(String text) {
     if (text == null || text.isBlank()) {
-      return "(メッセージなし)";
+      return MessageResolver.msg("activity.label.noMessage");
     }
     String first = text.split("\\R", 2)[0].trim();
     return first.length() > 80 ? first.substring(0, 80) + "..." : first;

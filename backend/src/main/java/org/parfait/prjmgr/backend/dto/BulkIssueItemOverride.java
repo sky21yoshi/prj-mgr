@@ -17,14 +17,14 @@ import java.math.BigDecimal;
  * @param estimatedHours 個別予定工数（任意）
  */
 public record BulkIssueItemOverride(
-    @NotNull(message = "テンプレート明細IDは必須です") Long templateItemId,
+    @NotNull(message = "{validation.template.itemId.required}") Long templateItemId,
     Boolean included,
     String subject,
     Long assigneeId,
     Long assigneeGroupId,
     Boolean clearAssignee,
-    @DecimalMin(value = "0.0", message = "予定工数は0以上で指定してください")
-        @Digits(integer = 6, fraction = 2, message = "予定工数は整数部6桁・小数部2桁以内で指定してください")
+    @DecimalMin(value = "0.0", message = "{validation.issue.estimatedHours.min}")
+        @Digits(integer = 6, fraction = 2, message = "{validation.issue.estimatedHours.digits}")
         BigDecimal estimatedHours) {
 
   /** 既存呼び出し元との後方互換用コンストラクタ。 */

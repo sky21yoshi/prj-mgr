@@ -14,6 +14,7 @@ import org.parfait.prjmgr.backend.repository.IssueAttachmentRepository;
 import org.parfait.prjmgr.backend.repository.IssueJournalRepository;
 import org.parfait.prjmgr.backend.repository.IssueRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -118,15 +119,15 @@ public class IssueAttachmentService {
         issue.getProject().getId(), operatorUserId, "ISSUE_EDIT");
 
     if (file == null || file.isEmpty() || file.getSize() <= 0) {
-      throw new IllegalArgumentException("添付するファイルを選択してください（空ファイルは添付できません）");
+      throw new IllegalArgumentException(MessageResolver.msg("attachment.error.empty"));
     }
     if (file.getSize() > MAX_FILE_SIZE_BYTES) {
-      throw new IllegalArgumentException("添付ファイルサイズは 10MB 以内にしてください");
+      throw new IllegalArgumentException(MessageResolver.msg("attachment.error.maxSize"));
     }
     long currentCount = issueAttachmentRepository.countByIssueId(issueId);
     if (currentCount >= MAX_ATTACHMENTS_PER_ISSUE) {
       throw new IllegalArgumentException(
-          "1 チケットあたりの添付ファイル上限（" + MAX_ATTACHMENTS_PER_ISSUE + " 件）に達しています");
+          MessageResolver.msg("attachment.error.maxCount", MAX_ATTACHMENTS_PER_ISSUE));
     }
 
     String sanitizedName = sanitizeFileName(file.getOriginalFilename());
@@ -137,13 +138,13 @@ public class IssueAttachmentService {
     try {
       bytes = file.getBytes();
     } catch (IOException ex) {
-      throw new IllegalArgumentException("添付ファイルの読み込みに失敗しました", ex);
+      throw new IllegalArgumentException(MessageResolver.msg("attachment.error.readFailed"), ex);
     }
     if (bytes.length == 0) {
-      throw new IllegalArgumentException("空ファイルは添付できません");
+      throw new IllegalArgumentException(MessageResolver.msg("attachment.error.emptySimple"));
     }
     if (bytes.length > MAX_FILE_SIZE_BYTES) {
-      throw new IllegalArgumentException("添付ファイルサイズは 10MB 以内にしてください");
+      throw new IllegalArgumentException(MessageResolver.msg("attachment.error.maxSize"));
     }
 
     User uploader = findUser(operatorUserId);
@@ -157,7 +158,8 @@ public class IssueAttachmentService {
     attachment.setContent(bytes);
     IssueAttachment saved = issueAttachmentRepository.save(attachment);
 
-    recordAttachmentJournal(issue, uploader, "添付ファイルを追加しました: " + sanitizedName);
+    recordAttachmentJournal(
+        issue, uploader, MessageResolver.msg("attachment.journal.added", sanitizedName));
     log.info(
         "添付ファイルを登録しました: issueId={}, attachmentId={}, fileName={}, size={}, operatorUserId={}",
         issueId,
@@ -183,7 +185,10 @@ public class IssueAttachmentService {
     IssueAttachment attachment =
         issueAttachmentRepository
             .findByIdAndIssueId(attachmentId, issueId)
-            .orElseThrow(() -> new ResourceNotFoundException("添付ファイルが見つかりません: " + attachmentId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("attachment.error.notFound", attachmentId)));
     return new AttachmentDownload(
         attachment.getFileName(),
         attachment.getContentType(),
@@ -207,12 +212,16 @@ public class IssueAttachmentService {
     IssueAttachment attachment =
         issueAttachmentRepository
             .findByIdAndIssueId(attachmentId, issueId)
-            .orElseThrow(() -> new ResourceNotFoundException("添付ファイルが見つかりません: " + attachmentId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("attachment.error.notFound", attachmentId)));
     String fileName = attachment.getFileName();
     issueAttachmentRepository.delete(attachment);
 
     User operator = findUser(operatorUserId);
-    recordAttachmentJournal(issue, operator, "添付ファイルを削除しました: " + fileName);
+    recordAttachmentJournal(
+        issue, operator, MessageResolver.msg("attachment.journal.deleted", fileName));
     log.info(
         "添付ファイルを削除しました: issueId={}, attachmentId={}, fileName={}, operatorUserId={}",
         issueId,
@@ -232,13 +241,19 @@ public class IssueAttachmentService {
   private Issue findIssue(Long issueId) {
     return issueRepository
         .findById(issueId)
-        .orElseThrow(() -> new ResourceNotFoundException("チケットが見つかりません: " + issueId));
+        .orElseThrow(
+            () ->
+                new ResourceNotFoundException(
+                    MessageResolver.msg("issue.error.notFound", issueId)));
   }
 
   private User findUser(Long userId) {
     return userRepository
         .findById(userId)
-        .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+        .orElseThrow(
+            () ->
+                new ResourceNotFoundException(
+                    MessageResolver.msg("user.error.notFoundById", userId)));
   }
 
   /**
@@ -249,14 +264,14 @@ public class IssueAttachmentService {
    */
   String sanitizeFileName(String originalFilename) {
     if (originalFilename == null || originalFilename.isBlank()) {
-      throw new IllegalArgumentException("ファイル名が指定されていません");
+      throw new IllegalArgumentException(MessageResolver.msg("attachment.error.nameMissing"));
     }
     String normalized = originalFilename.replace('\\', '/');
     int lastSlash = normalized.lastIndexOf('/');
     String baseName = lastSlash >= 0 ? normalized.substring(lastSlash + 1) : normalized;
     baseName = baseName.replaceAll("[\\p{Cntrl}]", "").replace("..", "").trim();
     if (baseName.isBlank() || baseName.startsWith(".")) {
-      throw new IllegalArgumentException("不正なファイル名です");
+      throw new IllegalArgumentException(MessageResolver.msg("attachment.error.nameInvalid"));
     }
     if (baseName.length() > 255) {
       int dot = baseName.lastIndexOf('.');
@@ -273,12 +288,13 @@ public class IssueAttachmentService {
   private String resolveAllowedContentType(String fileName) {
     int dot = fileName.lastIndexOf('.');
     if (dot <= 0 || dot == fileName.length() - 1) {
-      throw new IllegalArgumentException("拡張子のないファイルは添付できません");
+      throw new IllegalArgumentException(MessageResolver.msg("attachment.error.noExtension"));
     }
     String ext = fileName.substring(dot + 1).toLowerCase(Locale.ROOT);
     String mime = ALLOWED_EXTENSIONS.get(ext);
     if (mime == null) {
-      throw new IllegalArgumentException("このファイル形式（." + ext + "）は添付できません");
+      throw new IllegalArgumentException(
+          MessageResolver.msg("attachment.error.invalidExtension", ext));
     }
     return mime;
   }
@@ -289,7 +305,8 @@ public class IssueAttachmentService {
     }
     String trimmed = description.trim();
     if (trimmed.length() > MAX_DESCRIPTION_LENGTH) {
-      throw new IllegalArgumentException("説明は " + MAX_DESCRIPTION_LENGTH + " 文字以内で入力してください");
+      throw new IllegalArgumentException(
+          MessageResolver.msg("attachment.error.descriptionMax", MAX_DESCRIPTION_LENGTH));
     }
     return trimmed;
   }

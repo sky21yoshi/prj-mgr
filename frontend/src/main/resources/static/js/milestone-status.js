@@ -21,19 +21,20 @@
         if (nextStatus !== 'CLOSED' || currentStatus === 'CLOSED') {
           return;
         }
-        var versionName = form.getAttribute('data-version-name') || 'このマイルストーン';
+        var versionName = form.getAttribute('data-version-name') || '';
         var openCountRaw = form.getAttribute('data-open-issue-count');
         var openCount = openCountRaw ? parseInt(openCountRaw, 10) : 0;
+        var tplOpen =
+            form.getAttribute('data-confirm-close-open')
+            || '未完了チケットが {0} 件残っています。マイルストーン「{1}」を完了にしてもよろしいですか？';
+        var tplNormal =
+            form.getAttribute('data-confirm-close')
+            || 'マイルストーン「{0}」を完了にしてもよろしいですか？';
         var message;
         if (!isNaN(openCount) && openCount > 0) {
-          message =
-              '未完了チケットが '
-              + openCount
-              + ' 件残っています。マイルストーン「'
-              + versionName
-              + '」を完了にしてもよろしいですか？';
+          message = tplOpen.replace('{0}', String(openCount)).replace('{1}', versionName);
         } else {
-          message = 'マイルストーン「' + versionName + '」を完了にしてもよろしいですか？';
+          message = tplNormal.replace('{0}', versionName);
         }
         if (!window.confirm(message)) {
           event.preventDefault();

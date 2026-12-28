@@ -36,6 +36,7 @@ import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.TrackerRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
 import org.parfait.prjmgr.backend.repository.VersionRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
@@ -205,14 +206,15 @@ public class IssueTemplateService {
         request.projectId(), operatorUserId, "ISSUE_CREATE");
     IssueTemplate template = getTemplateEntity(templateId);
     if (!template.isActive()) {
-      throw new IllegalArgumentException("無効化されたテンプレートは一括登録に使用できません");
+      throw new IllegalArgumentException(MessageResolver.msg("template.error.disabled"));
     }
     if (template.getProject() != null
         && !template.getProject().getId().equals(request.projectId())) {
-      throw new AccessDeniedException("他プロジェクト専用のテンプレートは使用できません");
+      throw new AccessDeniedException(MessageResolver.msg("template.error.otherProjectDenied"));
     }
     if (request.assigneeId() != null && request.assigneeGroupId() != null) {
-      throw new IllegalArgumentException("共通の担当者（ユーザー）と担当グループは同時に指定できません");
+      throw new IllegalArgumentException(
+          MessageResolver.msg("template.error.commonAssigneeExclusive"));
     }
     // 存在チェックおよびプロジェクト整合チェックを全件作成前に実施
     getProjectEntity(request.projectId());
@@ -221,9 +223,11 @@ public class IssueTemplateService {
           versionRepository
               .findById(request.versionId())
               .orElseThrow(
-                  () -> new ResourceNotFoundException("バージョンが見つかりません: " + request.versionId()));
+                  () ->
+                      new ResourceNotFoundException(
+                          MessageResolver.msg("version.error.notFound", request.versionId())));
       if (!version.getProject().getId().equals(request.projectId())) {
-        throw new IllegalArgumentException("指定されたバージョンは対象プロジェクトに属していません");
+        throw new IllegalArgumentException(MessageResolver.msg("version.error.wrongProject"));
       }
     }
     if (request.parentId() != null) {
@@ -231,7 +235,9 @@ public class IssueTemplateService {
           issueRepository
               .findById(request.parentId())
               .orElseThrow(
-                  () -> new ResourceNotFoundException("親チケットが見つかりません: " + request.parentId()));
+                  () ->
+                      new ResourceNotFoundException(
+                          MessageResolver.msg("issue.error.notFound", request.parentId())));
       authorizationService.requireProjectPermission(
           parent.getProject().getId(), operatorUserId, "ISSUE_EDIT");
     }
@@ -245,7 +251,7 @@ public class IssueTemplateService {
       }
     }
     if (request.items() != null && targetItems.isEmpty()) {
-      throw new IllegalArgumentException("起票対象の明細を1件以上選択してください");
+      throw new IllegalArgumentException(MessageResolver.msg("template.error.noItemsSelected"));
     }
 
     boolean createParentChildSet = Boolean.TRUE.equals(request.createParentChildSet());
@@ -256,16 +262,18 @@ public class IssueTemplateService {
       String rawSubject = item.getSubject();
       if (override != null && override.subject() != null) {
         if (override.subject().isBlank()) {
-          throw new IllegalArgumentException("起票対象の題名は必須です");
+          throw new IllegalArgumentException(MessageResolver.msg("template.error.subjectRequired"));
         }
         rawSubject = override.subject();
       }
       String resolvedSubject = replaceVariables(rawSubject, request.variables()).trim();
       if (resolvedSubject.isEmpty()) {
-        throw new IllegalArgumentException("変数展開後の題名が空になる明細があります");
+        throw new IllegalArgumentException(
+            MessageResolver.msg("template.error.expandedSubjectEmpty"));
       }
       if (resolvedSubject.length() > 255) {
-        throw new IllegalArgumentException("変数展開後の題名が255文字を超えています");
+        throw new IllegalArgumentException(
+            MessageResolver.msg("template.error.expandedSubjectMax"));
       }
       String resolvedDescription = replaceVariables(item.getDescription(), request.variables());
       if (override != null) {
@@ -274,7 +282,8 @@ public class IssueTemplateService {
                 + (override.assigneeGroupId() != null ? 1 : 0)
                 + (Boolean.TRUE.equals(override.clearAssignee()) ? 1 : 0);
         if (overrideAssigneeSpecs > 1) {
-          throw new IllegalArgumentException("明細の担当者（ユーザー）・担当グループ・未割り当てクリアは同時に指定できません");
+          throw new IllegalArgumentException(
+              MessageResolver.msg("template.error.itemAssigneeExclusive"));
         }
       }
       Long resolvedAssigneeId;
@@ -296,13 +305,13 @@ public class IssueTemplateService {
           override != null ? override.estimatedHours() : item.getEstimatedHours();
       if (resolvedEstimatedHours != null) {
         if (resolvedEstimatedHours.compareTo(BigDecimal.ZERO) < 0) {
-          throw new IllegalArgumentException("予定工数は0以上で指定してください");
+          throw new IllegalArgumentException(MessageResolver.msg("template.error.estimatedMin"));
         }
         BigDecimal normalized = resolvedEstimatedHours.stripTrailingZeros();
         int integerDigits = Math.max(1, normalized.precision() - normalized.scale());
         int fractionDigits = Math.max(0, normalized.scale());
         if (integerDigits > 6 || fractionDigits > 2) {
-          throw new IllegalArgumentException("予定工数は整数部6桁・小数部2桁以内で指定してください");
+          throw new IllegalArgumentException(MessageResolver.msg("template.error.estimatedDigits"));
         }
       }
       Long resolvedParentId =
@@ -354,7 +363,7 @@ public class IssueTemplateService {
     for (BulkIssueItemOverride override : overrides) {
       if (!validItemIds.contains(override.templateItemId())) {
         throw new IllegalArgumentException(
-            "指定されたテンプレート明細が対象テンプレートに存在しません: " + override.templateItemId());
+            MessageResolver.msg("template.error.itemNotFound", override.templateItemId()));
       }
       map.put(override.templateItemId(), override);
     }
@@ -413,36 +422,50 @@ public class IssueTemplateService {
   private IssueTemplate getTemplateEntity(Long id) {
     return templateRepository
         .findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("チケットテンプレートが見つかりません: " + id));
+        .orElseThrow(
+            () ->
+                new ResourceNotFoundException(MessageResolver.msg("template.error.notFound", id)));
   }
 
   private Project getProjectEntity(Long id) {
     return projectRepository
         .findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("プロジェクトが見つかりません: " + id));
+        .orElseThrow(
+            () -> new ResourceNotFoundException(MessageResolver.msg("project.error.notFound", id)));
   }
 
   private Tracker getTrackerEntity(Long id) {
     return trackerRepository
         .findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("トラッカーが見つかりません: " + id));
+        .orElseThrow(
+            () ->
+                new ResourceNotFoundException(
+                    MessageResolver.msg("issue.error.trackerNotFound", id)));
   }
 
   private IssueStatus getStatusEntity(Long id) {
     return statusRepository
         .findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("ステータスが見つかりません: " + id));
+        .orElseThrow(
+            () ->
+                new ResourceNotFoundException(
+                    MessageResolver.msg("issue.error.statusNotFound", id)));
   }
 
   private Priority getPriorityEntity(Long id) {
     return priorityRepository
         .findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("優先度が見つかりません: " + id));
+        .orElseThrow(
+            () ->
+                new ResourceNotFoundException(
+                    MessageResolver.msg("issue.error.priorityNotFound", id)));
   }
 
   private User getUserEntity(Long id) {
     return userRepository
         .findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + id));
+        .orElseThrow(
+            () ->
+                new ResourceNotFoundException(MessageResolver.msg("user.error.notFoundById", id)));
   }
 }

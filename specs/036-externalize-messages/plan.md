@@ -29,7 +29,7 @@
 
 **Performance Goals**: `ResourceBundleMessageSource` の標準インメモリキャッシュによりメッセージ解決のオーバーヘッドは無視できる水準（< 1ms/req）に抑える
 
-**Constraints**: UTF-8 文字化け防止、`MessageFormat` エスケープ安全性、`use-code-as-default-message=true` による未定義キー無停止フォールバック、DB 保存値（作業分類等）の不変維持、既存テスト互換性維持（既定ロケール `ja`）
+**Constraints**: UTF-8 文字化け防止、`MessageFormat` エスケープ安全性、`use-code-as-default-message=true` による未定義キー無停止フォールバック、DB 保存値（作業分類等）の不変維持、既存テスト互換性維持（既定ロケール `ja`、Frontend `@WebMvcTest` は標準 `MessageSource` 注入互換、Backend 単体テストはサービス後方互換コンストラクタ維持）
 
 **Scale/Scope**: Backend 34 サービス・91 DTO・例外ハンドラ / Frontend 22 コントローラ・36 テンプレート・5 静的 JS・2 CSV エクスポータ
 
@@ -79,6 +79,8 @@ backend/
 │   │   └── MessageResolver.java                 # 新規: MessageSource 共通ラッパー
 │   ├── exception/
 │   │   └── GlobalExceptionHandler.java          # 例外メッセージ外部化
+│   ├── security/
+│   │   └── SecurityConfig.java                  # 401/403 AuthenticationEntryPoint / AccessDeniedHandler メッセージ外部化
 │   ├── dto/*.java                               # Bean Validation message を {validation.xxx} へ移行
 │   └── service/*.java                           # 全 34 サービスのユーザー向けエラー・ラベル外部化
 └── src/test/java/org/parfait/prjmgr/backend/

@@ -12,6 +12,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import org.parfait.prjmgr.backend.security.JwtTokenProvider;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
@@ -99,18 +100,16 @@ public class SecretCryptoService {
       String cryptoSecret, String jwtSecret, boolean strictMode) {
     if (strictMode) {
       if (cryptoSecret == null || cryptoSecret.isBlank()) {
-        throw new IllegalStateException(
-            "本番／厳格モードでは暗号化専用シークレット (app.crypto.secret / APP_CRYPTO_SECRET) の設定が必須です");
+        throw new IllegalStateException(MessageResolver.msg("crypto.error.strictSecretRequired"));
       }
       if (JwtTokenProvider.DEFAULT_DEV_SECRET.equals(cryptoSecret)) {
-        throw new IllegalStateException("本番／厳格モードでは既定の開発用シークレットを暗号化鍵に使用できません");
+        throw new IllegalStateException(MessageResolver.msg("crypto.error.strictNoDefault"));
       }
       if (cryptoSecret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
-        throw new IllegalStateException("本番／厳格モードでは暗号化シークレットは 32 バイト以上で設定してください");
+        throw new IllegalStateException(MessageResolver.msg("crypto.error.strictMinLength"));
       }
       if (cryptoSecret.equals(jwtSecret)) {
-        throw new IllegalStateException(
-            "本番／厳格モードでは暗号化シークレット (APP_CRYPTO_SECRET) は JWT_SECRET と異なる独立した鍵を設定してください");
+        throw new IllegalStateException(MessageResolver.msg("crypto.error.strictDistinctKey"));
       }
       return cryptoSecret;
     }
@@ -138,7 +137,7 @@ public class SecretCryptoService {
       buffer.put(ciphertext);
       return Base64.getEncoder().encodeToString(buffer.array());
     } catch (GeneralSecurityException ex) {
-      throw new IllegalStateException("シークレットの暗号化に失敗しました", ex);
+      throw new IllegalStateException(MessageResolver.msg("crypto.error.encryptFailed"), ex);
     }
   }
 
@@ -155,7 +154,7 @@ public class SecretCryptoService {
     try {
       byte[] decoded = Base64.getDecoder().decode(encrypted);
       if (decoded.length <= GCM_IV_LENGTH_BYTES) {
-        throw new IllegalArgumentException("暗号文の形式が不正です");
+        throw new IllegalArgumentException(MessageResolver.msg("crypto.error.invalidCipherFormat"));
       }
       byte[] iv = new byte[GCM_IV_LENGTH_BYTES];
       byte[] ciphertext = new byte[decoded.length - GCM_IV_LENGTH_BYTES];
@@ -169,7 +168,7 @@ public class SecretCryptoService {
         return decryptWithKey(legacyAesKey, iv, ciphertext);
       }
     } catch (GeneralSecurityException | IllegalArgumentException ex) {
-      throw new IllegalStateException("シークレットの復号に失敗しました", ex);
+      throw new IllegalStateException(MessageResolver.msg("crypto.error.decryptFailed"), ex);
     }
   }
 
@@ -190,7 +189,7 @@ public class SecretCryptoService {
    */
   public String computeGitHubSignature(String secret, byte[] payload) {
     if (secret == null || secret.isEmpty() || payload == null) {
-      throw new IllegalArgumentException("署名算出に必要なシークレットまたはペイロードが不足しています");
+      throw new IllegalArgumentException(MessageResolver.msg("crypto.error.signatureArgsMissing"));
     }
     try {
       Mac mac = Mac.getInstance(HMAC_SHA256_ALGORITHM);
@@ -198,7 +197,7 @@ public class SecretCryptoService {
       byte[] digest = mac.doFinal(payload);
       return SIGNATURE_PREFIX + HexFormat.of().formatHex(digest);
     } catch (GeneralSecurityException ex) {
-      throw new IllegalStateException("HMAC-SHA256 署名の計算に失敗しました", ex);
+      throw new IllegalStateException(MessageResolver.msg("crypto.error.hmacFailed"), ex);
     }
   }
 
@@ -231,7 +230,7 @@ public class SecretCryptoService {
       byte[] keyBytes = mac.doFinal(KEY_DERIVATION_LABEL.getBytes(StandardCharsets.UTF_8));
       return new SecretKeySpec(keyBytes, "AES");
     } catch (GeneralSecurityException ex) {
-      throw new IllegalStateException("AES-256 鍵の導出に失敗しました", ex);
+      throw new IllegalStateException(MessageResolver.msg("crypto.error.keyDeriveFailed"), ex);
     }
   }
 
@@ -241,7 +240,7 @@ public class SecretCryptoService {
       byte[] keyBytes = sha256.digest(source.getBytes(StandardCharsets.UTF_8));
       return new SecretKeySpec(keyBytes, "AES");
     } catch (GeneralSecurityException ex) {
-      throw new IllegalStateException("AES-256 鍵の導出に失敗しました", ex);
+      throw new IllegalStateException(MessageResolver.msg("crypto.error.keyDeriveFailed"), ex);
     }
   }
 }

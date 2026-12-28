@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('ユーザー管理')}"></head>
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{admin.users.title})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
 
@@ -8,33 +8,33 @@
     <div th:replace="~{fragments/layout :: alerts}"></div>
 
     <section class="card" th:if="${resetResult != null}" style="border-left: 4px solid #2b6cb0; margin-bottom: 1.25rem;">
-      <h2>一時パスワード（1回限り表示）</h2>
+      <h2 th:text="#{admin.users.tempPass.heading}">一時パスワード（1回限り表示）</h2>
       <p>
-        対象ユーザー: <strong th:text="${resetResult.username}">user</strong>
+        <span th:text="#{admin.users.tempPass.targetUser}">対象ユーザー:</span> <strong th:text="${resetResult.username}">user</strong>
       </p>
       <p>
-        一時パスワード: <code style="font-size: 1.1rem; padding: 0.2rem 0.5rem;" th:text="${resetResult.temporaryPassword}">TempPass1234</code>
+        <span th:text="#{admin.users.tempPass.label}">一時パスワード:</span> <code style="font-size: 1.1rem; padding: 0.2rem 0.5rem;" th:text="${resetResult.temporaryPassword}">TempPass1234</code>
       </p>
-      <p class="muted" style="margin-bottom: 0;">
+      <p class="muted" style="margin-bottom: 0;" th:text="#{admin.users.tempPass.note}">
         この一時パスワードは一度だけ表示されます。ページを再読み込みまたは移動すると消えるため、必ず控えて対象ユーザーへ共有してください。
       </p>
     </section>
 
     <section class="card">
       <div class="page-header">
-        <h1>ユーザー管理</h1>
+        <h1 th:text="#{admin.users.title}">ユーザー管理</h1>
       </div>
 
       <table>
         <thead>
           <tr>
             <th>ID</th>
-            <th>ユーザー名</th>
-            <th>表示名</th>
-            <th>メールアドレス</th>
-            <th>権限</th>
-            <th>状態</th>
-            <th>操作</th>
+            <th th:text="#{auth.field.username}">ユーザー名</th>
+            <th th:text="#{auth.field.displayName}">表示名</th>
+            <th th:text="#{auth.field.email}">メールアドレス</th>
+            <th th:text="#{admin.users.col.role}">権限</th>
+            <th th:text="#{common.status}">状態</th>
+            <th th:text="#{common.actions}">操作</th>
           </tr>
         </thead>
         <tbody>
@@ -44,23 +44,23 @@
             <td th:text="${u.displayName}">User</td>
             <td th:text="${u.email}">user@example.com</td>
             <td>
-              <span class="badge" th:if="${u.admin}">管理者</span>
-              <span class="muted" th:unless="${u.admin}">一般</span>
+              <span class="badge" th:if="${u.admin}" th:text="#{admin.users.role.admin}">管理者</span>
+              <span class="muted" th:unless="${u.admin}" th:text="#{admin.users.role.standard}">一般</span>
             </td>
             <td>
-              <span class="badge" th:if="${u.active}">有効</span>
-              <span class="muted" th:unless="${u.active}">無効</span>
+              <span class="badge" th:if="${u.active}" th:text="#{common.active}">有効</span>
+              <span class="muted" th:unless="${u.active}" th:text="#{common.inactive}">無効</span>
             </td>
             <td>
               <form th:if="${u.id != currentUser.id && u.active}"
                     th:action="@{/admin/users/{id}/reset-password(id=${u.id})}"
                     method="post"
                     style="margin:0;"
-                    data-confirm="このユーザーのパスワードを初期化しますか？">
-                <button type="submit" class="btn btn-sm btn-primary">パスワード初期化</button>
+                    th:data-confirm="#{admin.users.confirm.resetPassword}">
+                <button type="submit" class="btn btn-sm btn-primary" th:text="#{admin.users.resetPasswordBtn}">パスワード初期化</button>
               </form>
-              <span class="muted" th:if="${u.id == currentUser.id}">本人（対象外）</span>
-              <span class="muted" th:if="${u.id != currentUser.id && !u.active}">無効ユーザー（対象外）</span>
+              <span class="muted" th:if="${u.id == currentUser.id}" th:text="#{admin.users.selfExcluded}">本人（対象外）</span>
+              <span class="muted" th:if="${u.id != currentUser.id && !u.active}" th:text="#{admin.users.inactiveExcluded}">無効ユーザー（対象外）</span>
             </td>
           </tr>
         </tbody>

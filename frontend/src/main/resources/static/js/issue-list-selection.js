@@ -30,7 +30,8 @@
       var selected = getSelectedIds();
       var count = selected.length;
       if (countEl) {
-        countEl.textContent = count + ' 件選択中';
+        var tpl = countEl.getAttribute('data-selected-template') || '{0} 件選択中';
+        countEl.textContent = tpl.replace('{0}', String(count));
       }
       if (bulkEditBtn) {
         bulkEditBtn.disabled = count === 0;

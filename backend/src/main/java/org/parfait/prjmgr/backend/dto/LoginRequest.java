@@ -4,5 +4,5 @@ import jakarta.validation.constraints.NotBlank;
 
 /** ログインリクエスト DTO。 */
 public record LoginRequest(
-    @NotBlank(message = "ユーザー名は必須です") String username,
-    @NotBlank(message = "パスワードは必須です") String password) {}
+    @NotBlank(message = "{validation.username.required}") String username,
+    @NotBlank(message = "{validation.password.required}") String password) {}

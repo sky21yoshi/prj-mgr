@@ -8,10 +8,11 @@ import java.util.Set;
 
 /** チケット CSV 一括インポートリクエスト DTO。 */
 public record IssueCsvImportRequest(
-    @NotNull(message = "取り込みモードを指定してください") String mode,
+    @NotNull(message = "{validation.csv.import.mode.required}") String mode,
     Long defaultProjectId,
-    @NotNull(message = "列ヘッダー情報を指定してください") Set<String> presentColumns,
-    @NotEmpty(message = "取り込み対象のデータ行がありません") @Size(max = 500, message = "CSVインポートは1回あたり最大500行までです")
+    @NotNull(message = "{validation.csv.import.columns.required}") Set<String> presentColumns,
+    @NotEmpty(message = "{validation.csv.import.rows.required}")
+        @Size(max = 500, message = "{validation.csv.import.maxRows}")
         List<IssueCsvImportRow> rows) {
 
   /** CSV インポート 1 行分の生データ DTO。 */

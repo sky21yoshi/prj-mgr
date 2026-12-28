@@ -22,6 +22,7 @@ import org.parfait.prjmgr.backend.repository.IssueRepository;
 import org.parfait.prjmgr.backend.repository.ProjectRepositoryRepository;
 import org.parfait.prjmgr.backend.repository.RepositoryCommitRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -82,7 +83,9 @@ public class ProjectRepositoryService {
         projectRepositoryRepository
             .findByProjectId(projectId)
             .orElseThrow(
-                () -> new ResourceNotFoundException("GitHub リポジトリ連携設定が見つかりません: " + projectId));
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("repo.error.notFound", projectId)));
     boolean canManage =
         authorizationService.hasProjectPermission(projectId, userId, "PROJECT_MANAGE");
     return ProjectRepositoryResponse.from(repo, canManage);
@@ -109,18 +112,21 @@ public class ProjectRepositoryService {
 
     String normalizedSecret = request.webhookSecret() != null ? request.webhookSecret().trim() : "";
     if (isCreate && normalizedSecret.isEmpty()) {
-      throw new IllegalArgumentException("新規登録時は Webhook シークレットを入力してください");
+      throw new IllegalArgumentException(MessageResolver.msg("repo.error.webhookSecretRequired"));
     }
     if (!normalizedSecret.isEmpty() && normalizedSecret.length() < MIN_WEBHOOK_SECRET_LENGTH) {
       throw new IllegalArgumentException(
-          "Webhook シークレットは" + MIN_WEBHOOK_SECRET_LENGTH + "文字以上で指定してください");
+          MessageResolver.msg("repo.error.webhookSecretMin", MIN_WEBHOOK_SECRET_LENGTH));
     }
 
     if (isCreate) {
       User creator =
           userRepository
               .findById(operatorUserId)
-              .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + operatorUserId));
+              .orElseThrow(
+                  () ->
+                      new ResourceNotFoundException(
+                          MessageResolver.msg("user.error.notFoundById", operatorUserId)));
       entity.setProject(project);
       entity.setCreatedBy(creator);
       entity.setWebhookToken(UUID.randomUUID().toString());
@@ -166,7 +172,9 @@ public class ProjectRepositoryService {
         projectRepositoryRepository
             .findByProjectId(projectId)
             .orElseThrow(
-                () -> new ResourceNotFoundException("GitHub リポジトリ連携設定が見つかりません: " + projectId));
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("repo.error.notFound", projectId)));
     // H2 と PostgreSQL 双方で確実に FK 制約違反を防ぐため子レコードを明示削除してから親を削除する
     issueCommitRepository.deleteByCommitRepositoryId(repo.getId());
     repositoryCommitRepository.deleteByRepositoryId(repo.getId());
@@ -190,7 +198,9 @@ public class ProjectRepositoryService {
         projectRepositoryRepository
             .findByProjectId(projectId)
             .orElseThrow(
-                () -> new ResourceNotFoundException("GitHub リポジトリ連携設定が見つかりません: " + projectId));
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("repo.error.notFound", projectId)));
     String accessToken = secretCryptoService.decrypt(repo.getEncryptedAccessToken());
     GitHubApiClient.ConnectionResult result =
         gitHubApiClient.testConnection(
@@ -215,7 +225,9 @@ public class ProjectRepositoryService {
         projectRepositoryRepository
             .findByProjectId(projectId)
             .orElseThrow(
-                () -> new ResourceNotFoundException("GitHub リポジトリ連携設定が見つかりません: " + projectId));
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("repo.error.notFound", projectId)));
 
     Page<RepositoryCommit> page =
         repositoryCommitRepository.findByRepositoryIdOrderByCommittedAtDescIdDesc(
@@ -248,7 +260,10 @@ public class ProjectRepositoryService {
     Issue issue =
         issueRepository
             .findById(issueId)
-            .orElseThrow(() -> new ResourceNotFoundException("チケットが見つかりません: " + issueId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("issue.error.notFound", issueId)));
     authorizationService.requireProjectView(issue.getProject(), userId);
 
     List<IssueCommit> links =
@@ -265,6 +280,9 @@ public class ProjectRepositoryService {
   private Project getProjectEntity(Long projectId) {
     return projectJpaRepository
         .findById(projectId)
-        .orElseThrow(() -> new ResourceNotFoundException("プロジェクトが見つかりません: " + projectId));
+        .orElseThrow(
+            () ->
+                new ResourceNotFoundException(
+                    MessageResolver.msg("project.error.notFound", projectId)));
   }
 }

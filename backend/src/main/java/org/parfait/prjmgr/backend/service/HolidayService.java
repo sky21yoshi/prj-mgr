@@ -9,6 +9,7 @@ import org.parfait.prjmgr.backend.entity.Holiday;
 import org.parfait.prjmgr.backend.exception.ConflictException;
 import org.parfait.prjmgr.backend.exception.ResourceNotFoundException;
 import org.parfait.prjmgr.backend.repository.HolidayRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,14 +42,14 @@ public class HolidayService {
     List<Holiday> holidays;
     if (year != null) {
       if (year < 1900 || year > 2100) {
-        throw new IllegalArgumentException("対象年は 1900〜2100 の範囲で指定してください");
+        throw new IllegalArgumentException(MessageResolver.msg("holiday.error.yearRange"));
       }
       LocalDate start = LocalDate.of(year, 1, 1);
       LocalDate end = LocalDate.of(year, 12, 31);
       holidays = holidayRepository.findByHolidayDateBetweenOrderByHolidayDateAscIdAsc(start, end);
     } else if (from != null && to != null) {
       if (from.isAfter(to)) {
-        throw new IllegalArgumentException("開始日は終了日以前を指定してください");
+        throw new IllegalArgumentException(MessageResolver.msg("holiday.error.dateOrder"));
       }
       holidays = holidayRepository.findByHolidayDateBetweenOrderByHolidayDateAscIdAsc(from, to);
     } else {
@@ -68,7 +69,8 @@ public class HolidayService {
   public HolidayResponse createHoliday(HolidayRequest request, Long operatorUserId) {
     authorizationService.requireSystemAdmin(operatorUserId);
     if (holidayRepository.existsByHolidayDate(request.holidayDate())) {
-      throw new ConflictException("指定された日付の祝日・休日は既に登録されています: " + request.holidayDate());
+      throw new ConflictException(
+          MessageResolver.msg("holiday.error.dateExists", request.holidayDate()));
     }
     Holiday holiday = new Holiday();
     holiday.setHolidayDate(request.holidayDate());
@@ -91,9 +93,13 @@ public class HolidayService {
     Holiday holiday =
         holidayRepository
             .findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("祝日・休日が見つかりません: " + id));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("holiday.error.notFound", id)));
     if (holidayRepository.existsByHolidayDateAndIdNot(request.holidayDate(), id)) {
-      throw new ConflictException("指定された日付の祝日・休日は既に登録されています: " + request.holidayDate());
+      throw new ConflictException(
+          MessageResolver.msg("holiday.error.dateExists", request.holidayDate()));
     }
     holiday.setHolidayDate(request.holidayDate());
     holiday.setName(request.name().trim());
@@ -113,7 +119,10 @@ public class HolidayService {
     Holiday holiday =
         holidayRepository
             .findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("祝日・休日が見つかりません: " + id));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("holiday.error.notFound", id)));
     holidayRepository.delete(holiday);
   }
 
@@ -123,7 +132,7 @@ public class HolidayService {
     }
     String normalized = rawType.trim().toUpperCase();
     if (!ALLOWED_TYPES.contains(normalized)) {
-      throw new IllegalArgumentException("休日区分は NATIONAL / COMPANY / OTHER のいずれかを指定してください");
+      throw new IllegalArgumentException(MessageResolver.msg("holiday.error.invalidType"));
     }
     return normalized;
   }

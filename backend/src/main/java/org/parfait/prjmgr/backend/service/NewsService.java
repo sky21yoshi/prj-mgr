@@ -28,6 +28,7 @@ import org.parfait.prjmgr.backend.repository.NewsCommentRepository;
 import org.parfait.prjmgr.backend.repository.NewsRepository;
 import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -99,7 +100,10 @@ public class NewsService {
       Project project =
           projectRepository
               .findById(projectId)
-              .orElseThrow(() -> new ResourceNotFoundException("プロジェクトが見つかりません: " + projectId));
+              .orElseThrow(
+                  () ->
+                      new ResourceNotFoundException(
+                          MessageResolver.msg("project.error.notFound", projectId)));
       authorizationService.requireProjectView(project, userId);
     }
 
@@ -201,7 +205,10 @@ public class NewsService {
       Project project =
           projectRepository
               .findById(projectId)
-              .orElseThrow(() -> new ResourceNotFoundException("プロジェクトが見つかりません: " + projectId));
+              .orElseThrow(
+                  () ->
+                      new ResourceNotFoundException(
+                          MessageResolver.msg("project.error.notFound", projectId)));
       authorizationService.requireProjectView(project, userId);
       boolean canCreate = isAdmin || canEditProjectNews(projectId, userId);
       List<Long> creatable = canCreate ? List.of(projectId) : List.of();
@@ -257,14 +264,19 @@ public class NewsService {
           projectRepository
               .findById(request.projectId())
               .orElseThrow(
-                  () -> new ResourceNotFoundException("プロジェクトが見つかりません: " + request.projectId()));
+                  () ->
+                      new ResourceNotFoundException(
+                          MessageResolver.msg("project.error.notFound", request.projectId())));
       authorizationService.requireProjectPermission(project.getId(), userId, PERMISSION_NEWS_EDIT);
     }
 
     User author =
         userRepository
             .findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("user.error.notFoundById", userId)));
 
     News news = new News();
     news.setProject(project);
@@ -333,7 +345,10 @@ public class NewsService {
     User user =
         userRepository
             .findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("user.error.notFoundById", userId)));
 
     NewsComment comment = new NewsComment();
     comment.setNews(news);
@@ -364,7 +379,7 @@ public class NewsService {
 
     boolean isAdmin = authorizationService.isSystemAdmin(userId);
     if (!isAdmin && !comment.getUser().getId().equals(userId)) {
-      throw new AccessDeniedException("他ユーザーのコメントは編集できません");
+      throw new AccessDeniedException(MessageResolver.msg("news.error.commentEditDenied"));
     }
 
     comment.setContent(validateCommentContent(request.content()));
@@ -391,7 +406,7 @@ public class NewsService {
     boolean isAdmin = authorizationService.isSystemAdmin(userId);
     boolean canDeleteAny = canDeleteNews(news, userId, isAdmin);
     if (!canDeleteAny && !comment.getUser().getId().equals(userId)) {
-      throw new AccessDeniedException("このコメントを削除する権限がありません");
+      throw new AccessDeniedException(MessageResolver.msg("news.error.commentDeleteDenied"));
     }
 
     newsCommentRepository.delete(comment);
@@ -400,16 +415,22 @@ public class NewsService {
   private News findNewsOrThrow(Long newsId) {
     return newsRepository
         .findById(newsId)
-        .orElseThrow(() -> new ResourceNotFoundException("お知らせが見つかりません: " + newsId));
+        .orElseThrow(
+            () ->
+                new ResourceNotFoundException(MessageResolver.msg("news.error.notFound", newsId)));
   }
 
   private NewsComment findCommentOrThrow(Long newsId, Long commentId) {
     NewsComment comment =
         newsCommentRepository
             .findById(commentId)
-            .orElseThrow(() -> new ResourceNotFoundException("コメントが見つかりません: " + commentId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("news.error.commentNotFound", commentId)));
     if (!comment.getNews().getId().equals(newsId)) {
-      throw new ResourceNotFoundException("コメントが見つかりません: " + commentId);
+      throw new ResourceNotFoundException(
+          MessageResolver.msg("news.error.commentNotFound", commentId));
     }
     return comment;
   }
@@ -435,7 +456,7 @@ public class NewsService {
     } else {
       boolean isAdmin = authorizationService.isSystemAdmin(userId);
       if (!canDeleteNews(news, userId, isAdmin)) {
-        throw new AccessDeniedException("このお知らせを削除する権限がありません");
+        throw new AccessDeniedException(MessageResolver.msg("news.error.deleteDenied"));
       }
     }
   }
@@ -478,11 +499,11 @@ public class NewsService {
 
   private String validateTitle(String title) {
     if (title == null || title.isBlank()) {
-      throw new IllegalArgumentException("タイトルは必須です");
+      throw new IllegalArgumentException(MessageResolver.msg("news.error.titleRequired"));
     }
     String trimmed = title.trim();
     if (trimmed.length() > 200) {
-      throw new IllegalArgumentException("タイトルは200文字以内で入力してください");
+      throw new IllegalArgumentException(MessageResolver.msg("news.error.titleMax"));
     }
     return trimmed;
   }
@@ -493,14 +514,14 @@ public class NewsService {
     }
     String trimmed = summary.trim();
     if (trimmed.length() > 500) {
-      throw new IllegalArgumentException("要約は500文字以内で入力してください");
+      throw new IllegalArgumentException(MessageResolver.msg("news.error.summaryMax"));
     }
     return trimmed;
   }
 
   private String validateCommentContent(String content) {
     if (content == null || content.isBlank()) {
-      throw new IllegalArgumentException("コメント本文は必須です");
+      throw new IllegalArgumentException(MessageResolver.msg("news.error.commentRequired"));
     }
     return content.trim();
   }

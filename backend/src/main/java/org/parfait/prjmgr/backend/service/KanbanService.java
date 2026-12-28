@@ -25,6 +25,7 @@ import org.parfait.prjmgr.backend.repository.IssueRepository;
 import org.parfait.prjmgr.backend.repository.IssueStatusRepository;
 import org.parfait.prjmgr.backend.repository.ProjectMemberRepository;
 import org.parfait.prjmgr.backend.repository.ProjectRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -147,7 +148,10 @@ public class KanbanService {
       Project project =
           projectRepository
               .findById(projectId)
-              .orElseThrow(() -> new ResourceNotFoundException("プロジェクトが見つかりません: " + projectId));
+              .orElseThrow(
+                  () ->
+                      new ResourceNotFoundException(
+                          MessageResolver.msg("project.error.notFound", projectId)));
       authorizationService.requireProjectView(project, userId);
     }
 
@@ -244,13 +248,19 @@ public class KanbanService {
     Issue issue =
         issueRepository
             .findById(issueId)
-            .orElseThrow(() -> new ResourceNotFoundException("チケットが見つかりません: " + issueId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("issue.error.notFound", issueId)));
 
     authorizationService.requireProjectPermission(issue.getProject().getId(), userId, "ISSUE_EDIT");
 
     issueStatusRepository
         .findById(targetStatusId)
-        .orElseThrow(() -> new ResourceNotFoundException("ステータスが見つかりません: " + targetStatusId));
+        .orElseThrow(
+            () ->
+                new ResourceNotFoundException(
+                    MessageResolver.msg("issue.error.statusNotFound", targetStatusId)));
 
     LocalDate today = LocalDate.now(clock.withZone(JST_ZONE));
 
@@ -273,7 +283,8 @@ public class KanbanService {
 
     // 子チケットを持つ親チケットは自動集計対象のため直接ステータス変更を禁止する
     if (issueRepository.existsByParentId(issueId)) {
-      throw new IllegalArgumentException("子チケットを持つ親チケットのステータスは子チケットから自動集計されるため直接変更できません。");
+      throw new IllegalArgumentException(
+          MessageResolver.msg("issue.error.kanbanParentStatusLocked"));
     }
 
     IssueRequest updateRequest =

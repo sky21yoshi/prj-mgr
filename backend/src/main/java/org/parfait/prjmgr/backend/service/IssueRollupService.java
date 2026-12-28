@@ -17,6 +17,7 @@ import org.parfait.prjmgr.backend.entity.User;
 import org.parfait.prjmgr.backend.repository.IssueJournalRepository;
 import org.parfait.prjmgr.backend.repository.IssueRepository;
 import org.parfait.prjmgr.backend.repository.IssueStatusRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -31,7 +32,10 @@ public class IssueRollupService {
   private static final String STATUS_IN_PROGRESS = IssueStatusNames.IN_PROGRESS;
   private static final String STATUS_COMPLETED = IssueStatusNames.COMPLETED;
   private static final String STATUS_REJECTED = IssueStatusNames.REJECTED;
-  private static final String AUTO_ROLLUP_NOTE = "子チケットの更新に伴い自動反映しました。";
+
+  private static String autoRollupNote() {
+    return MessageResolver.msg("issue.rollup.autoNote");
+  }
 
   private final IssueRepository issueRepository;
   private final IssueStatusRepository issueStatusRepository;
@@ -218,7 +222,7 @@ public class IssueRollupService {
       IssueJournal journal = new IssueJournal();
       journal.setIssue(savedParent);
       journal.setUser(operator);
-      journal.setNotes(AUTO_ROLLUP_NOTE);
+      journal.setNotes(autoRollupNote());
       journal.setDetails(details);
       issueJournalRepository.save(journal);
     }

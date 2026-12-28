@@ -24,6 +24,7 @@ import org.parfait.prjmgr.backend.repository.TrackerRepository;
 import org.parfait.prjmgr.backend.repository.UserGroupRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
 import org.parfait.prjmgr.backend.repository.VersionRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,9 +36,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class IssueJournalFormatterService {
 
-  private static final String UNSET_LABEL = "未設定";
-  private static final String GROUP_SUFFIX = "（グループ）";
-  private static final String DESCRIPTION_UPDATED_MESSAGE = "説明を更新しました";
+  private static String unsetLabel() {
+    return MessageResolver.msg("journal.label.unset");
+  }
+
+  private static String groupSuffix() {
+    return MessageResolver.msg("journal.label.groupSuffix");
+  }
+
+  private static String descriptionUpdatedMessage() {
+    return MessageResolver.msg("journal.label.descriptionUpdated");
+  }
 
   private final TrackerRepository trackerRepository;
   private final IssueStatusRepository issueStatusRepository;
@@ -260,7 +269,7 @@ public class IssueJournalFormatterService {
         continue;
       }
       if ("description".equals(field)) {
-        lines.add(DESCRIPTION_UPDATED_MESSAGE);
+        lines.add(descriptionUpdatedMessage());
         continue;
       }
       Object oldVal = entry.get("oldValue");
@@ -286,7 +295,7 @@ public class IssueJournalFormatterService {
 
     String oldLabel = resolveAssigneeSide(oldUserVal, oldGroupVal, ctx);
     String newLabel = resolveAssigneeSide(newUserVal, newGroupVal, ctx);
-    return "担当者: " + oldLabel + " → " + newLabel;
+    return MessageResolver.msg("journal.label.assigneeChange", oldLabel, newLabel);
   }
 
   private String resolveAssigneeSide(Object userVal, Object groupVal, LookupContext ctx) {
@@ -294,42 +303,42 @@ public class IssueJournalFormatterService {
       return resolveNamedId(userVal, ctx.userNames(), "");
     }
     if (!isEmptyValue(groupVal)) {
-      return resolveNamedId(groupVal, ctx.groupNames(), GROUP_SUFFIX);
+      return resolveNamedId(groupVal, ctx.groupNames(), groupSuffix());
     }
-    return UNSET_LABEL;
+    return unsetLabel();
   }
 
   private String formatFieldLabel(String field) {
     return switch (field) {
-      case "subject" -> "題名";
-      case "description" -> "説明";
-      case "trackerId" -> "トラッカー";
-      case "statusId" -> "ステータス";
-      case "priorityId" -> "優先度";
-      case "assigneeId" -> "担当者";
-      case "assigneeGroupId" -> "担当グループ";
-      case "versionId" -> "対象バージョン";
-      case "parentId" -> "親チケット";
-      case "startDate" -> "開始予定日";
-      case "dueDate" -> "期日";
-      case "actualStartDate" -> "開始日";
-      case "actualEndDate" -> "完了日";
-      case "estimatedHours" -> "予定工数";
-      case "doneRatio" -> "進捗率";
+      case "subject" -> MessageResolver.msg("journal.field.subject");
+      case "description" -> MessageResolver.msg("journal.field.description");
+      case "trackerId" -> MessageResolver.msg("journal.field.trackerId");
+      case "statusId" -> MessageResolver.msg("journal.field.statusId");
+      case "priorityId" -> MessageResolver.msg("journal.field.priorityId");
+      case "assigneeId" -> MessageResolver.msg("journal.field.assigneeId");
+      case "assigneeGroupId" -> MessageResolver.msg("journal.field.assigneeGroupId");
+      case "versionId" -> MessageResolver.msg("journal.field.versionId");
+      case "parentId" -> MessageResolver.msg("journal.field.parentId");
+      case "startDate" -> MessageResolver.msg("journal.field.startDate");
+      case "dueDate" -> MessageResolver.msg("journal.field.dueDate");
+      case "actualStartDate" -> MessageResolver.msg("journal.field.actualStartDate");
+      case "actualEndDate" -> MessageResolver.msg("journal.field.actualEndDate");
+      case "estimatedHours" -> MessageResolver.msg("journal.field.estimatedHours");
+      case "doneRatio" -> MessageResolver.msg("journal.field.doneRatio");
       default -> field;
     };
   }
 
   private String formatFieldValue(String field, Object rawValue, LookupContext ctx) {
     if (isEmptyValue(rawValue)) {
-      return UNSET_LABEL;
+      return unsetLabel();
     }
     return switch (field) {
       case "trackerId" -> resolveNamedId(rawValue, ctx.trackerNames(), "");
       case "statusId" -> resolveNamedId(rawValue, ctx.statusNames(), "");
       case "priorityId" -> resolveNamedId(rawValue, ctx.priorityNames(), "");
       case "assigneeId" -> resolveNamedId(rawValue, ctx.userNames(), "");
-      case "assigneeGroupId" -> resolveNamedId(rawValue, ctx.groupNames(), GROUP_SUFFIX);
+      case "assigneeGroupId" -> resolveNamedId(rawValue, ctx.groupNames(), groupSuffix());
       case "versionId" -> resolveNamedId(rawValue, ctx.versionNames(), "");
       case "parentId" -> formatParentValue(rawValue, ctx);
       case "estimatedHours" -> formatEstimatedHours(rawValue);
@@ -361,7 +370,8 @@ public class IssueJournalFormatterService {
   private String formatEstimatedHours(Object rawValue) {
     try {
       BigDecimal bd = new BigDecimal(String.valueOf(rawValue).trim());
-      return bd.setScale(2, RoundingMode.HALF_UP).toPlainString() + "時間";
+      return MessageResolver.msg(
+          "journal.label.hoursUnit", bd.setScale(2, RoundingMode.HALF_UP).toPlainString());
     } catch (NumberFormatException ex) {
       return String.valueOf(rawValue);
     }

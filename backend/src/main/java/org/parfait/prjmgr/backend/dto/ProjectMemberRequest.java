@@ -6,5 +6,5 @@ import java.util.Set;
 
 /** プロジェクトメンバー追加・ロール更新リクエスト DTO。 */
 public record ProjectMemberRequest(
-    @NotNull(message = "ユーザーIDは必須です") Long userId,
-    @NotEmpty(message = "ロールIDは1つ以上指定してください") Set<Long> roleIds) {}
+    @NotNull(message = "{validation.user.id.required}") Long userId,
+    @NotEmpty(message = "{validation.project.roleIds.required}") Set<Long> roleIds) {}

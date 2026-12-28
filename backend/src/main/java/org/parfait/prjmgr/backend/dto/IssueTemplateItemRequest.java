@@ -20,12 +20,13 @@ import java.math.BigDecimal;
  */
 public record IssueTemplateItemRequest(
     Integer displayOrder,
-    @NotNull(message = "トラッカーは必須です") Long trackerId,
-    @NotNull(message = "ステータスは必須です") Long statusId,
-    @NotNull(message = "優先度は必須です") Long priorityId,
-    @NotBlank(message = "明細の題名は必須です") @Size(max = 255, message = "明細の題名は255文字以内で入力してください")
+    @NotNull(message = "{validation.tracker.required}") Long trackerId,
+    @NotNull(message = "{validation.status.required}") Long statusId,
+    @NotNull(message = "{validation.priority.required}") Long priorityId,
+    @NotBlank(message = "{validation.template.item.subject.required}")
+        @Size(max = 255, message = "{validation.template.item.subject.size}")
         String subject,
     String description,
-    @DecimalMin(value = "0.0", message = "予定工数は0以上で入力してください")
-        @Digits(integer = 6, fraction = 2, message = "予定工数は整数部6桁・小数部2桁以内で入力してください")
+    @DecimalMin(value = "0.0", message = "{validation.issue.estimatedHours.min}")
+        @Digits(integer = 6, fraction = 2, message = "{validation.issue.estimatedHours.digits}")
         BigDecimal estimatedHours) {}

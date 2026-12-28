@@ -15,6 +15,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.KanbanResponseDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.MasterResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.VersionDto;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SearchFilterSessionStore;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.slf4j.Logger;
@@ -147,7 +148,7 @@ public class KanbanController {
     KanbanResponseDto kanbanData = emptyKanbanResponse(effectiveIncludeClosed);
 
     if (invalidFilter) {
-      model.addAttribute("errorMessage", "絞り込み条件の指定形式が正しくありません。");
+      model.addAttribute("errorMessage", MessageResolver.msg("common.error.invalidFilter"));
     } else {
       try {
         kanbanData =
@@ -220,10 +221,11 @@ public class KanbanController {
     String token = (rawToken instanceof String s) ? s : null;
     if (token == null || token.isBlank()) {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-          .body(Map.of("message", "セッションが切れました。再度ログインしてください。"));
+          .body(Map.of("message", MessageResolver.msg("auth.msg.sessionExpired")));
     }
     if (request == null || request.statusId() == null || request.statusId() <= 0) {
-      return ResponseEntity.badRequest().body(Map.of("message", "移動先ステータス ID が不正です。"));
+      return ResponseEntity.badRequest()
+          .body(Map.of("message", MessageResolver.msg("kanban.error.invalidStatusId")));
     }
     try {
       KanbanMoveResponseDto response =
@@ -237,7 +239,7 @@ public class KanbanController {
         // すでに無効化済み
       }
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-          .body(Map.of("message", "セッションが切れました。再度ログインしてください。"));
+          .body(Map.of("message", MessageResolver.msg("auth.msg.sessionExpired")));
     } catch (BackendApiException ex) {
       log.warn(
           "カンバンステータス移動に失敗しました: issueId={}, status={}, message={}",

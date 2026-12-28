@@ -3,6 +3,7 @@ package org.parfait.prjmgr.frontend.controller;
 import jakarta.servlet.http.HttpSession;
 import org.parfait.prjmgr.frontend.client.BackendApiClient;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -56,7 +57,8 @@ public class IssueAttachmentController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.uploadIssueAttachment(token, id, file, description);
-      redirectAttributes.addFlashAttribute("successMessage", "ファイルを添付しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("attachment.msg.uploaded"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -113,7 +115,8 @@ public class IssueAttachmentController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.deleteIssueAttachment(token, id, attachmentId);
-      redirectAttributes.addFlashAttribute("successMessage", "添付ファイルを削除しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("attachment.msg.deleted"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }

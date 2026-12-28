@@ -2,6 +2,7 @@ package org.parfait.prjmgr.backend.dto;
 
 import java.time.LocalDate;
 import org.parfait.prjmgr.backend.entity.Issue;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 
 /** カンバンボード上に表示するチケットカード 1 件分の DTO。 */
 public record KanbanCardItem(
@@ -44,7 +45,8 @@ public record KanbanCardItem(
     if (issue.getAssignee() != null) {
       assigneeName = issue.getAssignee().getDisplayName();
     } else if (issue.getAssigneeGroup() != null) {
-      assigneeName = issue.getAssigneeGroup().getName() + "（グループ）";
+      assigneeName =
+          issue.getAssigneeGroup().getName() + MessageResolver.msg("journal.label.groupSuffix");
     }
 
     return new KanbanCardItem(

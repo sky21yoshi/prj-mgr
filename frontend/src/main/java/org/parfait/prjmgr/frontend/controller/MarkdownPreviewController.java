@@ -5,6 +5,7 @@ import java.util.Map;
 import org.parfait.prjmgr.frontend.dto.MarkdownPreviewDtos.MarkdownPreviewRequest;
 import org.parfait.prjmgr.frontend.dto.MarkdownPreviewDtos.MarkdownPreviewResponse;
 import org.parfait.prjmgr.frontend.service.MarkdownRenderer;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -45,7 +46,7 @@ public class MarkdownPreviewController {
       @RequestBody(required = false) MarkdownPreviewRequest request, HttpSession session) {
     if (sessionAuthHelper.getTokenOrNull(session) == null) {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-          .body(Map.of("error", "認証が必要です。再度ログインしてください。"));
+          .body(Map.of("error", MessageResolver.msg("auth.msg.sessionExpired")));
     }
     String text = request != null ? request.text() : null;
     String html = markdownRenderer.render(text);

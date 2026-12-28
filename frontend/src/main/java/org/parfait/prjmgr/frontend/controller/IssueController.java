@@ -40,6 +40,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.ProjectDto;
 import org.parfait.prjmgr.frontend.service.IssueCsvCodec;
 import org.parfait.prjmgr.frontend.service.IssueCsvCodec.ParsedCsvResult;
 import org.parfait.prjmgr.frontend.service.MarkdownRenderer;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SearchFilterSessionStore;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.slf4j.Logger;
@@ -428,13 +429,14 @@ public class IssueController {
           projectId,
           templateId);
       redirectAttributes.addFlashAttribute(
-          "errorMessage", "すでに一括登録が実行されたか、フォームの有効期限が切れました。チケット一覧で登録結果をご確認ください。");
+          "errorMessage", MessageResolver.msg("issue.bulkCreate.error.expiredToken"));
       redirectAttributes.addAttribute("projectId", projectId);
       redirectAttributes.addAttribute("templateId", templateId);
       return "redirect:/issues/bulk-new";
     }
     try {
-      LocalDate parsedStartDate = parseOptionalDate(startDate, "開始予定日");
+      LocalDate parsedStartDate =
+          parseOptionalDate(startDate, MessageResolver.msg("issue.field.startDate"));
       ParsedAssignee commonAssignee = resolveFormAssignee(assignee, assigneeId, assigneeGroupId);
       Map<String, String> variables = extractVariables(httpRequest);
       List<BulkIssueItemOverride> itemOverrides = extractItemOverrides(httpRequest);
@@ -454,7 +456,8 @@ public class IssueController {
                   parsedStartDate));
       redirectAttributes.addFlashAttribute("bulkResult", result);
       redirectAttributes.addFlashAttribute(
-          "successMessage", result.createdCount() + " 件のチケットを一括登録しました。");
+          "successMessage",
+          MessageResolver.msg("issue.bulkCreate.msg.created", result.createdCount()));
     } catch (IllegalArgumentException | BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -522,7 +525,8 @@ public class IssueController {
     try {
       return LocalDate.parse(raw.trim());
     } catch (DateTimeParseException ex) {
-      throw new IllegalArgumentException(fieldLabel + "は YYYY-MM-DD 形式で指定してください");
+      throw new IllegalArgumentException(
+          MessageResolver.msg("issue.error.invalidDateFormat", fieldLabel));
     }
   }
 
@@ -579,7 +583,8 @@ public class IssueController {
           && !unifiedAssignees[i].isBlank()) {
         ParsedAssignee parsed = parseUnifiedAssignee(unifiedAssignees[i], true, false);
         if (parsed.invalid()) {
-          throw new IllegalArgumentException("明細の担当者指定が不正です");
+          throw new IllegalArgumentException(
+              MessageResolver.msg("issue.bulkCreate.error.invalidAssignee"));
         }
         if (parsed.unassigned()) {
           rowClearAssignee = Boolean.TRUE;
@@ -601,7 +606,8 @@ public class IssueController {
         try {
           rowEstimatedHours = new BigDecimal(estimatedHours[i].trim());
         } catch (NumberFormatException ex) {
-          throw new IllegalArgumentException("予定工数は数値で入力してください");
+          throw new IllegalArgumentException(
+              MessageResolver.msg("issue.error.invalidEstimatedHours"));
         }
       }
       overrides.add(
@@ -692,7 +698,8 @@ public class IssueController {
                   doneRatio,
                   null,
                   null));
-      redirectAttributes.addFlashAttribute("successMessage", "チケット #" + created.id() + " を作成しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("issue.msg.created", created.id()));
       log.info("チケット起票画面から作成しました: issueId={}, projectId={}", created.id(), projectId);
       return "redirect:/issues/" + created.id();
     } catch (IllegalArgumentException | BackendApiException ex) {
@@ -776,7 +783,8 @@ public class IssueController {
     // 非同期フェッチ用の JSON エンドポイントのため、未認証時はリダイレクトではなく 401 JSON を返す
     String token = sessionAuthHelper.getTokenOrNull(session);
     if (token == null) {
-      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "ログインが必要です"));
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+          .body(Map.of("message", MessageResolver.msg("auth.msg.loginRequired")));
     }
     try {
       IssueDto issue = apiClient.getIssue(token, id);
@@ -793,7 +801,7 @@ public class IssueController {
         // すでに無効化済み
       }
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-          .body(Map.of("message", "セッションが切れました。再度ログインしてください。"));
+          .body(Map.of("message", MessageResolver.msg("auth.msg.sessionExpired")));
     } catch (BackendApiException ex) {
       return ResponseEntity.status(ex.getStatusCode()).body(Map.of("message", ex.getMessage()));
     }
@@ -898,7 +906,8 @@ public class IssueController {
               doneRatio,
               notes,
               lockVersion));
-      redirectAttributes.addFlashAttribute("successMessage", "チケットを更新しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("issue.msg.updated"));
       return "redirect:/issues/" + id;
     } catch (IllegalArgumentException | BackendApiException ex) {
       // BUG-M4: エラー時に入力内容を保持したままフォームを再描画する
@@ -945,7 +954,8 @@ public class IssueController {
       @PathVariable Long id, HttpSession session, RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     apiClient.deleteIssue(token, id);
-    redirectAttributes.addFlashAttribute("successMessage", "チケットを削除しました。");
+    redirectAttributes.addFlashAttribute(
+        "successMessage", MessageResolver.msg("issue.msg.deleted"));
     return "redirect:/issues";
   }
 
@@ -967,7 +977,8 @@ public class IssueController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.addComment(token, id, notes);
-      redirectAttributes.addFlashAttribute("successMessage", "コメントを投稿しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("issue.comment.msg.created"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -993,12 +1004,14 @@ public class IssueController {
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     if (notes.isBlank()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "コメント内容を入力してください。");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("issue.comment.error.required"));
       return "redirect:/issues/" + id;
     }
     try {
       apiClient.updateJournal(token, id, journalId, notes);
-      redirectAttributes.addFlashAttribute("successMessage", "コメントを更新しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("issue.comment.msg.updated"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -1023,7 +1036,8 @@ public class IssueController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.deleteJournal(token, id, journalId);
-      redirectAttributes.addFlashAttribute("successMessage", "コメントを削除しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("issue.comment.msg.deleted"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -1050,7 +1064,8 @@ public class IssueController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.addRelation(token, id, issueToId, relationType);
-      redirectAttributes.addFlashAttribute("successMessage", "関連チケットを追加しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("issue.relation.msg.added"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -1074,7 +1089,8 @@ public class IssueController {
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     apiClient.deleteRelation(token, id, relationId);
-    redirectAttributes.addFlashAttribute("successMessage", "関連チケットを削除しました。");
+    redirectAttributes.addFlashAttribute(
+        "successMessage", MessageResolver.msg("issue.relation.msg.deleted"));
     return "redirect:/issues/" + id;
   }
 
@@ -1096,7 +1112,8 @@ public class IssueController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.addWatcher(token, id, userId);
-      redirectAttributes.addFlashAttribute("successMessage", "ウォッチャーを追加しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("issue.watcher.msg.added"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -1120,7 +1137,8 @@ public class IssueController {
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     apiClient.removeWatcher(token, id, userId);
-    redirectAttributes.addFlashAttribute("successMessage", "ウォッチャーを削除しました。");
+    redirectAttributes.addFlashAttribute(
+        "successMessage", MessageResolver.msg("issue.watcher.msg.deleted"));
     return "redirect:/issues/" + id;
   }
 
@@ -1142,7 +1160,8 @@ public class IssueController {
     String token = sessionAuthHelper.requireToken(session);
     List<Long> uniqueIds = normalizeIssueIds(issueIds);
     if (uniqueIds.isEmpty()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "一括編集するチケットを1件以上選択してください。");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("issue.bulkEdit.error.emptySelection"));
       return "redirect:/issues";
     }
     try {
@@ -1213,7 +1232,8 @@ public class IssueController {
     String token = sessionAuthHelper.requireToken(session);
     List<Long> uniqueIds = normalizeIssueIds(issueIds);
     if (uniqueIds.isEmpty()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "一括編集するチケットを1件以上選択してください。");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("issue.bulkEdit.error.emptySelection"));
       return "redirect:/issues";
     }
     boolean clearAssignee;
@@ -1223,7 +1243,7 @@ public class IssueController {
     if (assignee != null && !assignee.isBlank()) {
       ParsedAssignee parsed = parseUnifiedAssignee(assignee, false, true);
       if (parsed.invalid()) {
-        model.addAttribute("errorMessage", "担当者の指定形式が不正です。");
+        model.addAttribute("errorMessage", MessageResolver.msg("issue.error.invalidAssignee"));
         populateBulkEditModel(token, session, model, uniqueIds);
         return "issues/bulk-edit";
       }
@@ -1274,7 +1294,8 @@ public class IssueController {
     try {
       IssueBulkEditResponseDto response = apiClient.bulkEditIssues(token, request);
       redirectAttributes.addFlashAttribute(
-          "successMessage", response.updatedCount() + " 件のチケットを一括更新しました。");
+          "successMessage",
+          MessageResolver.msg("issue.bulkEdit.msg.updated", response.updatedCount()));
       return "redirect:/issues";
     } catch (BackendApiException ex) {
       model.addAttribute("errorMessage", ex.getMessage());
@@ -1302,7 +1323,8 @@ public class IssueController {
     String token = sessionAuthHelper.requireToken(session);
     List<Long> uniqueIds = normalizeIssueIds(issueIds);
     if (uniqueIds.isEmpty()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "CSVエクスポートするチケットを1件以上選択してください。");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("csv.export.error.emptySelection"));
       return "redirect:/issues";
     }
     try {
@@ -1396,18 +1418,18 @@ public class IssueController {
     populateImportModel(token, session, model, defaultProjectId, normalizedMode);
 
     if (file == null || file.isEmpty()) {
-      model.addAttribute("errorMessage", "アップロードするCSVファイルを選択してください。");
+      model.addAttribute("errorMessage", MessageResolver.msg("csv.import.error.emptyFile"));
       return "issues/import";
     }
     String originalFilename = file.getOriginalFilename();
     if (originalFilename != null
         && !originalFilename.isBlank()
         && !originalFilename.toLowerCase(Locale.ROOT).endsWith(".csv")) {
-      model.addAttribute("errorMessage", "CSV形式（.csv）のファイルをアップロードしてください。");
+      model.addAttribute("errorMessage", MessageResolver.msg("csv.import.error.invalidExtension"));
       return "issues/import";
     }
     if (file.getSize() > IssueCsvCodec.MAX_IMPORT_FILE_SIZE_BYTES) {
-      model.addAttribute("errorMessage", "CSVファイルのサイズが上限（5MB）を超えています。");
+      model.addAttribute("errorMessage", MessageResolver.msg("csv.error.maxSize"));
       return "issues/import";
     }
 
@@ -1421,17 +1443,16 @@ public class IssueController {
       model.addAttribute("importResult", result);
       model.addAttribute(
           "successMessage",
-          result.totalCount()
-              + " 件のチケットを取り込みました（新規作成: "
-              + result.createdCount()
-              + " 件 / 更新: "
-              + result.updatedCount()
-              + " 件）。");
+          MessageResolver.msg(
+              "csv.import.msg.success",
+              result.totalCount(),
+              result.createdCount(),
+              result.updatedCount()));
     } catch (IllegalArgumentException ex) {
       model.addAttribute("errorMessage", ex.getMessage());
     } catch (IOException ex) {
       log.warn("CSVファイル読み込みに失敗しました", ex);
-      model.addAttribute("errorMessage", "CSVファイルの読み込みに失敗しました。");
+      model.addAttribute("errorMessage", MessageResolver.msg("csv.import.error.readFailed"));
     } catch (BackendApiException ex) {
       model.addAttribute("errorMessage", ex.getMessage());
       if (!ex.getDetails().isEmpty()) {
@@ -1509,12 +1530,13 @@ public class IssueController {
     if (assignee != null && !assignee.isBlank()) {
       ParsedAssignee parsed = parseUnifiedAssignee(assignee, false, false);
       if (parsed.invalid()) {
-        throw new IllegalArgumentException("担当者の指定形式が不正です");
+        throw new IllegalArgumentException(
+            MessageResolver.msg("issue.error.invalidAssigneeFormat"));
       }
       return parsed;
     }
     if (legacyAssigneeId != null && legacyAssigneeGroupId != null) {
-      throw new IllegalArgumentException("担当者（ユーザー）と担当グループは同時に指定できません");
+      throw new IllegalArgumentException(MessageResolver.msg("issue.error.assigneeExclusive"));
     }
     return new ParsedAssignee(legacyAssigneeId, legacyAssigneeGroupId, false, false, false);
   }

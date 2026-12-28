@@ -8,9 +8,11 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.AuthResponse;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.HealthStatusDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.LoginRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.RegisterRequest;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -74,8 +76,11 @@ public class AuthController {
       // セッション固定化対策として認証成功時にセッション ID を再生成してから認証情報を保存する
       HttpSession session = rotateOrCreateSession(request);
       sessionAuthHelper.saveAuth(session, auth);
+      String userLang = auth.user() != null ? auth.user().language() : null;
+      LocaleContextHolder.setLocale(MessageResolver.localeForLanguage(userLang));
       log.info("ログイン成功: username={}", username);
-      redirectAttributes.addFlashAttribute("successMessage", "ログインしました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msgForLanguage(userLang, "auth.msg.loggedIn"));
       return "redirect:/";
     } catch (BackendApiException ex) {
       model.addAttribute("errorMessage", ex.getMessage());
@@ -129,10 +134,15 @@ public class AuthController {
       // セッション固定化対策として登録・自動ログイン成功時にセッション ID を再生成する
       HttpSession session = rotateOrCreateSession(request);
       sessionAuthHelper.saveAuth(session, auth);
+      String userLang = auth.user() != null ? auth.user().language() : language;
+      LocaleContextHolder.setLocale(MessageResolver.localeForLanguage(userLang));
       boolean isAdmin = auth.user() != null && auth.user().admin();
       log.info("新規ユーザー登録完了: username={}, admin={}", username, isAdmin);
       redirectAttributes.addFlashAttribute(
-          "successMessage", isAdmin ? "システム管理者としてユーザー登録が完了しました。" : "ユーザー登録が完了しました。");
+          "successMessage",
+          isAdmin
+              ? MessageResolver.msgForLanguage(userLang, "auth.msg.registeredAdmin")
+              : MessageResolver.msgForLanguage(userLang, "auth.msg.registered"));
       return "redirect:/";
     } catch (BackendApiException ex) {
       model.addAttribute("errorMessage", ex.getMessage());
@@ -187,7 +197,8 @@ public class AuthController {
         log.info("ログアウト: username={}", user.username());
       }
     }
-    redirectAttributes.addFlashAttribute("successMessage", "ログアウトしました。");
+    redirectAttributes.addFlashAttribute(
+        "successMessage", MessageResolver.msg("auth.msg.loggedOut"));
     return "redirect:/login";
   }
 }

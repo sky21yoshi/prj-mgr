@@ -21,6 +21,7 @@ import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.RoleRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
 import org.parfait.prjmgr.backend.repository.VersionRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -98,7 +99,8 @@ public class ProjectService {
   @Transactional
   public ProjectResponse createProject(ProjectRequest request, Long creatorUserId) {
     if (projectRepository.existsByIdentifier(request.identifier())) {
-      throw new ConflictException("プロジェクト識別子は既に使用されています: " + request.identifier());
+      throw new ConflictException(
+          MessageResolver.msg("project.error.identifierExists", request.identifier()));
     }
     if (request.parentId() != null) {
       Project candidateParent = getProjectEntity(request.parentId());
@@ -107,7 +109,10 @@ public class ProjectService {
     User creator =
         userRepository
             .findById(creatorUserId)
-            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + creatorUserId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("user.error.notFoundById", creatorUserId)));
 
     Project project = new Project();
     applyProjectFields(project, request);
@@ -144,12 +149,13 @@ public class ProjectService {
     // 識別子を変更する場合は他のプロジェクトと重複していないか確認する
     if (!project.getIdentifier().equals(request.identifier())
         && projectRepository.existsByIdentifier(request.identifier())) {
-      throw new ConflictException("プロジェクト識別子は既に使用されています: " + request.identifier());
+      throw new ConflictException(
+          MessageResolver.msg("project.error.identifierExists", request.identifier()));
     }
     // 循環参照（自己参照および 2 段以上の祖先循環）を防ぐ
     if (request.parentId() != null) {
       if (request.parentId().equals(id)) {
-        throw new IllegalArgumentException("自分自身を親プロジェクトに設定できません");
+        throw new IllegalArgumentException(MessageResolver.msg("project.error.selfParent"));
       }
       Project candidateParent = getProjectEntity(request.parentId());
       authorizationService.requireProjectView(candidateParent, operatorUserId);
@@ -209,11 +215,14 @@ public class ProjectService {
     User user =
         userRepository
             .findById(request.userId())
-            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + request.userId()));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("user.error.notFoundById", request.userId())));
     Set<Role> roles = new HashSet<>(roleRepository.findAllById(request.roleIds()));
     // 取得件数とリクエストID件数を比較し、存在しないロールIDが含まれていないか検証する
     if (roles.size() != request.roleIds().size()) {
-      throw new ResourceNotFoundException("指定されたロールの一部が見つかりません");
+      throw new ResourceNotFoundException(MessageResolver.msg("role.error.someNotFound"));
     }
 
     // 既存メンバーがいればロールを差し替え、未登録なら新規メンバーとして作成する
@@ -245,7 +254,10 @@ public class ProjectService {
     ProjectMember member =
         projectMemberRepository
             .findByProjectIdAndUserId(projectId, userId)
-            .orElseThrow(() -> new ResourceNotFoundException("プロジェクトメンバーが見つかりません"));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("project.error.memberNotFound")));
     projectMemberRepository.delete(member);
   }
 
@@ -279,7 +291,7 @@ public class ProjectService {
     Project project = getProjectEntity(projectId);
     authorizationService.requireProjectPermission(projectId, operatorUserId, "PROJECT_MANAGE");
     if (versionRepository.existsByProjectIdAndName(projectId, request.name())) {
-      throw new ConflictException("同名のバージョンが既に存在します: " + request.name());
+      throw new ConflictException(MessageResolver.msg("version.error.nameExists", request.name()));
     }
     Version version = new Version();
     version.setProject(project);
@@ -314,10 +326,13 @@ public class ProjectService {
         versionRepository
             .findById(versionId)
             .filter(v -> v.getProject().getId().equals(projectId))
-            .orElseThrow(() -> new ResourceNotFoundException("バージョンが見つかりません: " + versionId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("version.error.notFound", versionId)));
     if (!version.getName().equals(request.name())
         && versionRepository.existsByProjectIdAndName(projectId, request.name())) {
-      throw new ConflictException("同名のバージョンが既に存在します: " + request.name());
+      throw new ConflictException(MessageResolver.msg("version.error.nameExists", request.name()));
     }
     version.setName(request.name());
     version.setDescription(request.description());
@@ -346,7 +361,10 @@ public class ProjectService {
         versionRepository
             .findById(versionId)
             .filter(v -> v.getProject().getId().equals(projectId))
-            .orElseThrow(() -> new ResourceNotFoundException("バージョンが見つかりません: " + versionId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("version.error.notFound", versionId)));
     String normalizedStatus = normalizeAndValidateVersionStatus(rawStatus);
     version.setStatus(normalizedStatus);
     Version saved = versionRepository.save(version);
@@ -362,11 +380,11 @@ public class ProjectService {
   /** バージョンステータスの許可値検証・正規化を行います。 */
   private String normalizeAndValidateVersionStatus(String rawStatus) {
     if (rawStatus == null || rawStatus.isBlank()) {
-      throw new IllegalArgumentException("バージョンのステータスは OPEN / LOCKED / CLOSED のいずれかを指定してください");
+      throw new IllegalArgumentException(MessageResolver.msg("version.error.invalidStatus"));
     }
     String normalized = rawStatus.trim().toUpperCase(java.util.Locale.ROOT);
     if (!ALLOWED_VERSION_STATUSES.contains(normalized)) {
-      throw new IllegalArgumentException("バージョンのステータスは OPEN / LOCKED / CLOSED のいずれかを指定してください");
+      throw new IllegalArgumentException(MessageResolver.msg("version.error.invalidStatus"));
     }
     return normalized;
   }
@@ -399,7 +417,8 @@ public class ProjectService {
   private Project getProjectEntity(Long id) {
     return projectRepository
         .findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("プロジェクトが見つかりません: " + id));
+        .orElseThrow(
+            () -> new ResourceNotFoundException(MessageResolver.msg("project.error.notFound", id)));
   }
 
   /**
@@ -437,7 +456,7 @@ public class ProjectService {
     while (cursor != null) {
       Long cursorId = cursor.getId();
       if (projectId.equals(cursorId)) {
-        throw new IllegalArgumentException("親プロジェクトに循環参照（子孫プロジェクト）は設定できません");
+        throw new IllegalArgumentException(MessageResolver.msg("project.error.parentCycle"));
       }
       if (!visited.add(cursorId)) {
         break;

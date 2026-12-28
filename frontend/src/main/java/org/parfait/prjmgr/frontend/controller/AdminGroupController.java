@@ -13,6 +13,7 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.GroupMemberDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.GroupRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserGroupDto;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -28,7 +29,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @RequestMapping("/admin/groups")
 public class AdminGroupController {
 
-  private static final String ADMIN_REQUIRED_MESSAGE = "システム管理者権限が必要です";
+  private static String adminRequiredMessage() {
+    return MessageResolver.msg("admin.error.required");
+  }
 
   private final BackendApiClient apiClient;
   private final SessionAuthHelper sessionAuthHelper;
@@ -57,7 +60,7 @@ public class AdminGroupController {
     String token = sessionAuthHelper.requireToken(session);
     UserDto currentUser = sessionAuthHelper.getCurrentUser(session);
     if (!isAdmin(currentUser)) {
-      redirectAttributes.addFlashAttribute("errorMessage", ADMIN_REQUIRED_MESSAGE);
+      redirectAttributes.addFlashAttribute("errorMessage", adminRequiredMessage());
       return "redirect:/";
     }
 
@@ -106,16 +109,18 @@ public class AdminGroupController {
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     if (!isAdmin(sessionAuthHelper.getCurrentUser(session))) {
-      redirectAttributes.addFlashAttribute("errorMessage", ADMIN_REQUIRED_MESSAGE);
+      redirectAttributes.addFlashAttribute("errorMessage", adminRequiredMessage());
       return "redirect:/";
     }
     if (name == null || name.isBlank()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "グループ名は必須です");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("admin.group.error.nameRequired"));
       return "redirect:/admin/groups";
     }
     try {
       apiClient.createGroup(token, new GroupRequest(name.trim(), description));
-      redirectAttributes.addFlashAttribute("successMessage", "グループを作成しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("admin.group.msg.created"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -141,16 +146,18 @@ public class AdminGroupController {
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     if (!isAdmin(sessionAuthHelper.getCurrentUser(session))) {
-      redirectAttributes.addFlashAttribute("errorMessage", ADMIN_REQUIRED_MESSAGE);
+      redirectAttributes.addFlashAttribute("errorMessage", adminRequiredMessage());
       return "redirect:/";
     }
     if (name == null || name.isBlank()) {
-      redirectAttributes.addFlashAttribute("errorMessage", "グループ名は必須です");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("admin.group.error.nameRequired"));
       return "redirect:/admin/groups";
     }
     try {
       apiClient.updateGroup(token, id, new GroupRequest(name.trim(), description));
-      redirectAttributes.addFlashAttribute("successMessage", "グループ情報を更新しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("admin.group.msg.updated"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -170,12 +177,13 @@ public class AdminGroupController {
       @PathVariable Long id, HttpSession session, RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     if (!isAdmin(sessionAuthHelper.getCurrentUser(session))) {
-      redirectAttributes.addFlashAttribute("errorMessage", ADMIN_REQUIRED_MESSAGE);
+      redirectAttributes.addFlashAttribute("errorMessage", adminRequiredMessage());
       return "redirect:/";
     }
     try {
       apiClient.deleteGroup(token, id);
-      redirectAttributes.addFlashAttribute("successMessage", "グループを削除しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("admin.group.msg.deleted"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -199,16 +207,18 @@ public class AdminGroupController {
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     if (!isAdmin(sessionAuthHelper.getCurrentUser(session))) {
-      redirectAttributes.addFlashAttribute("errorMessage", ADMIN_REQUIRED_MESSAGE);
+      redirectAttributes.addFlashAttribute("errorMessage", adminRequiredMessage());
       return "redirect:/";
     }
     if (userId == null) {
-      redirectAttributes.addFlashAttribute("errorMessage", "追加するユーザーを選択してください");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", MessageResolver.msg("admin.group.error.userRequired"));
       return "redirect:/admin/groups";
     }
     try {
       apiClient.addGroupMember(token, id, userId);
-      redirectAttributes.addFlashAttribute("successMessage", "メンバーを追加しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("admin.group.msg.memberAdded"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -232,12 +242,13 @@ public class AdminGroupController {
       RedirectAttributes redirectAttributes) {
     String token = sessionAuthHelper.requireToken(session);
     if (!isAdmin(sessionAuthHelper.getCurrentUser(session))) {
-      redirectAttributes.addFlashAttribute("errorMessage", ADMIN_REQUIRED_MESSAGE);
+      redirectAttributes.addFlashAttribute("errorMessage", adminRequiredMessage());
       return "redirect:/";
     }
     try {
       apiClient.removeGroupMember(token, id, userId);
-      redirectAttributes.addFlashAttribute("successMessage", "メンバーをグループから除外しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("admin.group.msg.memberRemoved"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }

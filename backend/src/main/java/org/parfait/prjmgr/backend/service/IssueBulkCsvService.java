@@ -40,6 +40,7 @@ import org.parfait.prjmgr.backend.repository.TrackerRepository;
 import org.parfait.prjmgr.backend.repository.UserGroupRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
 import org.parfait.prjmgr.backend.repository.VersionRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -117,17 +118,17 @@ public class IssueBulkCsvService {
   @Transactional
   public IssueBulkEditResponse bulkEditIssues(IssueBulkEditRequest request, Long editorUserId) {
     if (request.issueIds() == null || request.issueIds().isEmpty()) {
-      throw new IllegalArgumentException("対象チケットを1件以上選択してください");
+      throw new IllegalArgumentException(MessageResolver.msg("bulk.error.selectIssues"));
     }
     Set<Long> uniqueIds = new LinkedHashSet<>();
     for (Long id : request.issueIds()) {
       if (id == null || id <= 0) {
-        throw new IllegalArgumentException("不正なチケットIDが含まれています");
+        throw new IllegalArgumentException(MessageResolver.msg("bulk.error.invalidIssueId"));
       }
       uniqueIds.add(id);
     }
     if (uniqueIds.size() > 100) {
-      throw new IllegalArgumentException("一括編集は1回あたり最大100件までです");
+      throw new IllegalArgumentException(MessageResolver.msg("bulk.error.maxSize"));
     }
 
     boolean hasNotes = request.notes() != null && !request.notes().isBlank();
@@ -153,78 +154,127 @@ public class IssueBulkCsvService {
             || request.clearEstimatedHours()
             || request.doneRatio() != null;
     if (!hasAnyFieldChange && !hasNotes) {
-      throw new IllegalArgumentException("変更する項目または更新コメントを1つ以上指定してください");
+      throw new IllegalArgumentException(MessageResolver.msg("bulk.error.noChanges"));
     }
 
     List<String> errors = new ArrayList<>();
     if (request.assigneeId() != null && request.assigneeGroupId() != null) {
-      errors.add("担当者: 個人ユーザーと担当グループは同時に指定できません");
+      errors.add(MessageResolver.msg("bulk.error.assigneeExclusive"));
     }
     if (request.clearAssignee() && request.assigneeId() != null) {
-      errors.add("担当者: 値の指定とクリアは同時に指定できません");
+      errors.add(
+          MessageResolver.msg(
+              "bulk.error.fieldValueAndClear", MessageResolver.msg("journal.field.assigneeId")));
     }
     if (request.clearAssigneeGroup() && request.assigneeGroupId() != null) {
-      errors.add("担当グループ: 値の指定とクリアは同時に指定できません");
+      errors.add(
+          MessageResolver.msg(
+              "bulk.error.fieldValueAndClear",
+              MessageResolver.msg("journal.field.assigneeGroupId")));
     }
     if (request.clearVersion() && request.versionId() != null) {
-      errors.add("対象バージョン: 値の指定とクリアは同時に指定できません");
+      errors.add(
+          MessageResolver.msg(
+              "bulk.error.fieldValueAndClear", MessageResolver.msg("journal.field.versionId")));
     }
     if (request.clearStartDate() && request.startDate() != null) {
-      errors.add("開始予定日: 値の指定とクリアは同時に指定できません");
+      errors.add(
+          MessageResolver.msg(
+              "bulk.error.fieldValueAndClear", MessageResolver.msg("journal.field.startDate")));
     }
     if (request.clearDueDate() && request.dueDate() != null) {
-      errors.add("期日: 値の指定とクリアは同時に指定できません");
+      errors.add(
+          MessageResolver.msg(
+              "bulk.error.fieldValueAndClear", MessageResolver.msg("journal.field.dueDate")));
     }
     if (request.clearActualStartDate() && request.actualStartDate() != null) {
-      errors.add("開始日: 値の指定とクリアは同時に指定できません");
+      errors.add(
+          MessageResolver.msg(
+              "bulk.error.fieldValueAndClear",
+              MessageResolver.msg("journal.field.actualStartDate")));
     }
     if (request.clearActualEndDate() && request.actualEndDate() != null) {
-      errors.add("完了日: 値の指定とクリアは同時に指定できません");
+      errors.add(
+          MessageResolver.msg(
+              "bulk.error.fieldValueAndClear", MessageResolver.msg("journal.field.actualEndDate")));
     }
     if (request.clearEstimatedHours() && request.estimatedHours() != null) {
-      errors.add("予定工数: 値の指定とクリアは同時に指定できません");
+      errors.add(
+          MessageResolver.msg(
+              "bulk.error.fieldValueAndClear",
+              MessageResolver.msg("journal.field.estimatedHours")));
     }
 
     Tracker newTracker = null;
     if (request.trackerId() != null) {
       newTracker = trackerRepository.findById(request.trackerId()).orElse(null);
       if (newTracker == null) {
-        errors.add("トラッカー: 指定されたトラッカーが見つかりません (ID=" + request.trackerId() + ")");
+        errors.add(
+            MessageResolver.msg(
+                "bulk.error.masterNotFound",
+                MessageResolver.msg("journal.field.trackerId"),
+                MessageResolver.msg("journal.field.trackerId"),
+                request.trackerId()));
       }
     }
     IssueStatus newStatus = null;
     if (request.statusId() != null) {
       newStatus = issueStatusRepository.findById(request.statusId()).orElse(null);
       if (newStatus == null) {
-        errors.add("ステータス: 指定されたステータスが見つかりません (ID=" + request.statusId() + ")");
+        errors.add(
+            MessageResolver.msg(
+                "bulk.error.masterNotFound",
+                MessageResolver.msg("journal.field.statusId"),
+                MessageResolver.msg("journal.field.statusId"),
+                request.statusId()));
       }
     }
     Priority newPriority = null;
     if (request.priorityId() != null) {
       newPriority = priorityRepository.findById(request.priorityId()).orElse(null);
       if (newPriority == null) {
-        errors.add("優先度: 指定された優先度が見つかりません (ID=" + request.priorityId() + ")");
+        errors.add(
+            MessageResolver.msg(
+                "bulk.error.masterNotFound",
+                MessageResolver.msg("journal.field.priorityId"),
+                MessageResolver.msg("journal.field.priorityId"),
+                request.priorityId()));
       }
     }
     User newAssignee = null;
     if (request.assigneeId() != null) {
       newAssignee = userRepository.findById(request.assigneeId()).orElse(null);
       if (newAssignee == null) {
-        errors.add("担当者: 指定されたユーザーが見つかりません (ID=" + request.assigneeId() + ")");
+        errors.add(
+            MessageResolver.msg(
+                "bulk.error.masterNotFound",
+                MessageResolver.msg("journal.field.assigneeId"),
+                MessageResolver.msg("journal.field.assigneeId"),
+                request.assigneeId()));
       }
     }
     UserGroup newAssigneeGroup = null;
     if (request.assigneeGroupId() != null) {
       newAssigneeGroup = userGroupRepository.findById(request.assigneeGroupId()).orElse(null);
       if (newAssigneeGroup == null) {
-        errors.add("担当グループ: 指定されたグループが見つかりません (ID=" + request.assigneeGroupId() + ")");
+        errors.add(
+            MessageResolver.msg(
+                "bulk.error.masterNotFound",
+                MessageResolver.msg("journal.field.assigneeGroupId"),
+                MessageResolver.msg("journal.field.assigneeGroupId"),
+                request.assigneeGroupId()));
       }
     }
     Version newVersion = null;
     if (request.versionId() != null) {
       newVersion = versionRepository.findById(request.versionId()).orElse(null);
       if (newVersion == null) {
-        errors.add("対象バージョン: 指定されたバージョンが見つかりません (ID=" + request.versionId() + ")");
+        errors.add(
+            MessageResolver.msg(
+                "bulk.error.masterNotFound",
+                MessageResolver.msg("journal.field.versionId"),
+                MessageResolver.msg("journal.field.versionId"),
+                request.versionId()));
       }
     }
 
@@ -238,7 +288,7 @@ public class IssueBulkCsvService {
     for (Long id : uniqueIds) {
       Issue issue = issueMap.get(id);
       if (issue == null) {
-        errors.add("チケット #" + id + ": チケットが見つかりません");
+        errors.add(MessageResolver.msg("bulk.error.issueNotFound", id));
         continue;
       }
       // 権限不足が1件でもあれば即座に 403 で全件拒否する
@@ -247,17 +297,13 @@ public class IssueBulkCsvService {
 
       if (newVersion != null
           && !issue.getProject().getId().equals(newVersion.getProject().getId())) {
-        errors.add("チケット #" + id + " [対象バージョン]: 選択したバージョンは別プロジェクトに属しているため設定できません");
+        errors.add(MessageResolver.msg("bulk.error.versionWrongProject", id));
       } else if (newVersion != null && !request.clearVersion()) {
         Long existingVersionId = issue.getVersion() != null ? issue.getVersion().getId() : null;
         if (!newVersion.getId().equals(existingVersionId)
             && !"OPEN".equalsIgnoreCase(newVersion.getStatus())) {
           errors.add(
-              "チケット #"
-                  + id
-                  + " [対象バージョン]: ロックまたは完了状態のマイルストーンにはチケットを割り当てできません ("
-                  + newVersion.getName()
-                  + ")");
+              MessageResolver.msg("bulk.error.versionLockedOrClosed", id, newVersion.getName()));
         }
       }
 
@@ -271,13 +317,7 @@ public class IssueBulkCsvService {
               : (request.dueDate() != null ? request.dueDate() : issue.getDueDate());
       if (effectiveStart != null && effectiveDue != null && effectiveStart.isAfter(effectiveDue)) {
         errors.add(
-            "チケット #"
-                + id
-                + " [開始予定日/期日]: 開始予定日("
-                + effectiveStart
-                + ")が期日("
-                + effectiveDue
-                + ")より後になっています");
+            MessageResolver.msg("bulk.error.startAfterDue", id, effectiveStart, effectiveDue));
       }
       boolean hasChildren = issueRollupService.hasChildren(issue.getId());
       IssueStatus effectiveStatus =
@@ -305,25 +345,26 @@ public class IssueBulkCsvService {
           && resolvedActual.actualEndDate() != null
           && resolvedActual.actualStartDate().isAfter(resolvedActual.actualEndDate())) {
         errors.add(
-            "チケット #"
-                + id
-                + " [開始日/完了日]: 開始日("
-                + resolvedActual.actualStartDate()
-                + ")が完了日("
-                + resolvedActual.actualEndDate()
-                + ")より後になっています");
+            MessageResolver.msg(
+                "bulk.error.actualStartAfterEnd",
+                id,
+                resolvedActual.actualStartDate(),
+                resolvedActual.actualEndDate()));
       }
       targets.add(issue);
     }
 
     if (!errors.isEmpty()) {
-      throw new BulkValidationException("一括編集の入力内容に誤りがあります", errors);
+      throw new BulkValidationException(MessageResolver.msg("bulk.error.validationFailed"), errors);
     }
 
     User editor =
         userRepository
             .findById(editorUserId)
-            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + editorUserId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("user.error.notFoundById", editorUserId)));
 
     List<Issue> savedIssues = new ArrayList<>();
     Set<Long> affectedParentIds = new LinkedHashSet<>();
@@ -468,17 +509,17 @@ public class IssueBulkCsvService {
   @Transactional(readOnly = true)
   public List<IssueExportRowResponse> exportIssues(IssueExportRequest request, Long userId) {
     if (request.issueIds() == null || request.issueIds().isEmpty()) {
-      throw new IllegalArgumentException("エクスポート対象チケットを1件以上選択してください");
+      throw new IllegalArgumentException(MessageResolver.msg("csv.error.exportSelectIssues"));
     }
     Set<Long> uniqueIds = new LinkedHashSet<>();
     for (Long id : request.issueIds()) {
       if (id == null || id <= 0) {
-        throw new IllegalArgumentException("不正なチケットIDが含まれています");
+        throw new IllegalArgumentException(MessageResolver.msg("bulk.error.invalidIssueId"));
       }
       uniqueIds.add(id);
     }
     if (uniqueIds.size() > 500) {
-      throw new IllegalArgumentException("CSVエクスポートは1回あたり最大500件までです");
+      throw new IllegalArgumentException(MessageResolver.msg("csv.error.exportMaxSize"));
     }
 
     Map<Long, Issue> issueMap = new LinkedHashMap<>();
@@ -490,7 +531,7 @@ public class IssueBulkCsvService {
     for (Long id : uniqueIds) {
       Issue issue = issueMap.get(id);
       if (issue == null) {
-        throw new ResourceNotFoundException("チケットが見つかりません: " + id);
+        throw new ResourceNotFoundException(MessageResolver.msg("issue.error.notFound", id));
       }
       authorizationService.requireProjectView(issue.getProject(), userId);
       rows.add(IssueExportRowResponse.from(issue));
@@ -513,13 +554,14 @@ public class IssueBulkCsvService {
             ? "CREATE_ONLY"
             : request.mode().trim().toUpperCase();
     if (!"CREATE_ONLY".equals(mode) && !"UPSERT".equals(mode)) {
-      throw new IllegalArgumentException("不正な取り込みモードです: " + request.mode());
+      throw new IllegalArgumentException(
+          MessageResolver.msg("csv.error.invalidMode", request.mode()));
     }
     if (request.rows() == null || request.rows().isEmpty()) {
-      throw new IllegalArgumentException("取り込み対象のデータ行がありません");
+      throw new IllegalArgumentException(MessageResolver.msg("csv.error.noRows"));
     }
     if (request.rows().size() > 500) {
-      throw new IllegalArgumentException("CSVインポートは1回あたり最大500行までです");
+      throw new IllegalArgumentException(MessageResolver.msg("csv.error.importMaxRows"));
     }
 
     Set<String> presentColumns =
@@ -538,7 +580,8 @@ public class IssueBulkCsvService {
     if (request.defaultProjectId() != null) {
       defaultProject = projectsById.get(request.defaultProjectId());
       if (defaultProject == null) {
-        throw new IllegalArgumentException("デフォルトプロジェクトが見つかりません: " + request.defaultProjectId());
+        throw new IllegalArgumentException(
+            MessageResolver.msg("csv.error.defaultProjectNotFound", request.defaultProjectId()));
       }
     }
 
@@ -633,7 +676,7 @@ public class IssueBulkCsvService {
 
     for (IssueCsvImportRow row : request.rows()) {
       int rowNum = row.rowNumber();
-      String prefix = "行" + rowNum;
+      String prefix = MessageResolver.msg("csv.label.rowPrefix", rowNum);
       boolean isUpdate = upsertMode && !isBlank(row.id());
 
       Issue existingIssue = null;
@@ -642,11 +685,11 @@ public class IssueBulkCsvService {
       if (isUpdate) {
         Long issueId = parsePositiveLong(row.id());
         if (issueId == null) {
-          errors.add(prefix + " [ID]: 正の整数で指定してください (" + row.id() + ")");
+          errors.add(MessageResolver.msg("csv.error.row.positiveInt", prefix, "ID", row.id()));
           continue;
         }
         if (!seenUpdateIds.add(issueId)) {
-          errors.add(prefix + " [ID]: 同一CSV内でチケットID #" + issueId + " が重複しています");
+          errors.add(MessageResolver.msg("csv.error.row.duplicateId", prefix, issueId));
           continue;
         }
         existingIssue = preloadedIssues.get(issueId);
@@ -654,19 +697,18 @@ public class IssueBulkCsvService {
             || !hasProjectPermission(
                 existingIssue.getProject().getId(), operatorUserId, "ISSUE_EDIT")) {
           // 非公開プロジェクトの識別子漏洩および存在列挙を防ぐため統一メッセージを返す（SEC-M1）
-          errors.add(prefix + " [ID]: 指定されたチケットが見つからないか、編集権限がありません (ID=" + issueId + ")");
+          errors.add(MessageResolver.msg("csv.error.row.idNotFoundOrDenied", prefix, issueId));
           continue;
         }
         targetProject = existingIssue.getProject();
         if (presentColumns.contains("project") && !isBlank(row.projectIdentifier())) {
           if (!targetProject.getIdentifier().equals(row.projectIdentifier().trim())) {
             errors.add(
-                prefix
-                    + " [プロジェクト]: 既存チケット #"
-                    + issueId
-                    + " の所属プロジェクト（"
-                    + targetProject.getIdentifier()
-                    + "）は変更できません");
+                MessageResolver.msg(
+                    "csv.error.row.projectChangeDenied",
+                    prefix,
+                    issueId,
+                    targetProject.getIdentifier()));
           }
         }
       } else {
@@ -674,17 +716,19 @@ public class IssueBulkCsvService {
           targetProject = projectsByIdentifier.get(row.projectIdentifier().trim());
           if (targetProject == null) {
             errors.add(
-                prefix + " [プロジェクト]: 指定されたプロジェクト識別子が見つかりません (" + row.projectIdentifier() + ")");
+                MessageResolver.msg(
+                    "csv.error.row.projectNotFound", prefix, row.projectIdentifier()));
           }
         } else if (defaultProject != null) {
           targetProject = defaultProject;
         } else {
-          errors.add(prefix + " [プロジェクト]: プロジェクトを指定してください");
+          errors.add(MessageResolver.msg("csv.error.row.projectRequired", prefix));
         }
         if (targetProject != null
             && !hasProjectPermission(targetProject.getId(), operatorUserId, "ISSUE_CREATE")) {
           errors.add(
-              prefix + " [プロジェクト]: プロジェクト " + targetProject.getIdentifier() + " のチケット作成権限がありません");
+              MessageResolver.msg(
+                  "csv.error.row.projectCreateDenied", prefix, targetProject.getIdentifier()));
         }
       }
 
@@ -692,11 +736,21 @@ public class IssueBulkCsvService {
       Tracker tracker = existingIssue != null ? existingIssue.getTracker() : null;
       if (!isUpdate || presentColumns.contains("tracker")) {
         if (isBlank(row.trackerName())) {
-          errors.add(prefix + " [トラッカー]: 必須項目です");
+          errors.add(
+              MessageResolver.msg(
+                  "csv.error.row.required",
+                  prefix,
+                  MessageResolver.msg("journal.field.trackerId")));
         } else {
           tracker = trackersByName.get(row.trackerName().trim());
           if (tracker == null) {
-            errors.add(prefix + " [トラッカー]: 指定されたトラッカーが見つかりません (" + row.trackerName() + ")");
+            errors.add(
+                MessageResolver.msg(
+                    "csv.error.row.masterNotFound",
+                    prefix,
+                    MessageResolver.msg("journal.field.trackerId"),
+                    MessageResolver.msg("journal.field.trackerId"),
+                    row.trackerName()));
           }
         }
       }
@@ -706,21 +760,42 @@ public class IssueBulkCsvService {
       if (isUpdate) {
         if (presentColumns.contains("status")) {
           if (isBlank(row.statusName())) {
-            errors.add(prefix + " [ステータス]: 必須項目のため空欄にできません");
+            errors.add(
+                MessageResolver.msg(
+                    "csv.error.row.notBlank",
+                    prefix,
+                    MessageResolver.msg("journal.field.statusId")));
           } else {
             status = statusesByName.get(row.statusName().trim());
             if (status == null) {
-              errors.add(prefix + " [ステータス]: 指定されたステータスが見つかりません (" + row.statusName() + ")");
+              errors.add(
+                  MessageResolver.msg(
+                      "csv.error.row.masterNotFound",
+                      prefix,
+                      MessageResolver.msg("journal.field.statusId"),
+                      MessageResolver.msg("journal.field.statusId"),
+                      row.statusName()));
             }
           }
         }
       } else if (!isBlank(row.statusName())) {
         status = statusesByName.get(row.statusName().trim());
         if (status == null) {
-          errors.add(prefix + " [ステータス]: 指定されたステータスが見つかりません (" + row.statusName() + ")");
+          errors.add(
+              MessageResolver.msg(
+                  "csv.error.row.masterNotFound",
+                  prefix,
+                  MessageResolver.msg("journal.field.statusId"),
+                  MessageResolver.msg("journal.field.statusId"),
+                  row.statusName()));
         }
       } else if (status == null) {
-        errors.add(prefix + " [ステータス]: デフォルトステータスが定義されていません");
+        errors.add(
+            MessageResolver.msg(
+                "csv.error.row.defaultMasterMissing",
+                prefix,
+                MessageResolver.msg("journal.field.statusId"),
+                MessageResolver.msg("journal.field.statusId")));
       }
 
       // 優先度
@@ -728,32 +803,55 @@ public class IssueBulkCsvService {
       if (isUpdate) {
         if (presentColumns.contains("priority")) {
           if (isBlank(row.priorityName())) {
-            errors.add(prefix + " [優先度]: 必須項目のため空欄にできません");
+            errors.add(
+                MessageResolver.msg(
+                    "csv.error.row.notBlank",
+                    prefix,
+                    MessageResolver.msg("journal.field.priorityId")));
           } else {
             priority = prioritiesByName.get(row.priorityName().trim());
             if (priority == null) {
-              errors.add(prefix + " [優先度]: 指定された優先度が見つかりません (" + row.priorityName() + ")");
+              errors.add(
+                  MessageResolver.msg(
+                      "csv.error.row.masterNotFound",
+                      prefix,
+                      MessageResolver.msg("journal.field.priorityId"),
+                      MessageResolver.msg("journal.field.priorityId"),
+                      row.priorityName()));
             }
           }
         }
       } else if (!isBlank(row.priorityName())) {
         priority = prioritiesByName.get(row.priorityName().trim());
         if (priority == null) {
-          errors.add(prefix + " [優先度]: 指定された優先度が見つかりません (" + row.priorityName() + ")");
+          errors.add(
+              MessageResolver.msg(
+                  "csv.error.row.masterNotFound",
+                  prefix,
+                  MessageResolver.msg("journal.field.priorityId"),
+                  MessageResolver.msg("journal.field.priorityId"),
+                  row.priorityName()));
         }
       } else if (priority == null) {
-        errors.add(prefix + " [優先度]: デフォルト優先度が定義されていません");
+        errors.add(
+            MessageResolver.msg(
+                "csv.error.row.defaultMasterMissing",
+                prefix,
+                MessageResolver.msg("journal.field.priorityId"),
+                MessageResolver.msg("journal.field.priorityId")));
       }
 
       // 題名
       String subject = existingIssue != null ? existingIssue.getSubject() : null;
       if (!isUpdate || presentColumns.contains("subject")) {
         if (isBlank(row.subject())) {
-          errors.add(prefix + " [題名]: 必須項目です");
+          errors.add(
+              MessageResolver.msg(
+                  "csv.error.row.required", prefix, MessageResolver.msg("journal.field.subject")));
         } else {
           subject = row.subject().trim();
           if (subject.length() > 255) {
-            errors.add(prefix + " [題名]: 255文字以内で指定してください");
+            errors.add(MessageResolver.msg("csv.error.row.subjectMax", prefix));
           }
         }
       }
@@ -773,7 +871,7 @@ public class IssueBulkCsvService {
           (!isUpdate || presentColumns.contains("assigneeGroup"))
               && !isBlank(row.assigneeGroupName());
       if (rowHasAssignee && rowHasAssigneeGroup) {
-        errors.add(prefix + " [担当者/担当グループ]: 個人ユーザーと担当グループは同時に指定できません");
+        errors.add(MessageResolver.msg("csv.error.row.assigneeExclusive", prefix));
       }
 
       User assignee = existingIssue != null ? existingIssue.getAssignee() : null;
@@ -783,7 +881,13 @@ public class IssueBulkCsvService {
         } else {
           assignee = usersByUsername.get(row.assigneeUsername().trim());
           if (assignee == null) {
-            errors.add(prefix + " [担当者]: 指定されたユーザー名が見つかりません (" + row.assigneeUsername() + ")");
+            errors.add(
+                MessageResolver.msg(
+                    "csv.error.row.masterNotFound",
+                    prefix,
+                    MessageResolver.msg("journal.field.assigneeId"),
+                    MessageResolver.msg("journal.field.assigneeId"),
+                    row.assigneeUsername()));
           }
         }
       }
@@ -795,7 +899,13 @@ public class IssueBulkCsvService {
         } else {
           assigneeGroup = groupsByName.get(row.assigneeGroupName().trim());
           if (assigneeGroup == null) {
-            errors.add(prefix + " [担当グループ]: 指定されたグループ名が見つかりません (" + row.assigneeGroupName() + ")");
+            errors.add(
+                MessageResolver.msg(
+                    "csv.error.row.masterNotFound",
+                    prefix,
+                    MessageResolver.msg("journal.field.assigneeGroupId"),
+                    MessageResolver.msg("journal.field.assigneeGroupId"),
+                    row.assigneeGroupName()));
           }
         }
       }
@@ -826,12 +936,11 @@ public class IssueBulkCsvService {
           version = projectVersions.get(row.versionName().trim());
           if (version == null) {
             errors.add(
-                prefix
-                    + " [対象バージョン]: プロジェクト "
-                    + targetProject.getIdentifier()
-                    + " にバージョンが見つかりません ("
-                    + row.versionName()
-                    + ")");
+                MessageResolver.msg(
+                    "csv.error.row.versionNotFound",
+                    prefix,
+                    targetProject.getIdentifier(),
+                    row.versionName()));
           } else {
             Long existingVersionId =
                 (isUpdate && existingIssue != null && existingIssue.getVersion() != null)
@@ -840,10 +949,8 @@ public class IssueBulkCsvService {
             if ((!isUpdate || !version.getId().equals(existingVersionId))
                 && !"OPEN".equalsIgnoreCase(version.getStatus())) {
               errors.add(
-                  prefix
-                      + " [対象バージョン]: ロックまたは完了状態のマイルストーンにはチケットを割り当てできません ("
-                      + version.getName()
-                      + ")");
+                  MessageResolver.msg(
+                      "csv.error.row.versionLockedOrClosed", prefix, version.getName()));
             }
           }
         }
@@ -857,17 +964,22 @@ public class IssueBulkCsvService {
         } else {
           Long parentId = parsePositiveLong(row.parentId());
           if (parentId == null) {
-            errors.add(prefix + " [親チケットID]: 正の整数で指定してください (" + row.parentId() + ")");
+            errors.add(
+                MessageResolver.msg(
+                    "csv.error.row.positiveInt",
+                    prefix,
+                    MessageResolver.msg("journal.field.parentId"),
+                    row.parentId()));
           } else if (existingIssue != null && existingIssue.getId().equals(parentId)) {
-            errors.add(prefix + " [親チケットID]: 自分自身を親チケットに設定できません");
+            errors.add(MessageResolver.msg("csv.error.row.selfParent", prefix));
           } else {
             parent = preloadedIssues.get(parentId);
             if (parent == null) {
-              errors.add(prefix + " [親チケットID]: 指定された親チケットが見つかりません (ID=" + parentId + ")");
+              errors.add(MessageResolver.msg("csv.error.row.parentNotFound", prefix, parentId));
             } else if (existingIssue != null
                 && hasIssueCycle(
                     existingIssue.getId(), parent, plannedParentById, preloadedIssues)) {
-              errors.add(prefix + " [親チケットID]: 循環参照となる親チケットは設定できません");
+              errors.add(MessageResolver.msg("csv.error.row.parentCycle", prefix));
             } else {
               Long existingParentId =
                   (isUpdate && existingIssue != null && existingIssue.getParent() != null)
@@ -892,7 +1004,12 @@ public class IssueBulkCsvService {
           try {
             startDate = LocalDate.parse(row.startDate().trim());
           } catch (DateTimeParseException ex) {
-            errors.add(prefix + " [開始予定日]: YYYY-MM-DD 形式で指定してください (" + row.startDate() + ")");
+            errors.add(
+                MessageResolver.msg(
+                    "csv.error.row.dateFormat",
+                    prefix,
+                    MessageResolver.msg("journal.field.startDate"),
+                    row.startDate()));
             dateError = true;
           }
         }
@@ -907,13 +1024,18 @@ public class IssueBulkCsvService {
           try {
             dueDate = LocalDate.parse(row.dueDate().trim());
           } catch (DateTimeParseException ex) {
-            errors.add(prefix + " [期日]: YYYY-MM-DD 形式で指定してください (" + row.dueDate() + ")");
+            errors.add(
+                MessageResolver.msg(
+                    "csv.error.row.dateFormat",
+                    prefix,
+                    MessageResolver.msg("journal.field.dueDate"),
+                    row.dueDate()));
             dateError = true;
           }
         }
       }
       if (!dateError && startDate != null && dueDate != null && startDate.isAfter(dueDate)) {
-        errors.add(prefix + " [開始予定日/期日]: 開始予定日(" + startDate + ")が期日(" + dueDate + ")より後になっています");
+        errors.add(MessageResolver.msg("csv.error.row.startAfterDue", prefix, startDate, dueDate));
       }
 
       // 開始日（実績・任意）
@@ -926,7 +1048,12 @@ public class IssueBulkCsvService {
           try {
             actualStartDate = LocalDate.parse(row.actualStartDate().trim());
           } catch (DateTimeParseException ex) {
-            errors.add(prefix + " [開始日]: YYYY-MM-DD 形式で指定してください (" + row.actualStartDate() + ")");
+            errors.add(
+                MessageResolver.msg(
+                    "csv.error.row.dateFormat",
+                    prefix,
+                    MessageResolver.msg("journal.field.actualStartDate"),
+                    row.actualStartDate()));
             actualDateError = true;
           }
         }
@@ -943,7 +1070,12 @@ public class IssueBulkCsvService {
             actualEndDate = LocalDate.parse(row.actualEndDate().trim());
             explicitlyProvidedActualEnd = true;
           } catch (DateTimeParseException ex) {
-            errors.add(prefix + " [完了日]: YYYY-MM-DD 形式で指定してください (" + row.actualEndDate() + ")");
+            errors.add(
+                MessageResolver.msg(
+                    "csv.error.row.dateFormat",
+                    prefix,
+                    MessageResolver.msg("journal.field.actualEndDate"),
+                    row.actualEndDate()));
             actualDateError = true;
           }
         }
@@ -970,12 +1102,8 @@ public class IssueBulkCsvService {
             && actualEndDate != null
             && actualStartDate.isAfter(actualEndDate)) {
           errors.add(
-              prefix
-                  + " [開始日/完了日]: 開始日("
-                  + actualStartDate
-                  + ")が完了日("
-                  + actualEndDate
-                  + ")より後になっています");
+              MessageResolver.msg(
+                  "csv.error.row.actualStartAfterEnd", prefix, actualStartDate, actualEndDate));
         }
       }
 
@@ -988,18 +1116,22 @@ public class IssueBulkCsvService {
           try {
             estimatedHours = new BigDecimal(row.estimatedHours().trim());
             if (estimatedHours.compareTo(BigDecimal.ZERO) < 0) {
-              errors.add(prefix + " [予定工数]: 0以上の数値で指定してください (" + row.estimatedHours() + ")");
+              errors.add(
+                  MessageResolver.msg("csv.error.row.estimatedMin", prefix, row.estimatedHours()));
             } else {
               BigDecimal normalized = estimatedHours.stripTrailingZeros();
               int integerDigits = Math.max(1, normalized.precision() - normalized.scale());
               int fractionDigits = Math.max(0, normalized.scale());
               if (integerDigits > 6 || fractionDigits > 2) {
                 errors.add(
-                    prefix + " [予定工数]: 整数部6桁・小数部2桁以内で指定してください (" + row.estimatedHours() + ")");
+                    MessageResolver.msg(
+                        "csv.error.row.estimatedDigits", prefix, row.estimatedHours()));
               }
             }
           } catch (NumberFormatException ex) {
-            errors.add(prefix + " [予定工数]: 数値で指定してください (" + row.estimatedHours() + ")");
+            errors.add(
+                MessageResolver.msg(
+                    "csv.error.row.estimatedNumeric", prefix, row.estimatedHours()));
           }
         }
       }
@@ -1009,11 +1141,12 @@ public class IssueBulkCsvService {
       if (isUpdate) {
         if (presentColumns.contains("doneRatio")) {
           if (isBlank(row.doneRatio())) {
-            errors.add(prefix + " [進捗率]: 0〜100 の整数で指定してください（空欄不可）");
+            errors.add(MessageResolver.msg("csv.error.row.doneRatioRequired", prefix));
           } else {
             Short parsed = parseDoneRatio(row.doneRatio());
             if (parsed == null) {
-              errors.add(prefix + " [進捗率]: 0〜100 の整数で指定してください (" + row.doneRatio() + ")");
+              errors.add(
+                  MessageResolver.msg("csv.error.row.doneRatioInvalid", prefix, row.doneRatio()));
             } else {
               doneRatio = parsed;
             }
@@ -1022,7 +1155,8 @@ public class IssueBulkCsvService {
       } else if (!isBlank(row.doneRatio())) {
         Short parsed = parseDoneRatio(row.doneRatio());
         if (parsed == null) {
-          errors.add(prefix + " [進捗率]: 0〜100 の整数で指定してください (" + row.doneRatio() + ")");
+          errors.add(
+              MessageResolver.msg("csv.error.row.doneRatioInvalid", prefix, row.doneRatio()));
         } else {
           doneRatio = parsed;
         }
@@ -1051,13 +1185,16 @@ public class IssueBulkCsvService {
     }
 
     if (!errors.isEmpty()) {
-      throw new BulkValidationException("CSVインポートの内容に誤りがあります", errors);
+      throw new BulkValidationException(MessageResolver.msg("csv.error.validationFailed"), errors);
     }
 
     User operator =
         userRepository
             .findById(operatorUserId)
-            .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + operatorUserId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("user.error.notFoundById", operatorUserId)));
 
     int createdCount = 0;
     int updatedCount = 0;

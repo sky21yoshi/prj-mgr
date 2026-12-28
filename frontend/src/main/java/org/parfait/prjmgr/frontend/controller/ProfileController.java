@@ -8,9 +8,11 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.ChangePasswordRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UpdateProfileRequest;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserProfileResponseDto;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.parfait.prjmgr.frontend.web.SessionAuthHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -84,8 +86,11 @@ public class ProfileController {
           apiClient.updateProfile(
               token, new UpdateProfileRequest(displayName, email, language, admin));
       sessionAuthHelper.updateCurrentUser(session, updated);
-      log.info("ユーザー情報を更新しました: userId={}", updated.id());
-      redirectAttributes.addFlashAttribute("successMessage", "ユーザー情報を更新しました。");
+      String resolvedLang = updated != null ? updated.language() : language;
+      LocaleContextHolder.setLocale(MessageResolver.localeForLanguage(resolvedLang));
+      log.info("ユーザー情報を更新しました: userId={}", updated != null ? updated.id() : null);
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msgForLanguage(resolvedLang, "profile.msg.updated"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -113,7 +118,8 @@ public class ProfileController {
     try {
       apiClient.changePassword(
           token, new ChangePasswordRequest(currentPassword, newPassword, confirmPassword));
-      redirectAttributes.addFlashAttribute("successMessage", "パスワードを変更しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("profile.msg.passwordChanged"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -138,7 +144,8 @@ public class ProfileController {
     String token = sessionAuthHelper.requireToken(session);
     try {
       apiClient.addMyProjectRole(token, projectId, new AddProjectRoleRequest(roleId));
-      redirectAttributes.addFlashAttribute("successMessage", "プロジェクトロールを追加しました。");
+      redirectAttributes.addFlashAttribute(
+          "successMessage", MessageResolver.msg("profile.msg.roleAdded"));
     } catch (BackendApiException ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }

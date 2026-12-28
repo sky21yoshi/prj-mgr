@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${isEdit} ? 'チケット編集' : '新規チケット')}"></head>
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${isEdit} ? #{issue.form.editTitle} : #{issue.form.newTitle})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
 
@@ -9,23 +9,23 @@
 
     <section class="card">
       <div class="page-header">
-        <h1 th:text="${isEdit} ? ('チケット #' + ${issue.id} + ' 編集') : '新規チケット起票'">チケット</h1>
-        <a th:href="${isEdit} ? @{/issues/{id}(id=${issue.id})} : @{/issues}" class="btn">戻る</a>
+        <h1 th:text="${isEdit} ? #{issue.form.editHeading(${issue.id})} : #{issue.list.new}">チケット</h1>
+        <a th:href="${isEdit} ? @{/issues/{id}(id=${issue.id})} : @{/issues}" class="btn" th:text="#{common.back}">戻る</a>
       </div>
 
       <div th:if="${!isEdit && templates != null && !templates.isEmpty()}"
            class="card" style="background:#f8fafc; margin-bottom:1rem; padding:0.9rem;">
         <div class="form-group" style="margin-bottom:0;">
-          <label for="templateSelector">テンプレートから入力</label>
+          <label for="templateSelector" th:text="#{issue.form.templateLabel}">テンプレートから入力</label>
           <select id="templateSelector" class="form-control" onchange="onSingleTemplateSelect(this.value)">
-            <option value="">-- テンプレートを選択しない（手入力） --</option>
+            <option value="" th:text="#{issue.form.templateNone}">-- テンプレートを選択しない（手入力） --</option>
             <option th:each="t : ${templates}" th:value="${t.id}"
-                    th:text="${t.name + (t.projectId == null ? '（共通）' : '（' + t.projectName + '）')}"></option>
+                    th:text="${t.name + (t.projectId == null ? #messages.msg('issueTemplate.scope.globalSuffix') : ' (' + t.projectName + ')')}"></option>
           </select>
           <small id="templateApplyHint" class="muted" style="display:none; margin-top:0.25rem;"></small>
         </div>
         <div id="singleTemplateVarsSection" style="display:none; margin-top:0.75rem;">
-          <div style="font-size:0.88rem; font-weight:600; margin-bottom:0.4rem;">テンプレート変数の入力（未入力時は空文字に置換）</div>
+          <div style="font-size:0.88rem; font-weight:600; margin-bottom:0.4rem;" th:text="#{issue.form.templateVarsHeading}">テンプレート変数の入力（未入力時は空文字に置換）</div>
           <div id="singleTemplateVarsInputs" class="grid-2"></div>
         </div>
       </div>
@@ -34,7 +34,7 @@
         <input type="hidden" name="lockVersion" th:if="${isEdit && issue != null}" th:value="${issue.lockVersion}">
         <div class="grid-2">
           <div class="form-group">
-            <label for="projectId">プロジェクト *</label>
+            <label for="projectId" th:text="#{common.projectRequired}">プロジェクト *</label>
             <select id="projectId" name="projectId" class="form-control" required
                     onchange="onProjectChange(this.value)">
               <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
@@ -42,14 +42,14 @@
             </select>
           </div>
           <div class="form-group">
-            <label for="trackerId">トラッカー *</label>
+            <label for="trackerId" th:text="#{issue.form.trackerRequired}">トラッカー *</label>
             <select id="trackerId" name="trackerId" class="form-control" required>
               <option th:each="t : ${masters.trackers}" th:value="${t.id}" th:text="${t.name}"
                       th:selected="${issue != null && issue.trackerId == t.id}"></option>
             </select>
           </div>
           <div class="form-group">
-            <label for="statusId">ステータス *</label>
+            <label for="statusId" th:text="#{issue.form.statusRequired}">ステータス *</label>
             <select id="statusId" name="statusId" class="form-control" required
                     th:disabled="${isEdit && issue != null && issue.hasChildren}">
               <option th:each="s : ${masters.statuses}" th:value="${s.id}" th:text="${s.name}"
@@ -58,12 +58,12 @@
             <input type="hidden" name="statusId"
                    th:if="${isEdit && issue != null && issue.hasChildren}"
                    th:value="${issue.statusId}">
-            <small class="muted" th:if="${isEdit && issue != null && issue.hasChildren}">
+            <small class="muted" th:if="${isEdit && issue != null && issue.hasChildren}" th:text="#{issue.form.rollupNote}">
               ※ 子チケットから自動集計されます
             </small>
           </div>
           <div class="form-group">
-            <label for="priorityId">優先度 *</label>
+            <label for="priorityId" th:text="#{issue.form.priorityRequired}">優先度 *</label>
             <select id="priorityId" name="priorityId" class="form-control" required>
               <option th:each="pr : ${masters.priorities}" th:value="${pr.id}" th:text="${pr.name}"
                       th:selected="${issue != null ? issue.priorityId == pr.id : pr.defaultPriority}"></option>
@@ -72,20 +72,20 @@
         </div>
 
         <div class="form-group">
-          <label for="subject">題名 *</label>
+          <label for="subject" th:text="#{issue.form.subjectRequired}">題名 *</label>
           <input id="subject" name="subject" type="text" class="form-control"
                  th:value="${issue != null} ? ${issue.subject} : ''" required>
         </div>
 
         <div class="form-group">
-          <label for="description">説明</label>
+          <label for="description" th:text="#{common.description}">説明</label>
           <div class="md-editor" data-markdown-editor>
             <div class="md-tabs" role="tablist">
-              <button type="button" class="md-tab is-active" data-md-tab="write" role="tab" aria-selected="true">編集</button>
-              <button type="button" class="md-tab" data-md-tab="preview" role="tab" aria-selected="false">プレビュー</button>
+              <button type="button" class="md-tab is-active" data-md-tab="write" role="tab" aria-selected="true" th:text="#{common.edit}">編集</button>
+              <button type="button" class="md-tab" data-md-tab="preview" role="tab" aria-selected="false" th:text="#{markdown.tab.preview}">プレビュー</button>
             </div>
             <textarea id="description" name="description" class="form-control" data-md-input
-                      placeholder="マークダウン記法で記述できます"
+                      th:placeholder="#{markdown.placeholder}"
                       th:text="${issue != null} ? ${issue.description} : ''"></textarea>
             <div class="md-preview-pane markdown-body" data-md-preview hidden></div>
           </div>
@@ -93,15 +93,15 @@
 
         <div class="grid-2">
           <div class="form-group">
-            <label for="assignee">担当者</label>
+            <label for="assignee" th:text="#{issue.col.assignee}">担当者</label>
             <select id="assignee" name="assignee" class="form-control">
-              <option value="">-- 未割り当て --</option>
-              <optgroup label="ユーザー" th:if="${users != null && !users.isEmpty()}">
+              <option value="" th:text="#{common.unassignedOption}">-- 未割り当て --</option>
+              <optgroup th:label="#{common.user}" th:if="${users != null && !users.isEmpty()}">
                 <option th:each="u : ${users}" th:value="'user:' + ${u.id}"
                         th:text="${u.displayName} + ' (@' + ${u.username} + ')'"
                         th:selected="${issue != null && issue.assigneeId == u.id}"></option>
               </optgroup>
-              <optgroup label="グループ" th:if="${groups != null && !groups.isEmpty()}">
+              <optgroup th:label="#{common.group}" th:if="${groups != null && !groups.isEmpty()}">
                 <option th:each="g : ${groups}" th:value="'group:' + ${g.id}"
                         th:text="${g.name}"
                         th:selected="${issue != null && issue.assigneeId == null && issue.assigneeGroupId == g.id}"></option>
@@ -109,72 +109,72 @@
             </select>
           </div>
           <div class="form-group" th:if="${versions != null}">
-            <label for="versionId">対象バージョン</label>
+            <label for="versionId" th:text="#{issue.form.version}">対象バージョン</label>
             <select id="versionId" name="versionId" class="form-control">
-              <option value="">-- なし --</option>
+              <option value="" th:text="#{common.noneOption}">-- なし --</option>
               <option th:each="v : ${versions}"
                       th:if="${v.status == 'OPEN' || (issue != null && issue.versionId == v.id)}"
                       th:value="${v.id}"
-                      th:text="${v.status == 'OPEN' ? v.name : v.name + (v.status == 'LOCKED' ? ' (ロック)' : ' (完了)')}"
+                      th:text="${v.status == 'OPEN' ? v.name : v.name + (v.status == 'LOCKED' ? #messages.msg('version.suffix.locked') : #messages.msg('version.suffix.closed'))}"
                       th:selected="${issue != null && issue.versionId == v.id}"></option>
             </select>
           </div>
           <div class="form-group">
-            <label for="startDate">開始予定日</label>
+            <label for="startDate" th:text="#{issue.col.startDate}">開始予定日</label>
             <input id="startDate" name="startDate" type="date" class="form-control"
                    th:value="${issue != null && issue.startDate != null} ? ${issue.startDate} : ''">
           </div>
           <div class="form-group">
-            <label for="dueDate">期日</label>
+            <label for="dueDate" th:text="#{issue.col.dueDate}">期日</label>
             <input id="dueDate" name="dueDate" type="date" class="form-control"
                    th:value="${issue != null && issue.dueDate != null} ? ${issue.dueDate} : ''">
           </div>
           <div class="form-group">
-            <label for="actualStartDate">開始日</label>
+            <label for="actualStartDate" th:text="#{issue.col.actualStartDate}">開始日</label>
             <input id="actualStartDate" name="actualStartDate" type="date" class="form-control"
                    th:value="${issue != null && issue.actualStartDate != null} ? ${issue.actualStartDate} : ''">
           </div>
           <div class="form-group">
-            <label for="actualEndDate">完了日</label>
+            <label for="actualEndDate" th:text="#{issue.col.actualEndDate}">完了日</label>
             <input id="actualEndDate" name="actualEndDate" type="date" class="form-control"
                    th:value="${issue != null && issue.actualEndDate != null} ? ${issue.actualEndDate} : ''">
           </div>
           <div class="form-group">
-            <label for="estimatedHours">予定工数（時間）</label>
+            <label for="estimatedHours" th:text="#{issue.form.estimatedHours}">予定工数（時間）</label>
             <input id="estimatedHours" name="estimatedHours" type="number" step="0.25" min="0"
                    class="form-control"
                    th:readonly="${isEdit && issue != null && issue.hasChildren}"
                    th:value="${issue != null && issue.estimatedHours != null} ? ${issue.estimatedHours} : ''">
-            <small class="muted" th:if="${isEdit && issue != null && issue.hasChildren}">
+            <small class="muted" th:if="${isEdit && issue != null && issue.hasChildren}" th:text="#{issue.form.rollupNote}">
               ※ 子チケットから自動集計されます
             </small>
           </div>
           <div class="form-group">
-            <label for="doneRatio">進捗率（%）</label>
+            <label for="doneRatio" th:text="#{issue.form.doneRatio}">進捗率（%）</label>
             <input id="doneRatio" name="doneRatio" type="number" min="0" max="100" step="10"
                    class="form-control"
                    th:readonly="${isEdit && issue != null && issue.hasChildren}"
                    th:value="${issue != null} ? ${issue.doneRatio} : 0">
-            <small class="muted" th:if="${isEdit && issue != null && issue.hasChildren}">
+            <small class="muted" th:if="${isEdit && issue != null && issue.hasChildren}" th:text="#{issue.form.rollupNote}">
               ※ 子チケットから自動集計されます
             </small>
           </div>
           <div class="form-group">
-            <label for="parentId">親チケット番号（任意）</label>
+            <label for="parentId" th:text="#{issue.form.parentId}">親チケット番号（任意）</label>
             <input id="parentId" name="parentId" type="number" min="1" class="form-control"
-                   placeholder="例: 1"
+                   th:placeholder="#{issue.form.parentIdPlaceholder}"
                    th:value="${issue != null && issue.parentId != null} ? ${issue.parentId} : ''">
             <div id="parentSubjectPreview" class="muted" style="margin-top:0.25rem; min-height:1.2em;"></div>
           </div>
         </div>
 
         <div class="form-group" th:if="${isEdit}">
-          <label for="notes">更新コメント（履歴に記録されます）</label>
-          <textarea id="notes" name="notes" class="form-control" placeholder="変更理由や作業内容メモ"
+          <label for="notes" th:text="#{issue.form.notesLabel}">更新コメント（履歴に記録されます）</label>
+          <textarea id="notes" name="notes" class="form-control" th:placeholder="#{issue.form.notesPlaceholder}"
                     th:text="${notes}"></textarea>
         </div>
 
-        <button type="submit" class="btn btn-primary" th:text="${isEdit} ? '更新する' : '作成する'">保存</button>
+        <button type="submit" class="btn btn-primary" th:text="${isEdit} ? #{common.updateBtn} : #{common.createBtn}">保存</button>
       </form>
     </section>
   </main>
@@ -182,6 +182,13 @@
   <script th:inline="javascript">
     const IS_EDIT = /*[[${isEdit}]]*/ false;
     const SINGLE_TEMPLATES = /*[[${templates}]]*/ [];
+    const I18N_TPL_FIRST_HINT = /*[[#{issue.js.templateFirstHint}]]*/ '※ このテンプレートには {0} 件の明細があるため、先頭（1件目）の明細を適用しました。';
+    const I18N_VAR_PLACEHOLDER_MULTI = /*[[#{issue.js.varPlaceholderMulti}]]*/ '{0} を入力（複数行可）';
+    const I18N_VAR_PLACEHOLDER = /*[[#{issue.js.varPlaceholder}]]*/ '{0} を入力';
+    const I18N_PARENT_MIN = /*[[#{issue.js.parentMin}]]*/ '1以上のチケット番号を入力してください';
+    const I18N_PARENT_CHECKING = /*[[#{issue.js.parentChecking}]]*/ '確認中...';
+    const I18N_PARENT_NOT_FOUND = /*[[#{issue.js.parentNotFound}]]*/ '該当するチケットが見つかりません';
+    const I18N_PARENT_ERROR = /*[[#{issue.js.parentError}]]*/ 'チケット情報の取得に失敗しました';
     const SINGLE_VAR_REGEX = /\{\{\s*([^\s{}]+)\s*\}\}/g;
     let activeTemplateRawSubject = '';
     let activeTemplateRawDescription = '';
@@ -290,7 +297,7 @@
       }
 
       if (hint && tpl.items.length > 1) {
-        hint.textContent = '※ このテンプレートには ' + tpl.items.length + ' 件の明細があるため、先頭（1件目）の明細を適用しました。';
+        hint.textContent = I18N_TPL_FIRST_HINT.replace('{0}', String(tpl.items.length));
         hint.style.display = 'block';
       }
 
@@ -314,11 +321,11 @@
             inp = document.createElement('textarea');
             inp.rows = 3;
             inp.style.resize = 'vertical';
-            inp.placeholder = v.name + ' を入力（複数行可）';
+            inp.placeholder = I18N_VAR_PLACEHOLDER_MULTI.replace('{0}', v.name);
           } else {
             inp = document.createElement('input');
             inp.type = 'text';
-            inp.placeholder = v.name + ' を入力';
+            inp.placeholder = I18N_VAR_PLACEHOLDER.replace('{0}', v.name);
           }
           inp.className = 'form-control';
           inp.dataset.varName = v.name;
@@ -418,26 +425,26 @@
         }
         const issueId = Number(trimmed);
         if (!Number.isInteger(issueId) || issueId < 1) {
-          preview.textContent = '1以上のチケット番号を入力してください';
+          preview.textContent = I18N_PARENT_MIN;
           return;
         }
 
-        preview.textContent = '確認中...';
+        preview.textContent = I18N_PARENT_CHECKING;
         try {
           const response = await fetch('/issues/' + encodeURIComponent(issueId) + '/summary', {
             headers: { 'Accept': 'application/json' }
           });
           if (!response.ok) {
-            preview.textContent = '該当するチケットが見つかりません';
+            preview.textContent = I18N_PARENT_NOT_FOUND;
             return;
           }
           const data = await response.json();
           if (parentInput.value.trim() !== trimmed) {
             return;
           }
-          preview.textContent = '#' + data.id + ' ' + data.subject + '（' + data.projectName + '）';
+          preview.textContent = '#' + data.id + ' ' + data.subject + ' (' + data.projectName + ')';
         } catch (e) {
-          preview.textContent = 'チケット情報の取得に失敗しました';
+          preview.textContent = I18N_PARENT_ERROR;
         }
       }
 

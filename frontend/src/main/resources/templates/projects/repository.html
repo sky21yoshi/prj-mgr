@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${project.name} + ' - GitHub リポジトリ連携')}"></head>
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${project.name} + ' - ' + #{repo.title})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
 
@@ -10,119 +10,119 @@
     <section class="card">
       <div class="page-header">
         <div>
-          <h1 th:text="${project.name} + ' - GitHub リポジトリ連携'">GitHub リポジトリ連携</h1>
-          <p class="muted" style="margin:0;">
-            GitHub Webhook（push イベント）を受信してコミット履歴を取り込み、<code>#チケット番号</code> の自動紐付けや
-            <code>fixes #123</code> 等のキーワードによる自動完了化を行います。
+          <h1 th:text="${project.name} + ' - ' + #{repo.title}">GitHub リポジトリ連携</h1>
+          <p class="muted" style="margin:0;" th:text="#{repo.description}">
+            GitHub Webhook（push イベント）を受信してコミット履歴を取り込み、#チケット番号の自動紐付けやキーワードによる自動完了化を行います。
           </p>
         </div>
         <div>
-          <a th:href="@{/projects/{id}(id=${project.id})}" class="btn">プロジェクト詳細へ戻る</a>
+          <a th:href="@{/projects/{id}(id=${project.id})}" class="btn" th:text="#{common.backToProject}">プロジェクト詳細へ戻る</a>
         </div>
       </div>
 
       <div th:if="${repository != null}" class="card" style="background:#f8fafc; margin-bottom:1.25rem; padding:1rem;">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:0.75rem;">
           <div>
-            <strong>連携中リポジトリ:</strong>
+            <strong th:text="#{repo.linkedLabel}">連携中リポジトリ:</strong>
             <a th:href="'https://github.com/' + ${repository.owner} + '/' + ${repository.repoName}"
                target="_blank" rel="noopener noreferrer"
                th:text="${repository.owner} + '/' + ${repository.repoName}">owner/repo</a>
-            <span class="badge" th:text="'ブランチ: ' + ${repository.targetBranch}">ブランチ: main</span>
-            <span class="badge" th:if="${repository.hasAccessToken}">PAT 設定済み</span>
-            <span class="badge" th:if="${repository.hasWebhookSecret}">Webhook シークレット設定済み</span>
+            <span class="badge" th:text="#{repo.branchBadge(${repository.targetBranch})}">ブランチ: main</span>
+            <span class="badge" th:if="${repository.hasAccessToken}" th:text="#{repo.patConfigured}">PAT 設定済み</span>
+            <span class="badge" th:if="${repository.hasWebhookSecret}" th:text="#{repo.secretConfigured}">Webhook シークレット設定済み</span>
           </div>
           <div style="display:flex; gap:0.5rem;">
             <form th:action="@{/projects/{id}/repository/test(id=${project.id})}" method="post" style="margin:0;">
-              <button type="submit" class="btn btn-sm">接続テスト</button>
+              <button type="submit" class="btn btn-sm" th:text="#{repo.testBtn}">接続テスト</button>
             </form>
             <form th:action="@{/projects/{id}/repository/delete(id=${project.id})}" method="post" style="margin:0;">
               <button type="submit" class="btn btn-danger btn-sm"
-                      data-confirm="GitHub リポジトリ連携を解除しますか？（取り込み済みコミット履歴は削除されますが、チケット本体は保持されます）">連携解除</button>
+                      th:data-confirm="#{repo.confirm.disconnect}" th:text="#{repo.disconnectBtn}">連携解除</button>
             </form>
           </div>
         </div>
 
         <div style="margin-top:0.75rem;" th:if="${webhookFullUrl != null}">
           <div style="font-size:0.9rem;">
-            <strong>GitHub Webhook 受信先 URL:</strong>
+            <strong th:text="#{repo.webhookUrlLabel}">GitHub Webhook 受信先 URL:</strong>
             <code id="webhook-url-display" th:text="${webhookFullUrl}">http://localhost:8080/webhooks/github/...</code>
           </div>
-          <div class="muted" style="font-size:0.85rem; margin-top:0.25rem;">
-            GitHub リポジトリの Settings &gt; Webhooks で Content type に <code>application/json</code>、Secret に登録した Webhook シークレット、イベントに <code>Just the push event</code> を設定してください。
+          <div class="muted" style="font-size:0.85rem; margin-top:0.25rem;" th:text="#{repo.webhookSetupHint}">
+            GitHub リポジトリの Settings &gt; Webhooks で Content type に application/json、Secret に登録した Webhook シークレット、イベントに Just the push event を設定してください。
           </div>
         </div>
         <div class="muted" style="font-size:0.85rem; margin-top:0.35rem;" th:if="${repository.lastWebhookAt != null}">
-          最終 Webhook 受信: <span th:text="${repository.lastWebhookAt}">timestamp</span>
-          （<span th:text="${repository.lastWebhookStatus}">SUCCESS</span><span th:if="${repository.lastWebhookMessage != null}" th:text="': ' + ${repository.lastWebhookMessage}">: message</span>）
+          <span th:text="#{repo.lastWebhookLabel}">最終 Webhook 受信:</span> <span th:text="${repository.lastWebhookAt}">timestamp</span>
+          (<span th:text="${repository.lastWebhookStatus}">SUCCESS</span><span th:if="${repository.lastWebhookMessage != null}" th:text="': ' + ${repository.lastWebhookMessage}">: message</span>)
         </div>
       </div>
 
-      <h2>連携設定（プロジェクト管理者のみ変更可）</h2>
+      <h2 th:text="#{repo.settingsHeading}">連携設定（プロジェクト管理者のみ変更可）</h2>
       <form th:action="@{/projects/{id}/repository(id=${project.id})}" method="post">
         <div class="grid-2">
           <div class="form-group">
-            <label for="repo-owner">GitHub オーナー名 *</label>
+            <label for="repo-owner" th:text="#{repo.field.owner}">GitHub オーナー名 *</label>
             <input id="repo-owner" name="owner" type="text" class="form-control" required
-                   placeholder="例: octocat"
+                   th:placeholder="#{repo.placeholder.owner}"
                    th:value="${repository != null} ? ${repository.owner} : ''">
           </div>
           <div class="form-group">
-            <label for="repo-name">GitHub リポジトリ名 *</label>
+            <label for="repo-name" th:text="#{repo.field.repoName}">GitHub リポジトリ名 *</label>
             <input id="repo-name" name="repoName" type="text" class="form-control" required
-                   placeholder="例: hello-world"
+                   th:placeholder="#{repo.placeholder.repoName}"
                    th:value="${repository != null} ? ${repository.repoName} : ''">
           </div>
           <div class="form-group">
-            <label for="repo-branch">対象ブランチ（単一・必須） *</label>
+            <label for="repo-branch" th:text="#{repo.field.targetBranch}">対象ブランチ（単一・必須） *</label>
             <input id="repo-branch" name="targetBranch" type="text" class="form-control" required
                    placeholder="main"
                    th:value="${repository != null} ? ${repository.targetBranch} : 'main'">
           </div>
           <div class="form-group">
             <label for="repo-secret">
-              Webhook シークレット
+              <span th:text="#{repo.field.webhookSecret}">Webhook シークレット</span>
               <span th:if="${repository == null}">*</span>
-              <span class="muted" th:if="${repository != null}">（空欄のまま保存すると既存値を維持）</span>
+              <span class="muted" th:if="${repository != null}" th:text="#{repo.field.keepExisting}">（空欄のまま保存すると既存値を維持）</span>
             </label>
             <input id="repo-secret" name="webhookSecret" type="password" class="form-control"
                    autocomplete="new-password"
                    th:required="${repository == null}"
-                   th:placeholder="${repository != null} ? '変更する場合のみ8文字以上で入力' : '8文字以上のランダム文字列'">
+                   th:placeholder="${repository != null} ? #{repo.placeholder.secretEdit} : #{repo.placeholder.secretNew}">
           </div>
           <div class="form-group" style="grid-column: 1 / -1;">
             <label for="repo-pat">
-              Personal Access Token（プライベートリポジトリ用・任意）
-              <span class="muted" th:if="${repository != null && repository.hasAccessToken}">（設定済み・空欄のまま保存すると既存値を維持）</span>
+              <span th:text="#{repo.field.pat}">Personal Access Token（プライベートリポジトリ用・任意）</span>
+              <span class="muted" th:if="${repository != null && repository.hasAccessToken}" th:text="#{repo.field.patConfiguredKeep}">（設定済み・空欄のまま保存すると既存値を維持）</span>
             </label>
             <input id="repo-pat" name="accessToken" type="password" class="form-control"
                    autocomplete="new-password"
-                   placeholder="パブリックリポジトリの場合は空欄可">
+                   th:placeholder="#{repo.placeholder.pat}">
             <label th:if="${repository != null && repository.hasAccessToken}"
                    style="display:inline-flex; align-items:center; gap:0.35rem; margin-top:0.35rem; font-weight:normal;">
-              <input type="checkbox" name="clearAccessToken" value="true"> 登録済みの Personal Access Token をクリアする
+              <input type="checkbox" name="clearAccessToken" value="true">
+              <span th:text="#{repo.field.clearPat}">登録済みの Personal Access Token をクリアする</span>
             </label>
           </div>
         </div>
         <button type="submit" class="btn btn-primary"
-                th:text="${repository != null} ? '設定を更新する' : 'リポジトリを連携する'">保存</button>
+                th:text="${repository != null} ? #{repo.submit.update} : #{repo.submit.link}">保存</button>
       </form>
     </section>
 
     <section class="card" th:if="${repository != null}">
-      <h2>取り込み済みコミット一覧</h2>
-      <p class="muted" th:if="${commitPage == null || commitPage.content == null || commitPage.content.isEmpty()}">
+      <h2 th:text="#{repo.commits.heading}">取り込み済みコミット一覧</h2>
+      <p class="muted" th:if="${commitPage == null || commitPage.content == null || commitPage.content.isEmpty()}" th:text="#{repo.commits.empty}">
         取り込み済みのコミットはまだありません。対象ブランチへプッシュすると Webhook 経由で自動的に表示されます。
       </p>
       <div style="overflow-x:auto;" th:if="${commitPage != null && commitPage.content != null && !commitPage.content.isEmpty()}">
         <table>
           <thead>
             <tr>
-              <th>コミット</th>
-              <th>メッセージ</th>
-              <th>作成者</th>
-              <th>コミット日時</th>
-              <th>関連チケット</th>
+              <th th:text="#{repo.col.commit}">コミット</th>
+              <th th:text="#{repo.col.message}">メッセージ</th>
+              <th th:text="#{repo.col.author}">作成者</th>
+              <th th:text="#{repo.col.committedAt}">コミット日時</th>
+              <th th:text="#{repo.col.linkedIssues}">関連チケット</th>
             </tr>
           </thead>
           <tbody>
@@ -152,12 +152,14 @@
       <div class="pagination" th:if="${commitPage != null && commitPage.totalPages > 1}">
         <a class="btn btn-sm"
            th:if="${commitPage.number > 0}"
-           th:href="@{/projects/{id}/repository(id=${project.id}, page=${commitPage.number - 1})}">前へ</a>
+           th:href="@{/projects/{id}/repository(id=${project.id}, page=${commitPage.number - 1})}"
+           th:text="#{common.prev}">前へ</a>
         <span class="muted"
-              th:text="'ページ ' + (${commitPage.number} + 1) + ' / ' + ${commitPage.totalPages}">1 / 1</span>
+              th:text="#{common.pageInfo(${commitPage.number + 1}, ${commitPage.totalPages})}">1 / 1</span>
         <a class="btn btn-sm"
            th:if="${commitPage.number + 1 < commitPage.totalPages}"
-           th:href="@{/projects/{id}/repository(id=${project.id}, page=${commitPage.number + 1})}">次へ</a>
+           th:href="@{/projects/{id}/repository(id=${project.id}, page=${commitPage.number + 1})}"
+           th:text="#{common.next}">次へ</a>
       </div>
     </section>
   </main>

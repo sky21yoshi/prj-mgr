@@ -5,6 +5,6 @@ public class UnauthorizedSessionException extends RuntimeException {
 
   /** デフォルトの認証要求メッセージで例外を生成します。 */
   public UnauthorizedSessionException() {
-    super("ログインが必要です");
+    super(MessageResolver.msg("auth.msg.loginRequired"));
   }
 }

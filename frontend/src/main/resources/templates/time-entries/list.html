@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('工数管理')}"></head>
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{timeEntry.title})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
 
@@ -9,52 +9,52 @@
 
     <section class="card">
       <div class="page-header">
-        <h1>工数管理</h1>
+        <h1 th:text="#{timeEntry.title}">工数管理</h1>
         <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
-          <a th:href="@{/time-entries/report}" class="btn btn-primary btn-sm">工数レポート</a>
+          <a th:href="@{/time-entries/report}" class="btn btn-primary btn-sm" th:text="#{timeEntry.reportLink}">工数レポート</a>
           <th:block th:if="${summary != null}">
-            <span class="badge" th:text="'件数: ' + ${summary.entryCount} + ' 件'">0 件</span>
-            <span class="badge badge-up" th:text="'合計: ' + ${summary.totalHours} + ' 時間'">0 時間</span>
+            <span class="badge" th:text="#{timeEntry.summary.count(${summary.entryCount})}">0 件</span>
+            <span class="badge badge-up" th:text="#{timeEntry.summary.totalHours(${summary.totalHours})}">0 時間</span>
           </th:block>
         </div>
       </div>
 
       <form th:action="@{/time-entries}" method="get" class="form-inline" style="margin-bottom:1.25rem;">
         <div class="form-group">
-          <label for="f-project">プロジェクト</label>
+          <label for="f-project" th:text="#{common.project}">プロジェクト</label>
           <select id="f-project" name="projectId" class="form-control">
-            <option value="">すべて</option>
+            <option value="" th:text="#{common.all}">すべて</option>
             <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
                     th:selected="${projectId == p.id}"></option>
           </select>
         </div>
         <div class="form-group">
-          <label for="f-from">開始日</label>
+          <label for="f-from" th:text="#{common.filter.fromDate}">開始日</label>
           <input id="f-from" name="from" type="date" class="form-control" th:value="${from}">
         </div>
         <div class="form-group">
-          <label for="f-to">終了日</label>
+          <label for="f-to" th:text="#{common.filter.toDate}">終了日</label>
           <input id="f-to" name="to" type="date" class="form-control" th:value="${to}">
         </div>
-        <button type="submit" class="btn btn-primary">絞り込み</button>
-        <a th:href="@{/time-entries(reset=1)}" class="btn">リセット</a>
+        <button type="submit" class="btn btn-primary" th:text="#{common.filter.submit}">絞り込み</button>
+        <a th:href="@{/time-entries(reset=1)}" class="btn" th:text="#{common.reset}">リセット</a>
       </form>
 
-      <p class="muted" th:if="${entryPage.content == null || entryPage.content.isEmpty()}">
+      <p class="muted" th:if="${entryPage.content == null || entryPage.content.isEmpty()}" th:text="#{timeEntry.empty}">
         工数記録がありません。
       </p>
 
       <table th:if="${entryPage.content != null && !entryPage.content.isEmpty()}">
         <thead>
           <tr>
-            <th>作業日</th>
-            <th>プロジェクト</th>
-            <th>チケット</th>
-            <th>作業者</th>
-            <th>作業分類</th>
-            <th>時間</th>
-            <th>メモ</th>
-            <th>操作</th>
+            <th th:text="#{timeEntry.col.spentOn}">作業日</th>
+            <th th:text="#{common.project}">プロジェクト</th>
+            <th th:text="#{common.ticket}">チケット</th>
+            <th th:text="#{timeEntry.col.worker}">作業者</th>
+            <th th:text="#{timeEntry.col.activity}">作業分類</th>
+            <th th:text="#{timeEntry.col.hours}">時間</th>
+            <th th:text="#{timeEntry.col.comments}">メモ</th>
+            <th th:text="#{common.actions}">操作</th>
           </tr>
         </thead>
         <tbody>
@@ -67,54 +67,54 @@
               <span th:if="${e.issueId == null}">-</span>
             </td>
             <td th:text="${e.userName}">User</td>
-            <td><span class="badge" th:text="${e.activityName}">開発</span></td>
+            <td><span class="badge" th:text="${activityLabels.label(e.activityName)}">開発</span></td>
             <td th:text="${e.hours} + ' h'">1.0 h</td>
             <td th:text="${e.comments != null} ? ${e.comments} : '-'">-</td>
             <td>
               <div style="display:flex; gap:0.35rem; align-items:flex-start; flex-wrap:wrap;">
                 <details>
-                  <summary class="btn btn-sm" style="cursor:pointer;">編集</summary>
+                  <summary class="btn btn-sm" style="cursor:pointer;" th:text="#{common.edit}">編集</summary>
                   <form th:action="@{/time-entries/{id}/edit(id=${e.id})}" method="post"
                         style="margin-top:0.5rem; padding:0.6rem; border:1px solid var(--border); border-radius:6px; background:#f8fafc; min-width:260px;">
                     <div class="form-group" style="margin-bottom:0.4rem;">
-                      <label>プロジェクト *</label>
+                      <label th:text="#{common.projectRequired}">プロジェクト *</label>
                       <select name="projectId" class="form-control" required>
                         <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
                                 th:selected="${e.projectId == p.id}"></option>
                       </select>
                     </div>
                     <div class="form-group" style="margin-bottom:0.4rem;">
-                      <label>チケットID</label>
+                      <label th:text="#{issue.relation.issueIdLabel}">チケットID</label>
                       <input name="issueId" type="number" min="1" class="form-control" th:value="${e.issueId}">
                     </div>
                     <div class="form-group" style="margin-bottom:0.4rem;">
-                      <label>作業分類 *</label>
+                      <label th:text="#{timeEntry.field.activityRequired}">作業分類 *</label>
                       <select name="activityName" class="form-control" required>
-                        <option value="開発" th:selected="${e.activityName == '開発'}">開発</option>
-                        <option value="設計" th:selected="${e.activityName == '設計'}">設計</option>
-                        <option value="調査" th:selected="${e.activityName == '調査'}">調査</option>
-                        <option value="レビュー" th:selected="${e.activityName == 'レビュー'}">レビュー</option>
-                        <option value="テスト" th:selected="${e.activityName == 'テスト'}">テスト</option>
+                        <option value="開発" th:selected="${e.activityName == '開発'}" th:text="${activityLabels.label('開発')}">開発</option>
+                        <option value="設計" th:selected="${e.activityName == '設計'}" th:text="${activityLabels.label('設計')}">設計</option>
+                        <option value="調査" th:selected="${e.activityName == '調査'}" th:text="${activityLabels.label('調査')}">調査</option>
+                        <option value="レビュー" th:selected="${e.activityName == 'レビュー'}" th:text="${activityLabels.label('レビュー')}">レビュー</option>
+                        <option value="テスト" th:selected="${e.activityName == 'テスト'}" th:text="${activityLabels.label('テスト')}">テスト</option>
                       </select>
                     </div>
                     <div class="form-group" style="margin-bottom:0.4rem;">
-                      <label>作業日 *</label>
+                      <label th:text="#{timeEntry.field.spentOnRequired}">作業日 *</label>
                       <input name="spentOn" type="date" class="form-control" th:value="${e.spentOn}" required>
                     </div>
                     <div class="form-group" style="margin-bottom:0.4rem;">
-                      <label>作業時間（時間） *</label>
+                      <label th:text="#{timeEntry.field.hoursRequired}">作業時間（時間） *</label>
                       <input name="hours" type="number" step="0.25" min="0.01" class="form-control" th:value="${e.hours}" required>
                     </div>
                     <div class="form-group" style="margin-bottom:0.5rem;">
-                      <label>メモ</label>
+                      <label th:text="#{timeEntry.col.comments}">メモ</label>
                       <input name="comments" type="text" class="form-control" maxlength="512" th:value="${e.comments}">
                     </div>
-                    <button type="submit" class="btn btn-primary btn-sm">更新</button>
+                    <button type="submit" class="btn btn-primary btn-sm" th:text="#{common.update}">更新</button>
                   </form>
                 </details>
                 <form th:action="@{/time-entries/{id}/delete(id=${e.id})}" method="post" style="margin:0;">
                   <button type="submit" class="btn btn-danger btn-sm"
-                          data-confirm="この工数記録を削除しますか？">削除</button>
+                          th:data-confirm="#{timeEntry.confirm.delete}" th:text="#{common.delete}">削除</button>
                 </form>
               </div>
             </td>
@@ -126,57 +126,57 @@
            style="display:flex; gap:0.5rem; align-items:center; justify-content:center; margin-top:1rem;">
         <a th:if="${entryPage.number > 0}"
            th:href="@{/time-entries(projectId=${projectId}, from=${from}, to=${to}, page=${entryPage.number - 1})}"
-           class="btn btn-sm">前へ</a>
+           class="btn btn-sm" th:text="#{common.prev}">前へ</a>
         <span class="muted" th:text="${(entryPage.number + 1) + ' / ' + entryPage.totalPages}">1 / 1</span>
         <a th:if="${entryPage.number + 1 < entryPage.totalPages}"
            th:href="@{/time-entries(projectId=${projectId}, from=${from}, to=${to}, page=${entryPage.number + 1})}"
-           class="btn btn-sm">次へ</a>
+           class="btn btn-sm" th:text="#{common.next}">次へ</a>
       </div>
     </section>
 
     <section class="card">
-      <h2>工数記録を追加</h2>
+      <h2 th:text="#{timeEntry.addHeading}">工数記録を追加</h2>
       <form th:action="@{/time-entries}" method="post">
         <div class="grid-2">
           <div class="form-group">
-            <label for="t-project">プロジェクト *</label>
+            <label for="t-project" th:text="#{common.projectRequired}">プロジェクト *</label>
             <select id="t-project" name="projectId" class="form-control" required>
               <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
                       th:selected="${draftProjectId != null ? draftProjectId == p.id : (projectId != null && projectId == p.id)}"></option>
             </select>
           </div>
           <div class="form-group">
-            <label for="t-issue">チケットID（任意）</label>
-            <input id="t-issue" name="issueId" type="number" min="1" class="form-control" placeholder="例: 1"
+            <label for="t-issue" th:text="#{timeEntry.field.issueIdOptional}">チケットID（任意）</label>
+            <input id="t-issue" name="issueId" type="number" min="1" class="form-control" th:placeholder="#{issue.form.parentIdPlaceholder}"
                    th:value="${draftIssueId}">
           </div>
           <div class="form-group">
-            <label for="t-activity">作業分類 *</label>
+            <label for="t-activity" th:text="#{timeEntry.field.activityRequired}">作業分類 *</label>
             <select id="t-activity" name="activityName" class="form-control" required>
-              <option value="開発" th:selected="${draftActivityName == null || draftActivityName == '開発'}">開発</option>
-              <option value="設計" th:selected="${draftActivityName == '設計'}">設計</option>
-              <option value="調査" th:selected="${draftActivityName == '調査'}">調査</option>
-              <option value="レビュー" th:selected="${draftActivityName == 'レビュー'}">レビュー</option>
-              <option value="テスト" th:selected="${draftActivityName == 'テスト'}">テスト</option>
+              <option value="開発" th:selected="${draftActivityName == null || draftActivityName == '開発'}" th:text="${activityLabels.label('開発')}">開発</option>
+              <option value="設計" th:selected="${draftActivityName == '設計'}" th:text="${activityLabels.label('設計')}">設計</option>
+              <option value="調査" th:selected="${draftActivityName == '調査'}" th:text="${activityLabels.label('調査')}">調査</option>
+              <option value="レビュー" th:selected="${draftActivityName == 'レビュー'}" th:text="${activityLabels.label('レビュー')}">レビュー</option>
+              <option value="テスト" th:selected="${draftActivityName == 'テスト'}" th:text="${activityLabels.label('テスト')}">テスト</option>
             </select>
           </div>
           <div class="form-group">
-            <label for="t-date">作業日 *</label>
+            <label for="t-date" th:text="#{timeEntry.field.spentOnRequired}">作業日 *</label>
             <input id="t-date" name="spentOn" type="date" class="form-control"
                    th:value="${draftSpentOn != null ? draftSpentOn : today}" required>
           </div>
           <div class="form-group">
-            <label for="t-hours">作業時間（時間） *</label>
+            <label for="t-hours" th:text="#{timeEntry.field.hoursRequired}">作業時間（時間） *</label>
             <input id="t-hours" name="hours" type="number" step="0.25" min="0.01" class="form-control"
                    th:value="${draftHours}" required>
           </div>
           <div class="form-group">
-            <label for="t-comments">メモ</label>
+            <label for="t-comments" th:text="#{timeEntry.col.comments}">メモ</label>
             <input id="t-comments" name="comments" type="text" class="form-control" maxlength="512"
                    th:value="${draftComments}">
           </div>
         </div>
-        <button type="submit" class="btn btn-primary">記録する</button>
+        <button type="submit" class="btn btn-primary" th:text="#{timeEntry.submit}">記録する</button>
       </form>
     </section>
   </main>

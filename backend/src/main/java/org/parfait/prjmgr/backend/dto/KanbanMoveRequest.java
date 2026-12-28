@@ -5,5 +5,6 @@ import jakarta.validation.constraints.Positive;
 
 /** カンバンボードからのチケットステータス移動リクエスト DTO。 */
 public record KanbanMoveRequest(
-    @NotNull(message = "移動先ステータスIDは必須です") @Positive(message = "移動先ステータスIDは正の整数で指定してください")
+    @NotNull(message = "{validation.kanban.statusId.required}")
+        @Positive(message = "{validation.kanban.statusId.positive}")
         Long statusId) {}

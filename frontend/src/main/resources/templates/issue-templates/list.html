@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('チケットテンプレート一覧')}"></head>
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{issueTemplate.list.title})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
 
@@ -9,27 +9,27 @@
 
     <section class="card">
       <div class="page-header">
-        <h1>チケットテンプレート</h1>
+        <h1 th:text="#{issueTemplate.list.heading}">チケットテンプレート</h1>
         <div style="display:flex; gap:0.5rem;">
-          <a th:href="@{/issues/bulk-new(projectId=${projectId})}" class="btn">テンプレート一括起票</a>
-          <a th:href="@{/issue-templates/new(projectId=${projectId})}" class="btn btn-primary">新規テンプレート登録</a>
+          <a th:href="@{/issues/bulk-new(projectId=${projectId})}" class="btn" th:text="#{issue.list.bulkNew}">テンプレート一括起票</a>
+          <a th:href="@{/issue-templates/new(projectId=${projectId})}" class="btn btn-primary" th:text="#{issueTemplate.form.newHeading}">新規テンプレート登録</a>
         </div>
       </div>
 
       <form th:action="@{/issue-templates}" method="get" class="form-inline" style="margin-bottom:1.25rem;">
         <div class="form-group">
-          <label for="f-project">適用プロジェクト</label>
+          <label for="f-project" th:text="#{issueTemplate.filter.project}">適用プロジェクト</label>
           <select id="f-project" name="projectId" class="form-control">
-            <option value="">すべて</option>
+            <option value="" th:text="#{common.all}">すべて</option>
             <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
                     th:selected="${projectId == p.id}"></option>
           </select>
         </div>
-        <button type="submit" class="btn btn-primary">絞り込み</button>
-        <a th:href="@{/issue-templates(reset=1)}" class="btn">リセット</a>
+        <button type="submit" class="btn btn-primary" th:text="#{common.filter.submit}">絞り込み</button>
+        <a th:href="@{/issue-templates(reset=1)}" class="btn" th:text="#{common.reset}">リセット</a>
       </form>
 
-      <p class="muted" th:if="${templates == null || templates.isEmpty()}">
+      <p class="muted" th:if="${templates == null || templates.isEmpty()}" th:text="#{issueTemplate.list.empty}">
         登録されているテンプレートはありません。
       </p>
 
@@ -37,12 +37,12 @@
         <thead>
           <tr>
             <th>#</th>
-            <th>テンプレート名</th>
-            <th>適用範囲</th>
-            <th>明細数</th>
-            <th>状態</th>
-            <th>作成者</th>
-            <th>操作</th>
+            <th th:text="#{issueTemplate.col.name}">テンプレート名</th>
+            <th th:text="#{issueTemplate.col.scope}">適用範囲</th>
+            <th th:text="#{issueTemplate.col.itemCount}">明細数</th>
+            <th th:text="#{common.status}">状態</th>
+            <th th:text="#{issue.detail.author}">作成者</th>
+            <th th:text="#{common.actions}">操作</th>
           </tr>
         </thead>
         <tbody>
@@ -53,27 +53,27 @@
               <div class="muted" th:if="${t.description != null && !t.description.isBlank()}" th:text="${t.description}">説明</div>
             </td>
             <td>
-              <span class="badge" th:if="${t.projectId == null}">全プロジェクト共通</span>
+              <span class="badge" th:if="${t.projectId == null}" th:text="#{issueTemplate.scope.global}">全プロジェクト共通</span>
               <span th:if="${t.projectId != null}" th:text="${t.projectName}">Project</span>
             </td>
-            <td th:text="${t.items != null ? t.items.size() + '件' : '0件'}">0件</td>
+            <td th:text="#{common.countItems(${t.items != null ? t.items.size() : 0})}">0件</td>
             <td>
-              <span class="badge" th:if="${t.active}">有効</span>
-              <span class="muted" th:unless="${t.active}">無効</span>
+              <span class="badge" th:if="${t.active}" th:text="#{common.active}">有効</span>
+              <span class="muted" th:unless="${t.active}" th:text="#{common.inactive}">無効</span>
             </td>
             <td th:text="${t.createdByName}">Admin</td>
             <td>
               <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
                 <a th:if="${t.active}"
                    th:href="@{/issues/bulk-new(projectId=${t.projectId}, templateId=${t.id})}"
-                   class="btn btn-sm btn-primary">一括起票</a>
-                <a th:href="@{/issue-templates/{id}/edit(id=${t.id})}" class="btn btn-sm">編集</a>
-                <a th:href="@{/issue-templates/new(copyFrom=${t.id}, projectId=${projectId})}" class="btn btn-sm">複製して新規作成</a>
+                   class="btn btn-sm btn-primary" th:text="#{issueTemplate.list.bulkCreateBtn}">一括起票</a>
+                <a th:href="@{/issue-templates/{id}/edit(id=${t.id})}" class="btn btn-sm" th:text="#{common.edit}">編集</a>
+                <a th:href="@{/issue-templates/new(copyFrom=${t.id}, projectId=${projectId})}" class="btn btn-sm" th:text="#{issueTemplate.list.cloneBtn}">複製して新規作成</a>
                 <form th:action="@{/issue-templates/{id}/delete(id=${t.id})}"
                       method="post"
                       style="margin:0;"
-                      data-confirm="このテンプレートを削除しますか？">
-                  <button type="submit" class="btn btn-sm">削除</button>
+                      th:data-confirm="#{issueTemplate.confirm.delete}">
+                  <button type="submit" class="btn btn-sm" th:text="#{common.delete}">削除</button>
                 </form>
               </div>
             </td>

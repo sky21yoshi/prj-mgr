@@ -27,6 +27,7 @@ import org.parfait.prjmgr.backend.repository.ProjectRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
 import org.parfait.prjmgr.backend.repository.WikiPageRepository;
 import org.parfait.prjmgr.backend.repository.WikiPageRevisionRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
@@ -141,7 +142,7 @@ public class WikiService {
     String comment = normalizeComment(request.changeComment());
 
     if (wikiPageRepository.existsByProjectIdAndTitle(projectId, title)) {
-      throw new ConflictException("同じタイトルの Wiki ページが既に存在します: " + title);
+      throw new ConflictException(MessageResolver.msg("wiki.error.titleExists", title));
     }
 
     WikiPage parent = null;
@@ -183,11 +184,10 @@ public class WikiService {
     WikiPage page = getPageEntity(projectId, pageId);
 
     if (request.expectedVersion() == null) {
-      throw new IllegalArgumentException("版番号（expectedVersion）の指定が必要です");
+      throw new IllegalArgumentException(MessageResolver.msg("wiki.error.expectedVersionRequired"));
     }
     if (!Integer.valueOf(page.getVersion()).equals(request.expectedVersion())) {
-      throw new ConflictException(
-          "他のユーザーによって既に更新されています（現在版: v" + page.getVersion() + "）。最新の内容を確認してから再度保存してください。");
+      throw new ConflictException(MessageResolver.msg("wiki.error.conflict", page.getVersion()));
     }
 
     String title = normalizeTitle(request.title());
@@ -205,7 +205,7 @@ public class WikiService {
 
     if (!sameTitle
         && wikiPageRepository.existsByProjectIdAndTitleAndIdNot(projectId, title, pageId)) {
-      throw new ConflictException("同じタイトルの Wiki ページが既に存在します: " + title);
+      throw new ConflictException(MessageResolver.msg("wiki.error.titleExists", title));
     }
 
     WikiPage newParent = null;
@@ -243,7 +243,7 @@ public class WikiService {
   public void deletePage(Long projectId, Long pageId, Long userId) {
     getProjectEntity(projectId);
     if (!canDeleteWiki(projectId, userId)) {
-      throw new AccessDeniedException("この Wiki ページを削除する権限がありません");
+      throw new AccessDeniedException(MessageResolver.msg("wiki.error.deleteDenied"));
     }
     WikiPage page = getPageEntity(projectId, pageId);
     wikiPageRepository.clearParentReference(pageId);
@@ -305,7 +305,7 @@ public class WikiService {
     authorizationService.requireProjectView(project, userId);
     getPageEntity(projectId, pageId);
     if (fromVersion < 1 || toVersion < 1) {
-      throw new IllegalArgumentException("比較する版番号は 1 以上を指定してください");
+      throw new IllegalArgumentException(MessageResolver.msg("wiki.error.diffMinVersion"));
     }
     WikiPageRevision fromRev = getRevisionEntity(pageId, fromVersion);
     WikiPageRevision toRev = getRevisionEntity(pageId, toVersion);
@@ -347,14 +347,15 @@ public class WikiService {
     WikiPage page = getPageEntity(projectId, pageId);
     if (expectedVersion != null && !expectedVersion.equals(page.getVersion())) {
       throw new ConflictException(
-          "他のユーザーによって既に更新されています（現在の版: v" + page.getVersion() + "）。最新の内容を確認してください。");
+          MessageResolver.msg("wiki.error.restoreConflict", page.getVersion()));
     }
     WikiPageRevision target = getRevisionEntity(pageId, version);
 
     String restoredTitle = target.getTitle();
     if (!Objects.equals(page.getTitle(), restoredTitle)
         && wikiPageRepository.existsByProjectIdAndTitleAndIdNot(projectId, restoredTitle, pageId)) {
-      throw new ConflictException("復元先のタイトルが別ページと重複しているため復元できません: " + restoredTitle);
+      throw new ConflictException(
+          MessageResolver.msg("wiki.error.restoreTitleExists", restoredTitle));
     }
 
     // BUG-H1: 復元先の内容が現在版と完全一致する場合は UPDATE が発行されず @Version 非加算で
@@ -371,7 +372,7 @@ public class WikiService {
     // @Version により flush 時に楽観ロック検証および版番号インクリメントが行われる
     WikiPage saved = wikiPageRepository.saveAndFlush(page);
 
-    saveRevision(saved, "版 v" + version + " へ復元", operator);
+    saveRevision(saved, MessageResolver.msg("wiki.label.restoredComment", version), operator);
     log.info(
         "Wiki ページを過去版へ復元しました: projectId={}, pageId={}, restoredFrom=v{}, newVersion=v{}, userId={}",
         projectId,
@@ -528,13 +529,13 @@ public class WikiService {
 
   private void validateNoCycle(Long pageId, WikiPage candidateParent) {
     if (pageId.equals(candidateParent.getId())) {
-      throw new IllegalArgumentException("自身を親ページに設定することはできません");
+      throw new IllegalArgumentException(MessageResolver.msg("wiki.error.selfParent"));
     }
     Set<Long> visited = new HashSet<>();
     WikiPage cursor = candidateParent;
     while (cursor != null && visited.add(cursor.getId())) {
       if (pageId.equals(cursor.getId())) {
-        throw new IllegalArgumentException("子孫ページを親ページに設定することはできません（循環参照）");
+        throw new IllegalArgumentException(MessageResolver.msg("wiki.error.parentCycle"));
       }
       cursor = cursor.getParent();
     }
@@ -559,34 +560,46 @@ public class WikiService {
   private Project getProjectEntity(Long projectId) {
     return projectRepository
         .findById(projectId)
-        .orElseThrow(() -> new ResourceNotFoundException("プロジェクトが見つかりません: " + projectId));
+        .orElseThrow(
+            () ->
+                new ResourceNotFoundException(
+                    MessageResolver.msg("project.error.notFound", projectId)));
   }
 
   private WikiPage getPageEntity(Long projectId, Long pageId) {
     return wikiPageRepository
         .findByIdAndProjectId(pageId, projectId)
-        .orElseThrow(() -> new ResourceNotFoundException("Wiki ページが見つかりません: " + pageId));
+        .orElseThrow(
+            () ->
+                new ResourceNotFoundException(MessageResolver.msg("wiki.error.notFound", pageId)));
   }
 
   private WikiPageRevision getRevisionEntity(Long pageId, int version) {
     return wikiPageRevisionRepository
         .findByWikiPageIdAndVersion(pageId, version)
-        .orElseThrow(() -> new ResourceNotFoundException("指定された版履歴が見つかりません: v" + version));
+        .orElseThrow(
+            () ->
+                new ResourceNotFoundException(
+                    MessageResolver.msg("wiki.error.revisionNotFound", version)));
   }
 
   private User getUserEntity(Long userId) {
     return userRepository
         .findById(userId)
-        .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + userId));
+        .orElseThrow(
+            () ->
+                new ResourceNotFoundException(
+                    MessageResolver.msg("user.error.notFoundById", userId)));
   }
 
   private String normalizeTitle(String rawTitle) {
     if (rawTitle == null || rawTitle.isBlank()) {
-      throw new IllegalArgumentException("タイトルは必須です");
+      throw new IllegalArgumentException(MessageResolver.msg("wiki.error.titleRequired"));
     }
     String trimmed = rawTitle.trim();
     if (trimmed.length() > MAX_TITLE_LENGTH) {
-      throw new IllegalArgumentException("タイトルは" + MAX_TITLE_LENGTH + "文字以内で入力してください");
+      throw new IllegalArgumentException(
+          MessageResolver.msg("wiki.error.titleMax", MAX_TITLE_LENGTH));
     }
     return trimmed;
   }
@@ -601,7 +614,8 @@ public class WikiService {
     }
     String trimmed = rawComment.trim();
     if (trimmed.length() > MAX_COMMENT_LENGTH) {
-      throw new IllegalArgumentException("変更コメントは" + MAX_COMMENT_LENGTH + "文字以内で入力してください");
+      throw new IllegalArgumentException(
+          MessageResolver.msg("wiki.error.commentMax", MAX_COMMENT_LENGTH));
     }
     return trimmed;
   }

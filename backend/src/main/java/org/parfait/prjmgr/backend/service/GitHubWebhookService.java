@@ -29,6 +29,7 @@ import org.parfait.prjmgr.backend.repository.IssueStatusRepository;
 import org.parfait.prjmgr.backend.repository.ProjectRepositoryRepository;
 import org.parfait.prjmgr.backend.repository.RepositoryCommitRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -100,36 +101,42 @@ public class GitHubWebhookService {
     ProjectRepository repo =
         projectRepositoryRepository
             .findByWebhookToken(webhookToken)
-            .orElseThrow(() -> new BadCredentialsException("Webhook署名の検証に失敗しました"));
+            .orElseThrow(
+                () ->
+                    new BadCredentialsException(
+                        MessageResolver.msg("webhook.error.signatureFailed")));
 
     String decryptedSecret = secretCryptoService.decrypt(repo.getEncryptedWebhookSecret());
     if (!secretCryptoService.verifyGitHubSignature(decryptedSecret, rawPayload, signatureHeader)) {
       log.warn("GitHub Webhook の署名検証に失敗しました: projectId={}", repo.getProject().getId());
-      throw new BadCredentialsException("Webhook署名の検証に失敗しました");
+      throw new BadCredentialsException(MessageResolver.msg("webhook.error.signatureFailed"));
     }
 
     OffsetDateTime now = OffsetDateTime.now();
     if ("ping".equalsIgnoreCase(eventType)) {
-      updateWebhookStatus(repo, now, "PING_OK", "GitHub Webhook の疎通確認（ping）を受信しました。");
-      return new GitHubWebhookResponse("PING_OK", 0, 0, "ping イベントを受信しました。");
+      updateWebhookStatus(repo, now, "PING_OK", MessageResolver.msg("webhook.msg.pingReceived"));
+      return new GitHubWebhookResponse(
+          "PING_OK", 0, 0, MessageResolver.msg("webhook.msg.pingSummary"));
     }
     if (!"push".equalsIgnoreCase(eventType)) {
-      updateWebhookStatus(repo, now, "IGNORED_EVENT", "対象外イベント (" + eventType + ") をスキップしました。");
-      return new GitHubWebhookResponse("IGNORED_EVENT", 0, 0, "対象外イベントをスキップしました。");
+      updateWebhookStatus(
+          repo, now, "IGNORED_EVENT", MessageResolver.msg("webhook.msg.ignoredEvent", eventType));
+      return new GitHubWebhookResponse(
+          "IGNORED_EVENT", 0, 0, MessageResolver.msg("webhook.msg.ignoredEventSummary"));
     }
 
     JsonNode root = parseJson(rawPayload);
     String ref = root.path("ref").asText("");
     String expectedRef = "refs/heads/" + repo.getTargetBranch();
     if (!expectedRef.equals(ref)) {
-      String msg = "対象外ブランチ (" + ref + ") のプッシュをスキップしました。";
+      String msg = MessageResolver.msg("webhook.msg.ignoredBranch", ref);
       updateWebhookStatus(repo, now, "SKIPPED_BRANCH", msg);
       return new GitHubWebhookResponse("SKIPPED_BRANCH", 0, 0, msg);
     }
 
     JsonNode commitsNode = root.path("commits");
     if (!commitsNode.isArray() || commitsNode.isEmpty()) {
-      String msg = "取り込み対象のコミットはありませんでした。";
+      String msg = MessageResolver.msg("webhook.msg.noCommits");
       updateWebhookStatus(repo, now, "SUCCESS", msg);
       return new GitHubWebhookResponse("PROCESSED", 0, 0, msg);
     }
@@ -212,7 +219,8 @@ public class GitHubWebhookService {
       issueRollupService.recalculateAncestors(affectedParentIds, lastOperator);
     }
 
-    String summary = importedCount + "件のコミットを取り込みました（自動完了: " + closedIssueCount + "件）";
+    String summary =
+        MessageResolver.msg("webhook.msg.importedSummary", importedCount, closedIssueCount);
     updateWebhookStatus(repo, now, "SUCCESS", summary);
     log.info(
         "GitHub Webhook プッシュ処理完了: projectId={}, imported={}, autoClosed={}",
@@ -266,7 +274,7 @@ public class GitHubWebhookService {
     IssueJournal journal = new IssueJournal();
     journal.setIssue(saved);
     journal.setUser(operator);
-    journal.setNotes("GitHub コミット (" + shortSha + ") により自動完了しました。");
+    journal.setNotes(MessageResolver.msg("webhook.journal.autoClosed", shortSha));
     journal.setDetails(details);
     issueJournalRepository.save(journal);
 
@@ -309,7 +317,7 @@ public class GitHubWebhookService {
     try {
       return objectMapper.readTree(rawPayload);
     } catch (IOException ex) {
-      throw new IllegalArgumentException("Webhook ペイロードの JSON 解析に失敗しました");
+      throw new IllegalArgumentException(MessageResolver.msg("webhook.error.payloadInvalid"));
     }
   }
 

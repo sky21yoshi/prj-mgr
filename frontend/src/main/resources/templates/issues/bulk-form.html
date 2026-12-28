@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('テンプレート一括チケット起票')}"></head>
+<html th:lang="${currentLang ?: 'ja'}" lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{issue.bulkCreate.title})}"></head>
 <body>
   <header th:replace="~{fragments/layout :: header}"></header>
 
@@ -8,7 +8,7 @@
     <div th:replace="~{fragments/layout :: alerts}"></div>
 
     <section class="card" th:if="${bulkResult != null}" style="border-left: 4px solid #2b6cb0; margin-bottom: 1.25rem;">
-      <h2>一括登録結果（<span th:text="${bulkResult.createdCount}">0</span> 件作成）</h2>
+      <h2 th:text="#{issue.bulkCreate.resultHeading(${bulkResult.createdCount})}">一括登録結果</h2>
       <ul>
         <li th:each="ci : ${bulkResult.issues}">
           <a th:href="@{/issues/{id}(id=${ci.id})}" th:text="'#' + ${ci.id} + ' ' + ${ci.subject}">#1 Subject</a>
@@ -19,20 +19,20 @@
 
     <section class="card">
       <div class="page-header">
-        <h1>テンプレートから一括チケット起票</h1>
-        <a th:href="@{/issues(projectId=${selectedProjectId})}" class="btn">チケット一覧へ戻る</a>
+        <h1 th:text="#{issue.bulkCreate.heading}">テンプレートから一括チケット起票</h1>
+        <a th:href="@{/issues(projectId=${selectedProjectId})}" class="btn" th:text="#{issue.bulkCreate.backToIssues}">チケット一覧へ戻る</a>
       </div>
 
       <div th:if="${templates == null || templates.isEmpty()}" style="margin-bottom:1rem;">
-        <p class="muted">このプロジェクトで利用可能な有効テンプレートがありません。</p>
-        <a th:href="@{/issue-templates/new(projectId=${selectedProjectId})}" class="btn btn-primary">テンプレートを登録する</a>
+        <p class="muted" th:text="#{issue.bulkCreate.noTemplates}">このプロジェクトで利用可能な有効テンプレートがありません。</p>
+        <a th:href="@{/issue-templates/new(projectId=${selectedProjectId})}" class="btn btn-primary" th:text="#{issue.bulkCreate.registerTemplate}">テンプレートを登録する</a>
       </div>
 
       <form id="bulk-create-form" th:if="${templates != null && !templates.isEmpty()}" th:action="@{/issues/bulk-new}" method="post">
         <input type="hidden" name="submissionToken" th:value="${submissionToken}">
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
           <div class="form-group">
-            <label for="b-project">対象プロジェクト *</label>
+            <label for="b-project" th:text="#{issue.bulkCreate.field.project}">対象プロジェクト *</label>
             <select id="b-project" name="projectId" class="form-control" required
                     onchange="location.href='/issues/bulk-new?projectId=' + encodeURIComponent(this.value);">
               <option th:each="p : ${projects}" th:value="${p.id}" th:text="${p.name}"
@@ -40,11 +40,11 @@
             </select>
           </div>
           <div class="form-group">
-            <label for="b-template">チケットテンプレート *</label>
+            <label for="b-template" th:text="#{issue.bulkCreate.field.template}">チケットテンプレート *</label>
             <select id="b-template" name="templateId" class="form-control" required
                     onchange="onTemplateChange()">
               <option th:each="t : ${templates}" th:value="${t.id}"
-                      th:text="${t.name + '（' + (t.items != null ? t.items.size() : 0) + '件 / ' + (t.projectId == null ? '共通' : t.projectName) + '）'}"
+                      th:text="${t.name + ' (' + #messages.msg('common.countItems', t.items != null ? t.items.size() : 0) + ' / ' + (t.projectId == null ? #messages.msg('issueTemplate.scope.globalShort') : t.projectName) + ')'}"
                       th:selected="${selectedTemplateId == t.id}"></option>
             </select>
           </div>
@@ -52,9 +52,9 @@
 
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
           <div class="form-group">
-            <label for="b-version">対象バージョン（共通・任意）</label>
+            <label for="b-version" th:text="#{issue.bulkCreate.field.version}">対象バージョン（共通・任意）</label>
             <select id="b-version" name="versionId" class="form-control">
-              <option value="">指定なし</option>
+              <option value="" th:text="#{common.unspecified}">指定なし</option>
               <option th:each="v : ${versions}"
                       th:if="${v.status == 'OPEN'}"
                       th:value="${v.id}"
@@ -62,28 +62,28 @@
             </select>
           </div>
           <div class="form-group">
-            <label for="b-parent">親チケット番号（共通・任意）</label>
+            <label for="b-parent" th:text="#{issue.bulkCreate.field.parent}">親チケット番号（共通・任意）</label>
             <input id="b-parent" name="parentId" type="number" min="1" class="form-control"
-                   placeholder="例: 10" oninput="fetchParentSummary(this.value)">
+                   th:placeholder="#{issue.bulkCreate.placeholder.parent}" oninput="fetchParentSummary(this.value)">
             <small id="parent-summary-preview" class="muted"></small>
           </div>
         </div>
 
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
           <div class="form-group">
-            <label for="b-assignee">担当者（共通・任意）</label>
+            <label for="b-assignee" th:text="#{issue.bulkCreate.field.assignee}">担当者（共通・任意）</label>
             <select id="b-assignee" name="assignee" class="form-control">
-              <option value="">未割り当て</option>
-              <optgroup label="ユーザー" th:if="${users != null && !users.isEmpty()}">
+              <option value="" th:text="#{common.unassigned}">未割り当て</option>
+              <optgroup th:label="#{common.user}" th:if="${users != null && !users.isEmpty()}">
                 <option th:each="u : ${users}" th:value="'user:' + ${u.id}" th:text="${u.displayName + ' (@' + u.username + ')'}"></option>
               </optgroup>
-              <optgroup label="グループ" th:if="${groups != null && !groups.isEmpty()}">
+              <optgroup th:label="#{common.group}" th:if="${groups != null && !groups.isEmpty()}">
                 <option th:each="g : ${groups}" th:value="'group:' + ${g.id}" th:text="${g.name}"></option>
               </optgroup>
             </select>
           </div>
           <div class="form-group">
-            <label for="b-start-date">開始予定日（共通・任意）</label>
+            <label for="b-start-date" th:text="#{issue.bulkCreate.field.startDate}">開始予定日（共通・任意）</label>
             <input id="b-start-date" name="startDate" type="date" class="form-control">
           </div>
         </div>
@@ -91,32 +91,32 @@
         <div class="form-group" style="margin-bottom: 1.25rem;">
           <label style="display:inline-flex; align-items:center; gap:0.5rem; cursor:pointer;">
             <input type="checkbox" id="b-parent-child-set" name="createParentChildSet" value="true">
-            1件目の有効な明細を親チケット、2件目以降の明細をその子チケットとして同時に作成する
+            <span th:text="#{issue.bulkCreate.parentChildSet}">1件目の有効な明細を親チケット、2件目以降の明細をその子チケットとして同時に作成する</span>
           </label>
-          <div class="muted" style="font-size:0.85rem; margin-top:0.2rem;">
+          <div class="muted" style="font-size:0.85rem; margin-top:0.2rem;" th:text="#{issue.bulkCreate.parentChildSetNote}">
             ※ 上部の「親チケット番号」を併用した場合、1件目の親に指定番号が設定され、2件目以降の親に1件目が設定されます。
           </div>
         </div>
 
         <div id="template-variables-section" class="card" style="display:none; background:#f8fafc; margin-bottom:1.25rem; padding:1rem;">
-          <h3 style="margin-top:0; margin-bottom:0.5rem; font-size:1rem;">変数（プレースホルダー）の入力</h3>
-          <p class="muted" style="font-size:0.85rem; margin-bottom:0.75rem;">
+          <h3 style="margin-top:0; margin-bottom:0.5rem; font-size:1rem;" th:text="#{issue.bulkCreate.varsHeading}">変数（プレースホルダー）の入力</h3>
+          <p class="muted" style="font-size:0.85rem; margin-bottom:0.75rem;" th:text="#{issue.bulkCreate.varsNote}">
             入力した値が全明細の題名・説明に一括展開されます（未入力の変数は空文字に置換されます）。
           </p>
           <div id="template-variables-inputs" style="display:grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;"></div>
         </div>
 
         <div id="template-preview-section" style="margin-bottom: 1.25rem;">
-          <h3 style="margin-top:0; margin-bottom:0.5rem; font-size:1rem;">起票明細プレビュー・個別調整</h3>
+          <h3 style="margin-top:0; margin-bottom:0.5rem; font-size:1rem;" th:text="#{issue.bulkCreate.previewHeading}">起票明細プレビュー・個別調整</h3>
           <div style="overflow-x:auto;">
             <table id="bulk-preview-table">
               <thead>
                 <tr>
-                  <th style="width:55px;">対象</th>
-                  <th style="width:180px;">分類・優先度</th>
-                  <th style="min-width:220px;">題名 / 説明プレビュー</th>
-                  <th style="width:170px;">個別担当者</th>
-                  <th style="width:100px;">予定工数</th>
+                  <th style="width:55px;" th:text="#{issue.bulkCreate.col.include}">対象</th>
+                  <th style="width:180px;" th:text="#{issue.bulkCreate.col.meta}">分類・優先度</th>
+                  <th style="min-width:220px;" th:text="#{issue.bulkCreate.col.content}">題名 / 説明プレビュー</th>
+                  <th style="width:170px;" th:text="#{issue.bulkCreate.col.assignee}">個別担当者</th>
+                  <th style="width:100px;" th:text="#{issue.col.estimatedHours}">予定工数</th>
                 </tr>
               </thead>
               <tbody id="bulk-preview-body"></tbody>
@@ -125,8 +125,8 @@
         </div>
 
         <div style="display:flex; gap:0.5rem;">
-          <button id="bulk-create-submit-btn" type="submit" class="btn btn-primary">一括登録を実行</button>
-          <a th:href="@{/issues(projectId=${selectedProjectId})}" class="btn">キャンセル</a>
+          <button id="bulk-create-submit-btn" type="submit" class="btn btn-primary" th:text="#{issue.bulkCreate.submit}">一括登録を実行</button>
+          <a th:href="@{/issues(projectId=${selectedProjectId})}" class="btn" th:text="#{common.cancel}">キャンセル</a>
         </div>
       </form>
     </section>
@@ -136,6 +136,15 @@
     const BULK_TEMPLATES = /*[[${templates}]]*/ [];
     const BULK_USERS = /*[[${users}]]*/ [];
     const BULK_GROUPS = /*[[${groups}]]*/ [];
+    const I18N_PARENT_LABEL = /*[[#{issue.detail.parent}]]*/ '親チケット';
+    const I18N_PARENT_NOT_FOUND = /*[[#{issue.js.parentNotFound}]]*/ '該当するチケットが見つかりません';
+    const I18N_VAR_PLACEHOLDER_MULTI = /*[[#{issue.js.varPlaceholderMulti}]]*/ '{0} を入力（複数行可）';
+    const I18N_VAR_PLACEHOLDER = /*[[#{issue.js.varPlaceholder}]]*/ '{0} を入力';
+    const I18N_FOLLOW_COMMON = /*[[#{issue.bulkCreate.js.followCommon}]]*/ '共通設定に従う';
+    const I18N_UNASSIGNED = /*[[#{common.unassigned}]]*/ '未割り当て';
+    const I18N_USER_GROUP = /*[[#{common.user}]]*/ 'ユーザー';
+    const I18N_GROUP_GROUP = /*[[#{common.group}]]*/ 'グループ';
+    const I18N_SUBMITTING = /*[[#{issue.bulkCreate.js.submitting}]]*/ '登録中...';
     const VAR_REGEX = /\{\{\s*([^\s{}]+)\s*\}\}/g;
 
     let parentTimer = null;
@@ -150,10 +159,10 @@
         fetch('/issues/' + encodeURIComponent(val.trim()) + '/summary')
           .then(res => res.ok ? res.json() : Promise.reject())
           .then(data => {
-            preview.textContent = '親チケット: #' + data.id + ' ' + data.subject + ' (' + data.projectName + ')';
+            preview.textContent = I18N_PARENT_LABEL + ': #' + data.id + ' ' + data.subject + ' (' + data.projectName + ')';
           })
           .catch(() => {
-            preview.textContent = '該当するチケットが見つかりません。';
+            preview.textContent = I18N_PARENT_NOT_FOUND;
           });
       }, 250);
     }
@@ -250,11 +259,11 @@
           inputVal = document.createElement('textarea');
           inputVal.rows = 3;
           inputVal.style.resize = 'vertical';
-          inputVal.placeholder = v.name + ' を入力（複数行可）';
+          inputVal.placeholder = I18N_VAR_PLACEHOLDER_MULTI.replace('{0}', v.name);
         } else {
           inputVal = document.createElement('input');
           inputVal.type = 'text';
-          inputVal.placeholder = v.name + ' を入力';
+          inputVal.placeholder = I18N_VAR_PLACEHOLDER.replace('{0}', v.name);
         }
         inputVal.name = 'varValue';
         inputVal.className = 'form-control';
@@ -329,15 +338,15 @@
         sel.className = 'form-control';
         const defaultOpt = document.createElement('option');
         defaultOpt.value = '';
-        defaultOpt.textContent = '共通設定に従う';
+        defaultOpt.textContent = I18N_FOLLOW_COMMON;
         sel.appendChild(defaultOpt);
         const unassignedOpt = document.createElement('option');
         unassignedOpt.value = 'unassigned';
-        unassignedOpt.textContent = '未割り当て';
+        unassignedOpt.textContent = I18N_UNASSIGNED;
         sel.appendChild(unassignedOpt);
         if (BULK_USERS && BULK_USERS.length > 0) {
           const userGroup = document.createElement('optgroup');
-          userGroup.label = 'ユーザー';
+          userGroup.label = I18N_USER_GROUP;
           BULK_USERS.forEach(u => {
             const opt = document.createElement('option');
             opt.value = 'user:' + u.id;
@@ -348,7 +357,7 @@
         }
         if (BULK_GROUPS && BULK_GROUPS.length > 0) {
           const grpGroup = document.createElement('optgroup');
-          grpGroup.label = 'グループ';
+          grpGroup.label = I18N_GROUP_GROUP;
           BULK_GROUPS.forEach(g => {
             const opt = document.createElement('option');
             opt.value = 'group:' + g.id;
@@ -402,7 +411,7 @@
         const submitBtn = document.getElementById('bulk-create-submit-btn');
         if (submitBtn) {
           submitBtn.disabled = true;
-          submitBtn.textContent = '登録中...';
+          submitBtn.textContent = I18N_SUBMITTING;
         }
       });
     }

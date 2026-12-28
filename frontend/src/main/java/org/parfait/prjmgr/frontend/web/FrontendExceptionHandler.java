@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.parfait.prjmgr.frontend.client.BackendApiException;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.UserDto;
+import org.springframework.context.MessageSource;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -11,19 +12,25 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-/** フロントエンド全体の認証切れ・API エラーハンドリングを行うアドバイス。 */
+/** フロントエンド全体の認証切れ・API エラーハンドリングおよび共通モデル属性注入を行うアドバイス。 */
 @ControllerAdvice
 public class FrontendExceptionHandler {
 
   private final SessionAuthHelper sessionAuthHelper;
+  private final MessageResolver messages;
+  private final ActivityLabelHelper activityLabels;
 
   /**
    * コンストラクタ。
    *
    * @param sessionAuthHelper セッション認証ヘルパー
+   * @param messageSource Spring 標準メッセージソース
    */
-  public FrontendExceptionHandler(SessionAuthHelper sessionAuthHelper) {
+  public FrontendExceptionHandler(
+      SessionAuthHelper sessionAuthHelper, MessageSource messageSource) {
     this.sessionAuthHelper = sessionAuthHelper;
+    this.messages = MessageResolver.of(messageSource);
+    this.activityLabels = new ActivityLabelHelper(this.messages);
   }
 
   /**
@@ -39,9 +46,29 @@ public class FrontendExceptionHandler {
   }
 
   /**
+   * 現在の表示言語コード（{@code ja} または {@code en}）をモデルへ自動注入します。
+   *
+   * @return 言語コード
+   */
+  @ModelAttribute("currentLang")
+  public String currentLang() {
+    return MessageResolver.currentRequestLocale().getLanguage();
+  }
+
+  /**
+   * 工数作業分類の DB 保存値を表示ラベルへ変換するヘルパーをモデルへ自動注入します。
+   *
+   * @return {@link ActivityLabelHelper}
+   */
+  @ModelAttribute("activityLabels")
+  public ActivityLabelHelper activityLabels() {
+    return activityLabels;
+  }
+
+  /**
    * セッション未認証エラー発生時にセッション情報をクリアし、ログイン画面へリダイレクトします。
    *
-   * @param session HTTP セッション
+   * @param request HTTP リクエスト
    * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
    * @return ログイン画面へのリダイレクト先
    */
@@ -50,7 +77,7 @@ public class FrontendExceptionHandler {
       HttpServletRequest request, RedirectAttributes redirectAttributes) {
     // 残存している不完全なセッション属性とセッション自体を確実に破棄してからログインを促す
     clearAndInvalidateSession(request);
-    redirectAttributes.addFlashAttribute("errorMessage", "ログインしてください。");
+    redirectAttributes.addFlashAttribute("errorMessage", messages.get("auth.msg.loginRequired"));
     return "redirect:/login";
   }
 
@@ -70,10 +97,11 @@ public class FrontendExceptionHandler {
     String uri = request != null ? request.getRequestURI() : "";
     if (uri.matches("^/issues/\\d+/attachments.*")) {
       String issueId = uri.split("/")[2];
-      redirectAttributes.addFlashAttribute("errorMessage", "添付ファイルサイズは 10MB 以内にしてください。");
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", messages.get("attachment.error.maxSize"));
       return "redirect:/issues/" + issueId;
     }
-    redirectAttributes.addFlashAttribute("errorMessage", "アップロード可能なファイルサイズ上限（5MB）を超えています。");
+    redirectAttributes.addFlashAttribute("errorMessage", messages.get("csv.error.maxSize"));
     return "redirect:/issues/import";
   }
 
@@ -81,7 +109,7 @@ public class FrontendExceptionHandler {
    * バックエンド API からエラー応答が返された場合の共通ハンドリングを行います。
    *
    * @param ex バックエンド API 例外
-   * @param session HTTP セッション
+   * @param request HTTP リクエスト
    * @param redirectAttributes リダイレクト先へ引き継ぐフラッシュ属性
    * @return エラー種別に応じたリダイレクト先
    */
@@ -91,7 +119,7 @@ public class FrontendExceptionHandler {
     if (ex.getStatusCode() == 401) {
       // JWT の有効期限切れや署名無効などで 401 が返った場合はセッションを破棄し、再ログインを促す
       clearAndInvalidateSession(request);
-      redirectAttributes.addFlashAttribute("errorMessage", "セッションが切れました。再度ログインしてください。");
+      redirectAttributes.addFlashAttribute("errorMessage", messages.get("auth.msg.sessionExpired"));
       return "redirect:/login";
     }
     redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
@@ -122,7 +150,7 @@ public class FrontendExceptionHandler {
   public String handleResourceAccess(
       ResourceAccessException ex, RedirectAttributes redirectAttributes) {
     redirectAttributes.addFlashAttribute(
-        "errorMessage", "バックエンドサーバーに接続できませんでした。しばらくしてから再度お試しください。");
+        "errorMessage", messages.get("common.error.backendUnavailable"));
     return "redirect:/";
   }
 }

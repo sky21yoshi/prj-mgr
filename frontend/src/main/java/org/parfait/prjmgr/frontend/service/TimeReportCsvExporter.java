@@ -8,6 +8,8 @@ import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeBudgetReportDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeReportBreakdownRowDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeReportPeriodRowDto;
 import org.parfait.prjmgr.frontend.dto.ApiDtos.TimeReportSummaryDto;
+import org.parfait.prjmgr.frontend.web.ActivityLabelHelper;
+import org.parfait.prjmgr.frontend.web.MessageResolver;
 import org.springframework.stereotype.Service;
 
 /** 工数集計レポートおよび予実比較レポートを UTF-8（BOM 付き）CSV へ出力するサービス。 */
@@ -25,13 +27,13 @@ public class TimeReportCsvExporter {
    */
   public byte[] exportSummaryCsv(TimeReportSummaryDto summary) {
     StringBuilder sb = new StringBuilder();
-    sb.append("区分,項目,工数(時間),件数,構成比(%)\r\n");
+    sb.append(MessageResolver.msg("timeReport.csv.summaryHeader")).append("\r\n");
     if (summary != null) {
       if (summary.breakdowns() != null) {
         for (TimeReportBreakdownRowDto row : summary.breakdowns()) {
-          sb.append(cell("内訳"))
+          sb.append(cell(MessageResolver.msg("timeReport.csv.section.breakdown")))
               .append(',')
-              .append(cell(row.label()))
+              .append(cell(ActivityLabelHelper.labelOf(row.label())))
               .append(',')
               .append(numCell(row.hours()))
               .append(',')
@@ -43,7 +45,7 @@ public class TimeReportCsvExporter {
       }
       if (summary.periods() != null) {
         for (TimeReportPeriodRowDto row : summary.periods()) {
-          sb.append(cell("期間推移"))
+          sb.append(cell(MessageResolver.msg("timeReport.csv.section.period")))
               .append(',')
               .append(cell(row.periodLabel()))
               .append(',')
@@ -55,9 +57,13 @@ public class TimeReportCsvExporter {
               .append("\r\n");
         }
       }
-      sb.append(cell("合計"))
+      sb.append(cell(MessageResolver.msg("timeReport.csv.section.total")))
           .append(',')
-          .append(cell(summary.fromDate() + "〜" + summary.toDate()))
+          .append(
+              cell(
+                  summary.fromDate()
+                      + MessageResolver.msg("timeReport.csv.rangeSeparator")
+                      + summary.toDate()))
           .append(',')
           .append(numCell(summary.totalHours()))
           .append(',')
@@ -77,7 +83,7 @@ public class TimeReportCsvExporter {
    */
   public byte[] exportBudgetCsv(TimeBudgetReportDto report) {
     StringBuilder sb = new StringBuilder();
-    sb.append("チケットID,プロジェクト,トラッカー,ステータス,バージョン,題名,予定工数(時間),実績工数(時間),差異(時間),消化率(%),超過,親チケット\r\n");
+    sb.append(MessageResolver.msg("timeReport.csv.budgetHeader")).append("\r\n");
     if (report != null && report.issues() != null) {
       for (TimeBudgetIssueRowDto row : report.issues()) {
         sb.append(row.issueId())
@@ -100,9 +106,9 @@ public class TimeReportCsvExporter {
             .append(',')
             .append(numCell(row.consumptionRate()))
             .append(',')
-            .append(row.overrun() ? "超過" : "")
+            .append(row.overrun() ? MessageResolver.msg("timeReport.csv.flag.overrun") : "")
             .append(',')
-            .append(row.hasChildren() ? "親" : "")
+            .append(row.hasChildren() ? MessageResolver.msg("timeReport.csv.flag.parent") : "")
             .append("\r\n");
       }
     }

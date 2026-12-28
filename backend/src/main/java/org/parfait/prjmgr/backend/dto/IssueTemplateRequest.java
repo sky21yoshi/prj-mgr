@@ -17,8 +17,10 @@ import java.util.List;
  */
 public record IssueTemplateRequest(
     Long projectId,
-    @NotBlank(message = "テンプレート名は必須です") @Size(max = 255, message = "テンプレート名は255文字以内で入力してください")
+    @NotBlank(message = "{validation.template.name.required}")
+        @Size(max = 255, message = "{validation.template.name.size}")
         String name,
     String description,
     Boolean active,
-    @NotEmpty(message = "テンプレート明細は1件以上登録してください") @Valid List<IssueTemplateItemRequest> items) {}
+    @NotEmpty(message = "{validation.template.items.required}") @Valid
+        List<IssueTemplateItemRequest> items) {}

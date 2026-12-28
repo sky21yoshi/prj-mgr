@@ -45,6 +45,7 @@ import org.parfait.prjmgr.backend.repository.TrackerRepository;
 import org.parfait.prjmgr.backend.repository.UserGroupRepository;
 import org.parfait.prjmgr.backend.repository.UserRepository;
 import org.parfait.prjmgr.backend.repository.VersionRepository;
+import org.parfait.prjmgr.backend.util.MessageResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -536,12 +537,12 @@ public class IssueService {
     }
     // BUG-H1: クライアントから lockVersion が指定された場合は楽観ロック競合を検証する
     if (request.lockVersion() != null && !request.lockVersion().equals(issue.getLockVersion())) {
-      throw new ConflictException("他のユーザーによって既に更新されています。最新の内容を確認してから再度実行してください。");
+      throw new ConflictException(MessageResolver.msg("error.conflict.optimisticLock"));
     }
     User editor = getUserEntity(editorUserId);
     // 親子関係の循環を防ぐため、自分自身を親チケットには設定不可とする
     if (request.parentId() != null && request.parentId().equals(id)) {
-      throw new IllegalArgumentException("自分自身を親チケットに設定できません");
+      throw new IllegalArgumentException(MessageResolver.msg("issue.error.selfParent"));
     }
     Long currentParentId = issue.getParent() != null ? issue.getParent().getId() : null;
     if (request.parentId() != null && !request.parentId().equals(currentParentId)) {
@@ -751,21 +752,25 @@ public class IssueService {
     IssueJournal journal =
         issueJournalRepository
             .findById(journalId)
-            .orElseThrow(() -> new ResourceNotFoundException("コメントが見つかりません: " + journalId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("journal.error.notFound", journalId)));
     if (!journal.getIssue().getId().equals(issueId)) {
-      throw new ResourceNotFoundException("指定されたチケットにコメントが見つかりません: " + journalId);
+      throw new ResourceNotFoundException(
+          MessageResolver.msg("journal.error.notFoundInIssue", journalId));
     }
     if (journal.getNotes() == null || journal.getNotes().isBlank()) {
-      throw new IllegalArgumentException("編集対象のコメントが存在しません");
+      throw new IllegalArgumentException(MessageResolver.msg("journal.error.editTargetMissing"));
     }
     boolean canManage =
         authorizationService.hasProjectPermission(
             issue.getProject().getId(), userId, "PROJECT_MANAGE");
     if (!canManage && !journal.getUser().getId().equals(userId)) {
-      throw new AccessDeniedException("このコメントを編集する権限がありません");
+      throw new AccessDeniedException(MessageResolver.msg("journal.error.editDenied"));
     }
     if (request == null || request.notes() == null || request.notes().isBlank()) {
-      throw new IllegalArgumentException("コメント内容は必須です");
+      throw new IllegalArgumentException(MessageResolver.msg("journal.error.notesRequired"));
     }
     journal.setNotes(request.notes().trim());
     journal.setUpdatedAt(OffsetDateTime.now());
@@ -792,18 +797,22 @@ public class IssueService {
     IssueJournal journal =
         issueJournalRepository
             .findById(journalId)
-            .orElseThrow(() -> new ResourceNotFoundException("コメントが見つかりません: " + journalId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("journal.error.notFound", journalId)));
     if (!journal.getIssue().getId().equals(issueId)) {
-      throw new ResourceNotFoundException("指定されたチケットにコメントが見つかりません: " + journalId);
+      throw new ResourceNotFoundException(
+          MessageResolver.msg("journal.error.notFoundInIssue", journalId));
     }
     if (journal.getNotes() == null || journal.getNotes().isBlank()) {
-      throw new IllegalArgumentException("削除対象のコメントが存在しません");
+      throw new IllegalArgumentException(MessageResolver.msg("journal.error.deleteTargetMissing"));
     }
     boolean canManage =
         authorizationService.hasProjectPermission(
             issue.getProject().getId(), userId, "PROJECT_MANAGE");
     if (!canManage && !journal.getUser().getId().equals(userId)) {
-      throw new AccessDeniedException("このコメントを削除する権限がありません");
+      throw new AccessDeniedException(MessageResolver.msg("journal.error.deleteDenied"));
     }
     if (journal.getDetails() == null || journal.getDetails().isEmpty()) {
       issueJournalRepository.delete(journal);
@@ -852,7 +861,7 @@ public class IssueService {
   public IssueRelationResponse addRelation(
       Long issueId, IssueRelationRequest request, Long operatorUserId) {
     if (issueId.equals(request.issueToId())) {
-      throw new IllegalArgumentException("同じチケット同士は関連付けできません");
+      throw new IllegalArgumentException(MessageResolver.msg("relation.error.self"));
     }
     Issue from = getIssueEntity(issueId);
     authorizationService.requireProjectPermission(
@@ -861,7 +870,7 @@ public class IssueService {
     authorizationService.requireProjectView(to.getProject(), operatorUserId);
     if (issueRelationRepository.existsByIssueFromIdAndIssueToIdAndRelationType(
         issueId, request.issueToId(), request.relationType())) {
-      throw new ConflictException("同じ関連チケットが既に登録されています");
+      throw new ConflictException(MessageResolver.msg("relation.error.duplicate"));
     }
     IssueRelation relation = new IssueRelation();
     relation.setIssueFrom(from);
@@ -890,7 +899,10 @@ public class IssueService {
                 r ->
                     r.getIssueFrom().getId().equals(issueId)
                         || r.getIssueTo().getId().equals(issueId))
-            .orElseThrow(() -> new ResourceNotFoundException("関連チケットが見つかりません: " + relationId));
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("relation.error.notFound", relationId)));
     issueRelationRepository.delete(relation);
   }
 
@@ -958,7 +970,8 @@ public class IssueService {
     IssueWatcher watcher =
         issueWatcherRepository
             .findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("ウォッチャーが見つかりません"));
+            .orElseThrow(
+                () -> new ResourceNotFoundException(MessageResolver.msg("watcher.error.notFound")));
     issueWatcherRepository.delete(watcher);
   }
 
@@ -970,7 +983,7 @@ public class IssueService {
    */
   private void validateExclusiveAssignee(Long assigneeId, Long assigneeGroupId) {
     if (assigneeId != null && assigneeGroupId != null) {
-      throw new IllegalArgumentException("担当者（ユーザー）と担当グループは同時に指定できません");
+      throw new IllegalArgumentException(MessageResolver.msg("issue.error.assigneeExclusive"));
     }
   }
 
@@ -985,22 +998,30 @@ public class IssueService {
         projectRepository
             .findById(request.projectId())
             .orElseThrow(
-                () -> new ResourceNotFoundException("プロジェクトが見つかりません: " + request.projectId()));
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("project.error.notFound", request.projectId())));
     Tracker tracker =
         trackerRepository
             .findById(request.trackerId())
             .orElseThrow(
-                () -> new ResourceNotFoundException("トラッカーが見つかりません: " + request.trackerId()));
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("issue.error.trackerNotFound", request.trackerId())));
     IssueStatus status =
         issueStatusRepository
             .findById(request.statusId())
             .orElseThrow(
-                () -> new ResourceNotFoundException("ステータスが見つかりません: " + request.statusId()));
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("issue.error.statusNotFound", request.statusId())));
     Priority priority =
         priorityRepository
             .findById(request.priorityId())
             .orElseThrow(
-                () -> new ResourceNotFoundException("優先度が見つかりません: " + request.priorityId()));
+                () ->
+                    new ResourceNotFoundException(
+                        MessageResolver.msg("issue.error.priorityNotFound", request.priorityId())));
 
     issue.setProject(project);
     issue.setTracker(tracker);
@@ -1014,7 +1035,7 @@ public class IssueService {
     issue.setParent(parent);
     Version version = request.versionId() != null ? getVersionEntity(request.versionId()) : null;
     if (version != null && !version.getProject().getId().equals(project.getId())) {
-      throw new IllegalArgumentException("指定されたバージョンは対象プロジェクトに属していません");
+      throw new IllegalArgumentException(MessageResolver.msg("version.error.wrongProject"));
     }
     // FR-008: ロック・完了状態のマイルストーンへの新規割当および付け替えを禁止（既存同一バージョンの維持・解除は許可）
     Long existingVersionId = issue.getVersion() != null ? issue.getVersion().getId() : null;
@@ -1022,7 +1043,7 @@ public class IssueService {
         && !Objects.equals(existingVersionId, version.getId())
         && !"OPEN".equalsIgnoreCase(version.getStatus())) {
       throw new IllegalArgumentException(
-          "ロックまたは完了状態のマイルストーンにはチケットを割り当てできません: " + version.getName());
+          MessageResolver.msg("version.error.assignClosedOrLocked", version.getName()));
     }
     issue.setVersion(version);
     issue.setSubject(request.subject());
@@ -1072,7 +1093,8 @@ public class IssueService {
   private Issue getIssueEntity(Long id) {
     return issueRepository
         .findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("チケットが見つかりません: " + id));
+        .orElseThrow(
+            () -> new ResourceNotFoundException(MessageResolver.msg("issue.error.notFound", id)));
   }
 
   /**
@@ -1084,7 +1106,8 @@ public class IssueService {
   private Version getVersionEntity(Long id) {
     return versionRepository
         .findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("バージョンが見つかりません: " + id));
+        .orElseThrow(
+            () -> new ResourceNotFoundException(MessageResolver.msg("version.error.notFound", id)));
   }
 
   /**
@@ -1096,7 +1119,9 @@ public class IssueService {
   private User getUserEntity(Long id) {
     return userRepository
         .findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("ユーザーが見つかりません: " + id));
+        .orElseThrow(
+            () ->
+                new ResourceNotFoundException(MessageResolver.msg("user.error.notFoundById", id)));
   }
 
   /**
@@ -1146,7 +1171,8 @@ public class IssueService {
   private UserGroup getUserGroupEntity(Long id) {
     return userGroupRepository
         .findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("グループが見つかりません: " + id));
+        .orElseThrow(
+            () -> new ResourceNotFoundException(MessageResolver.msg("group.error.notFound", id)));
   }
 
   /**
@@ -1164,7 +1190,7 @@ public class IssueService {
     while (cursor != null) {
       Long cursorId = cursor.getId();
       if (issueId.equals(cursorId)) {
-        throw new IllegalArgumentException("親チケットに循環参照（自身または子孫チケット）は設定できません");
+        throw new IllegalArgumentException(MessageResolver.msg("issue.error.parentCycle"));
       }
       if (!visited.add(cursorId)) {
         break;
